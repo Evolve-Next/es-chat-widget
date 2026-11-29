@@ -245,6 +245,6 @@ form.addEventListener("click", (event) => {
   }
 });
 
-ensureStylesheet("https://fonts.googleapis.com/css?family=Roboto:400,500,600");
+ensureStylesheet("https://fonts.googleapis.com/css?family=Roboto:400,500,600").catch(() => {});
 render();
 void remount();

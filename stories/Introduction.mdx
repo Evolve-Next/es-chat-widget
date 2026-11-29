@@ -13,7 +13,18 @@ A WhatsApp click-to-chat widget that businesses add to their own site. The busin
 <script src="https://cdn.easysocial.in/es.chat.min.js?t=WIDGET_TOKEN"></script>
 ```
 
-White-label partners use `https://cdn.msgmaker.in/…`. Optional attributes on the script tag:
+White-label partners use `https://cdn.msgmaker.in/…`. The same files are also served by jsDelivr and unpkg:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/easysocial-chat-widget@1/lib/cdn/es.chat.min.js?t=WIDGET_TOKEN"></script>
+<script src="https://unpkg.com/easysocial-chat-widget@1/lib/cdn/es.chat.min.js?t=WIDGET_TOKEN"></script>
+```
+
+Use one of them. Only the script is needed: it loads the matching stylesheet (`es.chat.min.css`, or `es.chat.css` for
+`es.chat.js`) from the same place and shows the widget once that stylesheet has loaded. Keep the full `/lib/cdn/…`
+path; `@1` follows 1.x releases, an exact version such as `@1.0.2` never changes.
+
+Optional attributes on the script tag:
 
 | Attribute         | Effect                                                  |
 | ----------------- | ------------------------------------------------------- |

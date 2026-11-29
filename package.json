@@ -1,6 +1,6 @@
 {
   "name": "easysocial-chat-widget",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "EasySocial WhatsApp website chat widget: CDN script and mountable ES module",
   "keywords": [
     "whatsapp",
