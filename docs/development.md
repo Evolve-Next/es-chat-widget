@@ -73,8 +73,26 @@ const widget = mount(document.getElementById("preview")!, config, { inline: true
 // widget.open(), widget.close(), widget.destroy()
 ```
 
-The CDN files are in the package too (`easysocial-chat-widget/cdn/es.chat.min.js`), so unpkg and jsDelivr work as
-backup CDNs.
+The CDN files are in the package too (`easysocial-chat-widget/cdn/es.chat.min.js`), so jsDelivr and unpkg serve them
+as alternative CDNs (tested on a localhost page, 1.0.1):
+
+| CDN      | Script                                                                                   |
+| -------- | ---------------------------------------------------------------------------------------- |
+| jsDelivr | `https://cdn.jsdelivr.net/npm/easysocial-chat-widget@<version>/lib/cdn/es.chat(.min).js` |
+| unpkg    | `https://unpkg.com/easysocial-chat-widget@<version>/lib/cdn/es.chat(.min).js`            |
+
+- The full `/lib/cdn/…` path is required: the script finds its own tag by `es.chat` in the URL and derives the
+  stylesheet from it. A bare package URL serves the script but finds no token.
+- Ranges (`@1`, or no version) are cached by jsDelivr for 12 h at the edge and 7 days in browsers; purge the edge with
+  `https://purge.jsdelivr.net/npm/easysocial-chat-widget@1/lib/cdn/es.chat.min.js` after a release.
+- cdnjs doesn't carry the package: it needs an open-source license and 800+ monthly npm downloads.
+
+### Stylesheet before mount
+
+`start()` (`core/embed.ts`) mounts only after the config, `<body>` **and the widget stylesheet** are ready. Without its
+CSS the widget is a page-long column of unsized icons and text in the host page's flow, which is what happened when the
+stylesheet arrived after the API reply (cold cache, slow CDN). If the stylesheet fails, the widget logs
+`Stylesheet failed to load: <url>` and doesn't mount. The Roboto font is not waited for.
 
 ## How it fits together
 

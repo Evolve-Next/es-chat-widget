@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fixtureConfigSource } from "../../src/core/config";
-import { findEmbedScript, installAssets, readEmbedSettings, start } from "../../src/core/embed";
+import { ensureStylesheet, findEmbedScript, installAssets, readEmbedSettings, start } from "../../src/core/embed";
 import { fixtures } from "../../src/dev/fixtures";
 
 const script = (src: string, data: Record<string, string> = {}) => {
@@ -11,6 +11,17 @@ const script = (src: string, data: Record<string, string> = {}) => {
   document.body.append(el);
   return el;
 };
+
+/** A stylesheet link already in <head> that has not finished loading (happy-dom fires `load` on insert). */
+const pendingLink = (href: string) => {
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = href;
+  document.head.append(link);
+  return link;
+};
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 afterEach(() => {
   document.head.innerHTML = "";
@@ -58,23 +69,71 @@ describe("findEmbedScript", () => {
 });
 
 describe("installAssets", () => {
-  it("adds the font and stylesheet once", () => {
-    installAssets("https://cdn.easysocial.in/es.chat.min.css");
-    installAssets("https://cdn.easysocial.in/es.chat.min.css");
+  it("adds the font and stylesheet once", async () => {
+    await installAssets("https://cdn.easysocial.in/es.chat.min.css");
+    await installAssets("https://cdn.easysocial.in/es.chat.min.css");
     expect([...document.head.querySelectorAll("link")].map((l) => l.href)).toEqual([
       "https://fonts.googleapis.com/css?family=Roboto:400,500,600",
       "https://cdn.easysocial.in/es.chat.min.css",
     ]);
   });
+
+  it("does not wait for the font", async () => {
+    const font = pendingLink("https://fonts.googleapis.com/css?family=Roboto:400,500,600");
+    await installAssets("https://cdn.easysocial.in/es.chat.min.css");
+    font.dispatchEvent(new Event("error"));
+  });
+});
+
+describe("ensureStylesheet", () => {
+  it("settles when a link already on the page loads or fails", async () => {
+    const loads = pendingLink("https://cdn.easysocial.in/es.chat.min.css");
+    const loaded = ensureStylesheet(loads.href);
+    loads.dispatchEvent(new Event("load"));
+    await expect(loaded).resolves.toBeUndefined();
+
+    const fails = pendingLink("https://cdn.easysocial.in/es.chat.css");
+    const failed = ensureStylesheet(fails.href);
+    fails.dispatchEvent(new Event("error"));
+    await expect(failed).rejects.toThrow("Stylesheet failed to load: https://cdn.easysocial.in/es.chat.css");
+  });
 });
 
 describe("start", () => {
-  const settings = { token: "default", apiBase: null, stylesheetHref: "x.css", nudge: false as const };
+  const settings = {
+    token: "default",
+    apiBase: null,
+    stylesheetHref: "https://cdn.easysocial.in/es.chat.min.css",
+    nudge: false as const,
+  };
 
-  it("mounts on the body once config loads", async () => {
+  it("adds the stylesheet and mounts on the body once config loads", async () => {
     const handle = await start(settings, fixtureConfigSource(fixtures));
     expect(handle && document.body.contains(handle.root)).toBe(true);
+    expect(document.head.querySelector(`link[href="${settings.stylesheetHref}"]`)).not.toBeNull();
     handle?.destroy();
+  });
+
+  it("mounts only after the stylesheet has loaded, so the widget never shows unstyled", async () => {
+    const link = pendingLink(settings.stylesheetHref);
+    const started = start(settings, fixtureConfigSource(fixtures));
+    await flush();
+    expect(document.querySelector(".es-chat-container")).toBeNull();
+
+    link.dispatchEvent(new Event("load"));
+    const handle = await started;
+    expect(handle && document.body.contains(handle.root)).toBe(true);
+    handle?.destroy();
+  });
+
+  it("logs and mounts nothing when the stylesheet fails to load", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const link = pendingLink(settings.stylesheetHref);
+    const started = start(settings, fixtureConfigSource(fixtures));
+    link.dispatchEvent(new Event("error"));
+    expect(await started).toBeNull();
+    expect(error).toHaveBeenCalledWith(`Stylesheet failed to load: ${settings.stylesheetHref}`);
+    expect(document.querySelector(".es-chat-container")).toBeNull();
   });
 
   it("logs the reason and mounts nothing when the token is invalid", async () => {

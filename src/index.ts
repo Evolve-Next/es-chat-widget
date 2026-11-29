@@ -4,7 +4,7 @@
  * Embed: `<script src="https://cdn.easysocial.in/es.chat.min.js?t=WIDGET_TOKEN"></script>`
  */
 import { httpConfigSource } from "./core/config";
-import { findEmbedScript, installAssets, readEmbedSettings, start } from "./core/embed";
+import { findEmbedScript, readEmbedSettings, start } from "./core/embed";
 import { mount } from "./core/mount";
 
 declare global {
@@ -26,7 +26,6 @@ const boot = () => {
     return;
   }
 
-  installAssets(settings.stylesheetHref);
   void start(settings, httpConfigSource(settings.apiBase ?? import.meta.env.VITE_API_BASE));
 };
 

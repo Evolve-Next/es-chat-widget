@@ -59,19 +59,46 @@ export const readEmbedSettings = (script: HTMLScriptElement): EmbedSettings | nu
   };
 };
 
-/** Adds a stylesheet `<link>` once per href. */
-export const ensureStylesheet = (href: string, doc: Document = document) => {
-  if (doc.querySelector(`link[rel="stylesheet"][href="${CSS.escape(href)}"]`)) return;
+/** Load state of the links this module added, so later callers share it. */
+const linkLoads = new WeakMap<HTMLLinkElement, Promise<void>>();
+
+const whenLinkLoads = (link: HTMLLinkElement) =>
+  new Promise<void>((resolve, reject) => {
+    link.addEventListener("load", () => resolve(), { once: true });
+    link.addEventListener("error", () => reject(new Error(`Stylesheet failed to load: ${link.href}`)), {
+      once: true,
+    });
+  });
+
+/**
+ * Adds a stylesheet `<link>` once per href.
+ *
+ * @returns resolves once the stylesheet has loaded (rejects if it fails), including for a matching link the host
+ *   page already had
+ */
+export const ensureStylesheet = (href: string, doc: Document = document): Promise<void> => {
+  const existing = doc.querySelector<HTMLLinkElement>(`link[rel="stylesheet"][href="${CSS.escape(href)}"]`);
+  if (existing) return linkLoads.get(existing) ?? (existing.sheet ? Promise.resolve() : whenLinkLoads(existing));
+
   const link = doc.createElement("link");
   link.rel = "stylesheet";
   link.href = href;
+  // Listen before inserting: a cached stylesheet can fire `load` straight away.
+  const loaded = whenLinkLoads(link);
+  linkLoads.set(link, loaded);
   doc.head.append(link);
+  return loaded;
 };
 
-/** Adds the widget font and stylesheet to the host page. */
-export const installAssets = (stylesheetHref: string, doc: Document = document) => {
-  ensureStylesheet(FONT_HREF, doc);
-  ensureStylesheet(stylesheetHref, doc);
+/**
+ * Adds the widget font and stylesheet to the host page.
+ *
+ * @returns resolves once the widget stylesheet has loaded. The font is not waited for: text renders in the fallback
+ *   font and swaps when Roboto arrives, without moving the layout.
+ */
+export const installAssets = (stylesheetHref: string, doc: Document = document): Promise<void> => {
+  ensureStylesheet(FONT_HREF, doc).catch(() => {});
+  return ensureStylesheet(stylesheetHref, doc);
 };
 
 const whenBodyReady = (doc: Document) =>
@@ -82,9 +109,12 @@ const whenBodyReady = (doc: Document) =>
       );
 
 /**
- * Loads config for the embed's token and mounts the widget on `<body>`.
+ * Adds the font and stylesheet, loads config for the embed's token, and mounts the widget on `<body>`.
  *
- * @returns the widget handle, or null when config could not be loaded (the reason is logged, as before)
+ * Mounting waits for the stylesheet as well as the config: the widget's DOM without its CSS is a page-long column of
+ * unsized icons and text in the host page's flow.
+ *
+ * @returns the widget handle, or null when the config or the stylesheet could not be loaded (the reason is logged)
  */
 export const start = async (
   settings: EmbedSettings,
@@ -92,7 +122,11 @@ export const start = async (
   doc: Document = document,
 ): Promise<WidgetHandle | null> => {
   try {
-    const [config, body] = await Promise.all([source.load(settings.token), whenBodyReady(doc)]);
+    const [config, body] = await Promise.all([
+      source.load(settings.token),
+      whenBodyReady(doc),
+      installAssets(settings.stylesheetHref, doc),
+    ]);
     return mount(body, config, { nudge: settings.nudge });
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
