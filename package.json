@@ -1,14 +1,50 @@
 {
-  "name": "es-chat",
+  "name": "easysocial-chat-widget",
   "version": "1.0.0",
-  "private": true,
-  "description": "EasySocial website chat widget (WhatsApp click-to-chat), delivered from cdn.easysocial.in / cdn.msgmaker.in",
-  "type": "module",
+  "description": "EasySocial WhatsApp website chat widget: CDN script and mountable ES module",
+  "keywords": [
+    "whatsapp",
+    "chat-widget",
+    "click-to-chat",
+    "easysocial"
+  ],
+  "homepage": "https://github.com/Evolve-Next/es-chat-widget#readme",
+  "bugs": {
+    "url": "https://github.com/Evolve-Next/es-chat-widget/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Evolve-Next/es-chat-widget.git"
   },
   "license": "UNLICENSED",
+  "author": "EasySocial",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "main": "./lib/index.js",
+  "module": "./lib/index.js",
+  "types": "./lib/types/lib.d.ts",
+  "unpkg": "./lib/cdn/es.chat.min.js",
+  "jsdelivr": "./lib/cdn/es.chat.min.js",
+  "exports": {
+    ".": {
+      "types": "./lib/types/lib.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./style.css": "./lib/style.css",
+    "./style.min.css": "./lib/style.min.css",
+    "./cdn/*": "./lib/cdn/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "engines": {
     "node": ">=22"
   },
@@ -28,7 +64,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run build && npm test",
-    "deploy": "npm run check && firebase deploy --only hosting:easysocial-chat --project app-easysocial"
+    "deploy": "npm run check && firebase deploy --only hosting:easysocial-chat --project app-easysocial",
+    "prepublishOnly": "npm run check"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -5,7 +5,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "dist-*", "storybook-static", "node_modules", "reference"] },
+  { ignores: ["dist", "dist-*", "lib", "storybook-static", "node_modules", "reference"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

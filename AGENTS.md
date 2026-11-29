@@ -14,7 +14,9 @@ Repo `Evolve-Next/es-chat-widget`. Read `README.md` (commands, layout) and `GLOS
   `Evolve-Next/easysocial-api`), then `WidgetConfig`, `src/dev/fixtures.ts`, a story, and a test.
 - **Styles** live in `src/styles/*.scss`; brand colours are inline styles set by `mount`. Don't commit compiled CSS.
 - **Imports** follow DECORUM order (packages → project → relative → styles); `npm run lint` enforces it.
-- **Deploy** is manual (`npm run deploy`) and only with the user's go-ahead. It ships to every customer site.
+- **Deploy = branch push** (`docs/deploy.md`): `staging`, `production` (live on every customer site), `npm`. Push to
+  `production` or `npm` only with the user's go-ahead; never use `npm run deploy` unless asked.
+- **npm entry** is `src/lib.ts`; anything exported there is public API, so changing it needs a semver bump.
 
 ## Verify a change
 

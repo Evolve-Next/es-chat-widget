@@ -54,10 +54,24 @@ reference/v0          the pre-Vite files as served on 2026-11-29, for compare.ht
 
 ## Releasing
 
-1. `npm version minor` (the version lands in every file's banner and `window.ESChat.version`).
-2. `npm run build`, then check `/embed.html` and `/compare.html`.
-3. `npm run deploy`. CDN cache is `max-age=3600`, so customers get it within an hour. Roll back from the Firebase
-   Hosting release history.
+Push to a branch to deploy: `staging` (staging channel), `production` (live CDN), `npm` (npm publish). Every push runs
+the full check first. Steps, rollback and one-time setup: [docs/deploy.md](docs/deploy.md).
 
 Both `cdn.easysocial.in` and `cdn.msgmaker.in` serve the `easysocial-chat` site; the script loads the stylesheet from
 whichever origin served it.
+
+## npm package
+
+The same build is published as [`easysocial-chat-widget`](https://www.npmjs.com/package/easysocial-chat-widget):
+
+```ts
+import { httpConfigSource, mount } from "easysocial-chat-widget";
+import "easysocial-chat-widget/style.css";
+
+const config = await httpConfigSource("https://api.easysocial.in").load(token);
+const widget = mount(document.getElementById("preview")!, config, { inline: true, open: true });
+// widget.open(), widget.close(), widget.destroy()
+```
+
+The CDN files are in the package too (`easysocial-chat-widget/cdn/es.chat.min.js`), so unpkg and jsDelivr work as
+backup CDNs.

@@ -1,12 +1,5 @@
 {
   "projects": {
     "default": "app-easysocial"
-  },
-  "targets": {
-    "app-easysocial": {
-      "hosting": {
-        "easysocial-chat": ["easysocial-chat"]
-      }
-    }
   }
 }

@@ -1,0 +1,14 @@
+name: Install and check
+description: npm ci, then typecheck, lint, format check, production build (dist/ + lib/) and all tests.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+        registry-url: https://registry.npmjs.org
+    - run: npm ci
+      shell: bash
+    - run: npm run check
+      shell: bash
