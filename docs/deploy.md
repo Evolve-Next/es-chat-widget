@@ -33,9 +33,11 @@ release history.
 
 1. **Firebase auth for the deploy workflows** — either secret works; the service account wins when both are set.
    - `FIREBASE_TOKEN` (in use): a `firebase login:ci` token for a Google account with deploy rights on
-     `app-easysocial`, the same approach as the `app` repo. Firebase has deprecated `login:ci` tokens, and the token acts
-     as that person's account. Rotate it with `firebase login:ci` (then `gh secret set FIREBASE_TOKEN`); revoke old ones
-     under Google Account → Security → Third-party access → Firebase CLI.
+     `app-easysocial`, the same approach as the `app` repo. Each `login:ci` run issues a separate token, so creating
+     one doesn't affect other projects' tokens or the local CLI login. Firebase has deprecated `login:ci` tokens, and
+     the token acts as that person's account. Rotate: run `firebase login:ci`, `gh secret set FIREBASE_TOKEN`, then
+     revoke only the old token with `firebase logout --token <old>`. **Don't** remove "Firebase CLI" under Google
+     Account → Third-party access: that revokes every Firebase CLI token of the account, other repos' deploys included.
    - `FIREBASE_SERVICE_ACCOUNT` (preferred, pending): `github-es-chat-deploy@app-easysocial.iam.gserviceaccount.com`
      exists, but a project **Owner** must grant it `roles/firebasehosting.admin`, `roles/serviceusage.apiKeysViewer` and
      `roles/run.viewer` (Editors can't change IAM). Then create a JSON key, `gh secret set FIREBASE_SERVICE_ACCOUNT <
