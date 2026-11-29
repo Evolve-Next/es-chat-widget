@@ -1,0 +1,138 @@
+// Playground chrome only; never shipped.
+:root {
+  color-scheme: light;
+  --pg-bg: #f6f5f2;
+  --pg-card: #fff;
+  --pg-border: #dedbd4;
+  --pg-text: #22211f;
+  --pg-muted: #6b6862;
+  --pg-accent: #266256;
+}
+
+body {
+  margin: 0;
+  background: var(--pg-bg);
+  color: var(--pg-text);
+  font:
+    14px/1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+.pg {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  max-width: 1200px;
+  padding: 24px 16px 120px;
+
+  @media (max-width: 760px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pg-head {
+  grid-column: 1 / -1;
+
+  h1 {
+    font-size: 20px;
+    margin: 0 0 4px;
+  }
+
+  p {
+    color: var(--pg-muted);
+    margin: 0;
+  }
+}
+
+.pg-form fieldset,
+.pg-out {
+  background: var(--pg-card);
+  border: 1px solid var(--pg-border);
+  border-radius: 10px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+}
+
+legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+
+.pg-field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+
+  span {
+    color: var(--pg-muted);
+    font-size: 12px;
+  }
+
+  small {
+    color: var(--pg-muted);
+  }
+}
+
+input:not([type="checkbox"], [type="color"]),
+select,
+textarea {
+  border: 1px solid var(--pg-border);
+  border-radius: 6px;
+  font: inherit;
+  padding: 6px 8px;
+}
+
+input[type="number"] {
+  width: 56px;
+}
+
+.pg-colors {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.pg-check {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.pg-actions {
+  display: flex;
+  gap: 8px;
+}
+
+button {
+  background: var(--pg-card);
+  border: 1px solid var(--pg-border);
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  padding: 4px 10px;
+
+  &:hover {
+    border-color: var(--pg-accent);
+  }
+}
+
+.pg-out {
+  min-width: 0;
+
+  h2 {
+    font-size: 13px;
+    margin: 8px 0 4px;
+  }
+
+  pre {
+    background: #f1efea;
+    border-radius: 6px;
+    font-size: 12px;
+    margin: 0;
+    overflow: auto;
+    padding: 8px;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+}

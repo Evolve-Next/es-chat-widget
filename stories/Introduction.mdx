@@ -1,0 +1,33 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Introduction" />
+
+# es-chat website widget
+
+A WhatsApp click-to-chat widget that businesses add to their own site. The business configures it in the EasySocial app
+(**Integrations → Website Widget**); visitors see a launcher button that opens a chat card and hands off to WhatsApp.
+
+## Embed
+
+```html
+<script src="https://cdn.easysocial.in/es.chat.min.js?t=WIDGET_TOKEN"></script>
+```
+
+White-label partners use `https://cdn.msgmaker.in/…`. Optional attributes on the script tag:
+
+| Attribute         | Effect                                                  |
+| ----------------- | ------------------------------------------------------- |
+| `data-api`        | API origin override (staging, local mock)               |
+| `data-nudge`      | Show the nudge bubble after N seconds (off when absent) |
+| `data-nudge-text` | Nudge bubble text                                       |
+
+## How it fits together
+
+- **`mount(target, config, options)`** renders the widget from a `WidgetConfig` and returns `{ open, close, toggle, destroy }`.
+  These stories call it directly in inline mode.
+- **`ConfigSource`** turns a widget token into a `WidgetConfig`: `httpConfigSource` (the API) or `fixtureConfigSource`
+  (dev, Storybook, tests).
+- **`src/index.ts`** is the CDN entry: reads the script tag, adds the font and stylesheet, loads config, mounts on
+  `<body>`.
+
+Every story's controls map onto `WidgetConfig` fields, the same ones the app's settings form saves.

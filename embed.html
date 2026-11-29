@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>es-chat embed test</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 0 auto;
+        max-width: 720px;
+        padding: 32px 16px;
+      }
+      code {
+        background: #f1f1f1;
+        padding: 2px 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Embed test (built bundle)</h1>
+    <p>
+      Loads <code>/dist/es.chat.min.js</code> exactly like a customer site, against the dev server's mock API. Run
+      <code>npm run build</code> first. Pick a fixture token or a variant:
+    </p>
+    <p id="links"></p>
+    <script>
+      // Mirrors the customer snippet; ?fixture=, ?min=0 and ?nudge= pick what to load.
+      (function () {
+        var q = new URLSearchParams(location.search);
+        var token = q.get("fixture") || "default";
+        var file = q.get("min") === "0" ? "es.chat.js" : "es.chat.min.js";
+        var s = document.createElement("script");
+        s.src = "/dist/" + file + "?t=" + encodeURIComponent(token);
+        s.dataset.api = location.origin;
+        if (q.has("nudge")) s.dataset.nudge = q.get("nudge") || "3";
+        document.body.appendChild(s);
+        var names = [
+          "default",
+          "left",
+          "offline",
+          "custom-status",
+          "white-label",
+          "long-text",
+          "no-logo",
+          "html-in-text",
+          "not-a-token",
+        ];
+        document.getElementById("links").innerHTML = names
+          .map(function (n) {
+            return '<a href="?fixture=' + n + '">' + n + "</a>";
+          })
+          .concat(['<a href="?min=0">unminified</a>', '<a href="?nudge=3">nudge after 3s</a>'])
+          .join(" · ");
+      })();
+    </script>
+  </body>
+</html>

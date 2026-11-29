@@ -1,0 +1,18 @@
+@keyframes es_press {
+  to {
+    transform: scale(0.92);
+  }
+}
+
+@keyframes es_ripple {
+  from {
+    opacity: 1;
+    border-width: 0;
+    transform: scale3d(1, 1, 1.25);
+  }
+  to {
+    opacity: 0;
+    border-width: 8px;
+    transform: scale3d(1.5, 1.5, 1.25);
+  }
+}

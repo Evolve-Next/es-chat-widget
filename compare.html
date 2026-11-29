@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>es-chat live vs build</title>
+    <style>
+      body {
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        margin: 0;
+        padding: 16px;
+        background: #f6f5f2;
+      }
+      form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      input {
+        font: inherit;
+        padding: 4px 8px;
+        width: 22em;
+        max-width: 100%;
+      }
+      .grid {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+      iframe {
+        width: 100%;
+        height: 720px;
+        border: 1px solid #dedbd4;
+        border-radius: 8px;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <form id="f">
+      <label>Token <input name="t" /></label>
+      <label>API <input name="api" /></label>
+      <label><input type="checkbox" name="open" checked /> auto-open</label>
+      <button>Load</button>
+      <small
+        >Left: v0 (<code>reference/v0</code>; <code>?v0=cdn</code> for the live CDN). Right:
+        <code>/dist/es.chat.min.js</code> (run <code>npm run build</code>).</small
+      >
+    </form>
+    <div class="grid">
+      <figure>
+        <figcaption>Live CDN</figcaption>
+        <iframe id="live" title="Live CDN widget"></iframe>
+      </figure>
+      <figure>
+        <figcaption>New build</figcaption>
+        <iframe id="build" title="New build widget"></iframe>
+      </figure>
+    </div>
+    <script>
+      var q = new URLSearchParams(location.search);
+      var token = q.get("t") || "07001d4d-555e-4776-a7ff-b3368c69f4c5";
+      var api = q.get("api") || "https://api.easysocial.in";
+      var autoOpen = q.get("open") !== "0";
+      var f = document.getElementById("f");
+      f.t.value = token;
+      f.api.value = api;
+      f.open.checked = autoOpen;
+      f.onsubmit = function (e) {
+        e.preventDefault();
+        location.search =
+          "?t=" +
+          encodeURIComponent(f.t.value) +
+          "&api=" +
+          encodeURIComponent(f.api.value) +
+          "&open=" +
+          (f.open.checked ? 1 : 0);
+      };
+      // The live bundle always calls api.easysocial.in; the build honours data-api.
+      var opener = autoOpen
+        ? "<script>setTimeout(function(){var b=document.querySelector('.es-chat-iconButton');b&&b.click()},1500)<\/script>"
+        : "";
+      var page = function (script) {
+        return (
+          "<!doctype html><html><head><meta name=viewport content='width=device-width'></head><body style='margin:0;font-family:Georgia,serif'><h1 style='margin:24px'>Host page</h1>" +
+          script +
+          opener +
+          "</body></html>"
+        );
+      };
+      var v0 = q.get("v0") === "cdn" ? "https://cdn.easysocial.in/" : location.origin + "/reference/v0/";
+      document.getElementById("live").srcdoc = page(
+        '<link rel="stylesheet" href="' +
+          v0 +
+          'es.chat.min.css">' +
+          '<script src="' +
+          v0 +
+          "es.chat.min.js?t=" +
+          encodeURIComponent(token) +
+          '"><\/script>',
+      );
+      document.getElementById("build").srcdoc = page(
+        '<script src="' +
+          location.origin +
+          "/dist/es.chat.min.js?t=" +
+          encodeURIComponent(token) +
+          '" data-api="' +
+          api +
+          '"><\/script>',
+      );
+    </script>
+  </body>
+</html>

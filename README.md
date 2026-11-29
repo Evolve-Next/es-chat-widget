@@ -1,11 +1,63 @@
-# ES Chat Widget
+# es-chat: EasySocial website chat widget
+
+WhatsApp click-to-chat widget that businesses embed on their own websites. They configure it in the EasySocial app
+(**Integrations → Website Widget**, `app/src/Components/BusinessSettings/IntegrationDetail/WebsiteWidget`), copy the
+snippet, and visitors get a launcher that opens a chat card and hands off to `wa.me`.
 
 ```html
-<script src="https://cdn.easysocial.in/es.chat.js?t=chat.widget.token"></script>
+<script src="https://cdn.easysocial.in/es.chat.min.js?t=WIDGET_TOKEN"></script>
+<!-- white-label partners: https://cdn.msgmaker.in/es.chat.min.js?t=… ; readable build: es.chat.js -->
 ```
 
-or
+| Script attribute  | Effect                                                       |
+| ----------------- | ------------------------------------------------------------ |
+| `?t=` / `?token=` | Widget token (required)                                      |
+| `data-api`        | API origin override (default baked in per build mode)        |
+| `data-nudge`      | Show the "need help?" bubble after N seconds (off if absent) |
+| `data-nudge-text` | Bubble text                                                  |
 
-```html
-<script src="https://cdn.easysocial.in/es.chat.min.js?t=chat.widget.token"></script>
+## Commands
+
+| Command                 | What it does                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `npm run dev`           | Playground on http://localhost:5180: fixtures or a live token, every config field editable      |
+| `npm run storybook`     | Storybook on http://localhost:6006: every widget state, controls, a11y checks                   |
+| `npm run build`         | `dist/es.chat.{js,min.js,css,min.css}` for production (`api.easysocial.in`), no source maps     |
+| `npm run build:staging` | Same into `dist-staging/`, pointed at `stg-api.e-so.in`                                         |
+| `npm test`              | Unit tests (happy-dom) + the dist contract test if `dist/` exists                               |
+| `npm run check`         | typecheck + lint + format check + build + all tests (what CI runs)                              |
+| `npm run deploy`        | `check`, then `firebase deploy` of `dist/` to site `easysocial-chat` (project `app-easysocial`) |
+
+Dev pages (with `npm run dev` running):
+
+- `/` playground: switch config source, override any field, toggle nudge, open/close.
+- `/embed.html` loads the **built** `dist/es.chat.min.js` exactly like a customer page, against the dev server's mock
+  API (`?fixture=left`, `?min=0`, `?nudge=3`).
+- `/compare.html` puts the pre-Vite widget (`reference/v0`) next to the new build for the same token.
+
+## Layout
+
 ```
+src/
+  index.ts            CDN entry: read the script tag, add font + stylesheet, load config, mount on <body>
+  core/config.ts      WidgetConfig + ConfigSource seam (httpConfigSource, fixtureConfigSource)
+  core/mount.ts       mount(target, config, options) → { open, close, toggle, destroy }
+  core/embed.ts       script-tag parsing, asset injection, start()
+  core/dom.ts         tiny element builders (text only, never innerHTML)
+  styles/*.scss       es.chat.scss → es.chat.css / es.chat.min.css
+  dev/                fixtures + playground (never shipped)
+stories/              Storybook stories (inline mount + fixtures)
+tests/unit            mount / config / embed behaviour
+tests/dist            public file contract (4 files, no maps, classic script, size budget)
+reference/v0          the pre-Vite files as served on 2026-11-29, for compare.html
+```
+
+## Releasing
+
+1. `npm version minor` (the version lands in every file's banner and `window.ESChat.version`).
+2. `npm run build`, then check `/embed.html` and `/compare.html`.
+3. `npm run deploy`. CDN cache is `max-age=3600`, so customers get it within an hour. Roll back from the Firebase
+   Hosting release history.
+
+Both `cdn.easysocial.in` and `cdn.msgmaker.in` serve the `easysocial-chat` site; the script loads the stylesheet from
+whichever origin served it.

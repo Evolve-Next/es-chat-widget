@@ -1,0 +1,20 @@
+// Fixed design values. Brand colours come from the API per widget and are set inline by mount().
+$z-index: 2147483000;
+$gutter: 20px;
+$max-width: 370px;
+$launcher-size: 60px;
+$radius: 15px;
+$font:
+  Roboto,
+  system-ui,
+  -apple-system,
+  "Segoe UI",
+  sans-serif;
+
+$text: #343332;
+$text-muted: #34333254;
+$time: #a0a0a0;
+$chat-wallpaper: #e2d7cd;
+$cta-default: #00cd39;
+$link-hover: #12b0ee;
+$shadow: #00000040;
