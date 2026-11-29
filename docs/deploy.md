@@ -8,7 +8,7 @@ release branch.
 | any PR       | `ci.yml`                | check + Storybook build; a Firebase preview channel (7 days) with the PR's production build, URL in a PR comment |
 | `master`     | `storybook.yml`         | check + Storybook published to GitHub Pages                                                                      |
 | `staging`    | `deploy-staging.yml`    | check + **staging** build (`stg-api.e-so.in`) to Firebase channel `staging` (refreshed on every push)            |
-| `production` | `deploy-production.yml` | check + **live CDN** deploy (`cdn.easysocial.in`, `cdn.msgmaker.in`), then tag `v<version>`                      |
+| `production` | `deploy-production.yml` | check + **live CDN** deploy (`cdn.easysocial.in`, `cdn.msgmaker.in`), check both serve it, tag `v<version>`      |
 | `npm`        | `publish-npm.yml`       | check + `npm publish` of `easysocial-chat-widget@<version>` if that version isn't on npm yet                     |
 
 Every workflow runs the full `npm run check` first, so a red check never deploys.
@@ -31,12 +31,21 @@ release history.
 
 ## One-time setup
 
-1. **Firebase service account** — created: `github-es-chat-deploy@app-easysocial.iam.gserviceaccount.com`. A project
-   **Owner** must grant it `roles/firebasehosting.admin`, `roles/serviceusage.apiKeysViewer` and `roles/run.viewer`
-   (Editors can't change IAM). Then create a JSON key for it and save it as the repository secret
-   `FIREBASE_SERVICE_ACCOUNT` (`gh secret set FIREBASE_SERVICE_ACCOUNT < key.json`, then delete the file). Until the
-   secret exists, the deploy steps are skipped with a warning and deploys are done by hand: `npm run deploy` (live) or
+1. **Firebase auth for the deploy workflows** — either secret works; the service account wins when both are set.
+   - `FIREBASE_TOKEN` (in use): a `firebase login:ci` token for a Google account with deploy rights on
+     `app-easysocial`, the same approach as the `app` repo. Each `login:ci` run issues a separate token, so creating
+     one doesn't affect other projects' tokens or the local CLI login. Firebase has deprecated `login:ci` tokens, and
+     the token acts as that person's account. Rotate: run `firebase login:ci`, `gh secret set FIREBASE_TOKEN`, then
+     revoke only the old token with `firebase logout --token <old>`. **Don't** remove "Firebase CLI" under Google
+     Account → Third-party access: that revokes every Firebase CLI token of the account, other repos' deploys included.
+   - `FIREBASE_SERVICE_ACCOUNT` (preferred, pending): `github-es-chat-deploy@app-easysocial.iam.gserviceaccount.com`
+     exists, but a project **Owner** must grant it `roles/firebasehosting.admin`, `roles/serviceusage.apiKeysViewer` and
+     `roles/run.viewer` (Editors can't change IAM). Then create a JSON key, `gh secret set FIREBASE_SERVICE_ACCOUNT <
+key.json`, delete the file, and remove `FIREBASE_TOKEN`. PR preview channels (`ci.yml`) only run with this secret.
+
+   Without either secret, deploy steps are skipped with a warning; deploy by hand with `npm run deploy` (live) or
    `node scripts/build.mjs --mode staging --out-dir dist && firebase hosting:channel:deploy staging --expires 30d`.
+
 2. **npm** — `easysocial-chat-widget@1.0.0` was published by hand (`npm publish --access public --provenance=false`;
    provenance only works from CI). Still to do on npmjs.com → package → Settings → Trusted publishing: add GitHub
    Actions for `Evolve-Next/es-chat-widget`, workflow `publish-npm.yml`, environment `npm` (needs an interactive 2FA

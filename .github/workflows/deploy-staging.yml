@@ -1,5 +1,7 @@
 # Push to `staging`: build against the staging API (stg-api.e-so.in) and deploy it to the
 # Firebase preview channel `staging` on site easysocial-chat. Never touches the live CDN.
+#
+# Auth: the FIREBASE_SERVICE_ACCOUNT secret if set, else the FIREBASE_TOKEN secret (`firebase login:ci`).
 name: Deploy staging
 
 on:
@@ -16,18 +18,19 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: staging
-      url: ${{ steps.firebase.outputs.details_url }}
+      url: ${{ steps.firebase.outputs.details_url || steps.cli.outputs.url }}
     permissions:
       contents: read
       checks: write
     env:
       FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/check
       - name: Build staging bundle into dist/
         run: node scripts/build.mjs --mode staging --out-dir dist
-      - name: Deploy to the staging channel
+      - name: Deploy to the staging channel (service account)
         id: firebase
         if: env.FIREBASE_SERVICE_ACCOUNT != ''
         uses: FirebaseExtended/action-hosting-deploy@v0
@@ -37,6 +40,15 @@ jobs:
           projectId: app-easysocial
           channelId: staging
           expires: 30d
+      - name: Deploy to the staging channel (CI token)
+        id: cli
+        if: env.FIREBASE_SERVICE_ACCOUNT == '' && env.FIREBASE_TOKEN != ''
+        run: |
+          npx --yes firebase-tools@15 hosting:channel:deploy staging --expires 30d \
+            --project app-easysocial --only easysocial-chat --json > deploy.json
+          url="$(jq -r '.result | to_entries[0].value.url' deploy.json)"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "::notice::Staging channel: $url"
       - name: Deploy skipped
-        if: env.FIREBASE_SERVICE_ACCOUNT == ''
-        run: echo "::warning::FIREBASE_SERVICE_ACCOUNT is not set; nothing was deployed."
+        if: env.FIREBASE_SERVICE_ACCOUNT == '' && env.FIREBASE_TOKEN == ''
+        run: echo "::warning::Neither FIREBASE_SERVICE_ACCOUNT nor FIREBASE_TOKEN is set; nothing was deployed."
