@@ -46,11 +46,12 @@ key.json`, delete the file, and remove `FIREBASE_TOKEN`. PR preview channels (`c
    Without either secret, deploy steps are skipped with a warning; deploy by hand with `npm run deploy` (live) or
    `node scripts/build.mjs --mode staging --out-dir dist && firebase hosting:channel:deploy staging --expires 30d`.
 
-2. **npm** — `easysocial-chat-widget@1.0.0` was published by hand (`npm publish --access public --provenance=false`;
-   provenance only works from CI). Still to do on npmjs.com → package → Settings → Trusted publishing: add GitHub
-   Actions for `Evolve-Next/es-chat-widget`, workflow `publish-npm.yml`, environment `npm` (needs an interactive 2FA
-   login; `npm trust github` refuses 2FA-bypass tokens). Then set the repository variable `NPM_PUBLISH_ENABLED=true`.
-   (Alternative: an npm automation token as secret `NPM_TOKEN`.)
+2. **npm** — automated: the repository secret `NPM_TOKEN` (an npm token of `ankit5hukla` that can publish
+   `easysocial-chat-widget`) and the variable `NPM_PUBLISH_ENABLED=true`. Pushing to `npm` checks the token, then
+   publishes `package.json`'s version with provenance if it isn't on npm yet. npm restricts tokens that bypass 2FA from
+   direct publishing in Jan 2027: before then, add trusted publishing on npmjs.com → package → Settings → Trusted
+   publishing (GitHub Actions, `Evolve-Next/es-chat-widget`, workflow `publish-npm.yml`, environment `npm`) and delete
+   `NPM_TOKEN`. Rotate the token on npmjs.com → Access Tokens, then `gh secret set NPM_TOKEN`.
 3. **GitHub Pages** — done (Source: GitHub Actions).
 4. Optional: protect `production` and `npm` (Settings → Branches) so only maintainers can push, and add required reviewers
    to the `production` environment for a second pair of eyes.
