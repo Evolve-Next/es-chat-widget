@@ -13,6 +13,8 @@ release branch.
 
 Every workflow runs the full `npm run check` first, so a red check never deploys.
 
+The CDN root (`/` and `/index.html`) 301-redirects to `/es.chat.min.js` (`firebase.json`).
+
 ## Promote a release
 
 ```bash
@@ -29,14 +31,18 @@ release history.
 
 ## One-time setup
 
-1. **Firebase service account** (Google Cloud Console → project `app-easysocial` → IAM → Service accounts): create
-   `github-es-chat-widget` with the **Firebase Hosting Admin** role, create a JSON key, and save it as the repository
-   secret `FIREBASE_SERVICE_ACCOUNT`. Until it exists, the deploy steps are skipped with a warning.
-2. **npm**: publish once by hand (`npm login`, `npm run build`, `npm publish --access public`), then on npmjs.com →
-   package → Settings → Trusted publishing, add GitHub Actions for `Evolve-Next/es-chat-widget`, workflow
-   `publish-npm.yml`, environment `npm`. Set the repository variable `NPM_PUBLISH_ENABLED=true`. (Alternative: an npm
-   automation token as secret `NPM_TOKEN`.)
-3. **GitHub Pages**: Settings → Pages → Source: GitHub Actions.
+1. **Firebase service account** — created: `github-es-chat-deploy@app-easysocial.iam.gserviceaccount.com`. A project
+   **Owner** must grant it `roles/firebasehosting.admin`, `roles/serviceusage.apiKeysViewer` and `roles/run.viewer`
+   (Editors can't change IAM). Then create a JSON key for it and save it as the repository secret
+   `FIREBASE_SERVICE_ACCOUNT` (`gh secret set FIREBASE_SERVICE_ACCOUNT < key.json`, then delete the file). Until the
+   secret exists, the deploy steps are skipped with a warning and deploys are done by hand: `npm run deploy` (live) or
+   `node scripts/build.mjs --mode staging --out-dir dist && firebase hosting:channel:deploy staging --expires 30d`.
+2. **npm** — `easysocial-chat-widget@1.0.0` was published by hand (`npm publish --access public --provenance=false`;
+   provenance only works from CI). Still to do on npmjs.com → package → Settings → Trusted publishing: add GitHub
+   Actions for `Evolve-Next/es-chat-widget`, workflow `publish-npm.yml`, environment `npm` (needs an interactive 2FA
+   login; `npm trust github` refuses 2FA-bypass tokens). Then set the repository variable `NPM_PUBLISH_ENABLED=true`.
+   (Alternative: an npm automation token as secret `NPM_TOKEN`.)
+3. **GitHub Pages** — done (Source: GitHub Actions).
 4. Optional: protect `production` and `npm` (Settings → Branches) so only maintainers can push, and add required reviewers
    to the `production` environment for a second pair of eyes.
 

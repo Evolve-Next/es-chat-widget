@@ -11,6 +11,10 @@
           { "key": "Access-Control-Allow-Origin", "value": "*" }
         ]
       }
+    ],
+    "redirects": [
+      { "source": "/", "destination": "/es.chat.min.js", "type": 301 },
+      { "source": "/index.html", "destination": "/es.chat.min.js", "type": 301 }
     ]
   }
 }
