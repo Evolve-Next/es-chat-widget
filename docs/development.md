@@ -1,0 +1,88 @@
+# Development guide: es-chat website widget
+
+WhatsApp click-to-chat widget that businesses embed on their own websites. They configure it in the EasySocial app
+(**Integrations → Website Widget**, `app/src/Components/BusinessSettings/IntegrationDetail/WebsiteWidget`), copy the
+snippet, and visitors get a launcher that opens a chat card and hands off to `wa.me`.
+
+```html
+<script src="https://cdn.easysocial.in/es.chat.min.js?t=WIDGET_TOKEN"></script>
+<!-- white-label partners: https://cdn.msgmaker.in/es.chat.min.js?t=… ; readable build: es.chat.js -->
+```
+
+| Script attribute  | Effect                                                       |
+| ----------------- | ------------------------------------------------------------ |
+| `?t=` / `?token=` | Widget token (required)                                      |
+| `data-api`        | API origin override (default baked in per build mode)        |
+| `data-nudge`      | Show the "need help?" bubble after N seconds (off if absent) |
+| `data-nudge-text` | Bubble text                                                  |
+
+## Commands
+
+| Command                 | What it does                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `npm run dev`           | Playground on http://localhost:5180: fixtures or a live token, every config field editable      |
+| `npm run storybook`     | Storybook on http://localhost:6006: every widget state, controls, a11y checks                   |
+| `npm run build`         | `dist/es.chat.{js,min.js,css,min.css}` for production (`api.easysocial.in`), no source maps     |
+| `npm run build:staging` | Same into `dist-staging/`, pointed at `stg-api.e-so.in`                                         |
+| `npm test`              | Unit tests (happy-dom) + the dist contract test if `dist/` exists                               |
+| `npm run check`         | typecheck + lint + format check + build + all tests (what CI runs)                              |
+| `npm run deploy`        | `check`, then `firebase deploy` of `dist/` to site `easysocial-chat` (project `app-easysocial`) |
+
+Dev pages (with `npm run dev` running):
+
+- `/` playground: switch config source, override any field, toggle nudge, open/close.
+- `/embed.html` loads the **built** `dist/es.chat.min.js` exactly like a customer page, against the dev server's mock
+  API (`?fixture=left`, `?min=0`, `?nudge=3`).
+- `/compare.html` puts the pre-Vite widget (`reference/v0`) next to the new build for the same token.
+
+## Layout
+
+```
+src/
+  index.ts            CDN entry: read the script tag, add font + stylesheet, load config, mount on <body>
+  core/config.ts      WidgetConfig + ConfigSource seam (httpConfigSource, fixtureConfigSource)
+  core/mount.ts       mount(target, config, options) → { open, close, toggle, destroy }
+  core/embed.ts       script-tag parsing, asset injection, start()
+  core/dom.ts         tiny element builders (text only, never innerHTML)
+  styles/*.scss       es.chat.scss → es.chat.css / es.chat.min.css
+  dev/                fixtures + playground (never shipped)
+stories/              Storybook stories (inline mount + fixtures)
+tests/unit            mount / config / embed behaviour
+tests/dist            public file contract (4 files, no maps, classic script, size budget)
+reference/v0          the pre-Vite files as served on 2026-11-29, for compare.html
+```
+
+## Releasing
+
+Push to a branch to deploy: `staging` (staging channel), `production` (live CDN), `npm` (npm publish). Every push runs
+the full check first. Steps, rollback and one-time setup: [deploy.md](deploy.md).
+
+Both `cdn.easysocial.in` and `cdn.msgmaker.in` serve the `easysocial-chat` site; the script loads the stylesheet from
+whichever origin served it.
+
+## npm package
+
+The same build is published as [`easysocial-chat-widget`](https://www.npmjs.com/package/easysocial-chat-widget):
+
+```ts
+import { httpConfigSource, mount } from "easysocial-chat-widget";
+import "easysocial-chat-widget/style.css";
+
+const config = await httpConfigSource("https://api.easysocial.in").load(token);
+const widget = mount(document.getElementById("preview")!, config, { inline: true, open: true });
+// widget.open(), widget.close(), widget.destroy()
+```
+
+The CDN files are in the package too (`easysocial-chat-widget/cdn/es.chat.min.js`), so unpkg and jsDelivr work as
+backup CDNs.
+
+## How it fits together
+
+- **`mount(target, config, options)`** renders the widget from a `WidgetConfig` and returns `{ open, close, toggle, destroy }`.
+  Storybook calls it directly in inline mode.
+- **`ConfigSource`** turns a widget token into a `WidgetConfig`: `httpConfigSource` (the API) or `fixtureConfigSource`
+  (dev, Storybook, tests).
+- **`src/index.ts`** is the CDN entry: reads the script tag, adds the font and stylesheet, loads config, mounts on
+  `<body>`.
+
+Storybook's controls map onto `WidgetConfig` fields, the same ones the app's settings form saves.
