@@ -1,7 +1,8 @@
 # AGENTS.md: web-widget (es-chat)
 
-Repo `Evolve-Next/es-chat-widget`. Read `README.md` (commands, layout) and `GLOSSARY.md` (terms) first; ADRs live in
-`docs/adr/`.
+Repo `Evolve-Next/es-chat-widget`. Read `docs/development.md` (commands, dev pages, layout) and `GLOSSARY.md` (terms)
+first; ADRs live in `docs/adr/`. `README.md` is the public page on GitHub and npm: keep it customer-facing and minimal,
+with no internals, commands or API details.
 
 ## Rules
 
