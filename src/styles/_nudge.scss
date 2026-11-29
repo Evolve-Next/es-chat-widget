@@ -1,0 +1,112 @@
+@use "tokens" as *;
+
+// "Need help?" bubble above the launcher. Off unless the embed sets data-nudge.
+.es-chat-container .es-notification-bubble {
+  background-color: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  display: none;
+  max-width: 250px;
+  opacity: 0;
+  padding: 10px 14px;
+  pointer-events: all;
+  position: fixed;
+  bottom: 100px;
+  right: $gutter;
+  transform: translateY(80px) scale(0.3);
+  transform-origin: bottom right;
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  z-index: $z-index;
+
+  // Arrow and its border
+  &::after,
+  &::before {
+    content: "";
+    position: absolute;
+    width: 0;
+    height: 0;
+  }
+
+  &::after {
+    bottom: -8px;
+    right: 20px;
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+    border-top: 8px solid #fff;
+  }
+
+  &::before {
+    bottom: -10px;
+    right: 19px;
+    border-left: 9px solid transparent;
+    border-right: 9px solid transparent;
+    border-top: 9px solid #ddd;
+  }
+
+  &.es-show {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  &:hover {
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.2);
+  }
+
+  p {
+    color: #333;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    flex: 1;
+  }
+
+  .es-close {
+    background: none;
+    border: 0;
+    color: #999;
+    cursor: pointer;
+    font-size: 18px;
+    font-weight: bold;
+    line-height: 1;
+    padding: 0 2px;
+    margin-left: 4px;
+    transition: color 0.2s;
+
+    &:hover {
+      color: #333;
+    }
+  }
+}
+
+.es-chat-container.es-left .es-notification-bubble {
+  right: auto;
+  left: $gutter;
+  transform-origin: bottom left;
+
+  &::after {
+    right: auto;
+    left: 20px;
+  }
+
+  &::before {
+    right: auto;
+    left: 19px;
+  }
+}
+
+.es-chat-container.es-inline .es-notification-bubble {
+  position: absolute;
+  bottom: 80px;
+  right: 0;
+}
+
+.es-chat-container.es-inline.es-left .es-notification-bubble {
+  left: 0;
+}

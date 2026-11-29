@@ -1,0 +1,39 @@
+@use "tokens" as *;
+
+.es-chat-container,
+.es-chat-container * {
+  padding: 0;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.es-chat-container {
+  width: calc(100vw - #{$gutter * 2});
+  bottom: $gutter;
+  display: flex;
+  row-gap: 8px;
+  z-index: $z-index;
+  position: fixed;
+  pointer-events: none;
+  max-width: $max-width;
+  flex-direction: column;
+
+  * {
+    font-family: $font;
+  }
+
+  &.es-left {
+    left: $gutter;
+    align-items: flex-start;
+  }
+
+  &.es-right {
+    right: $gutter;
+    align-items: flex-end;
+  }
+
+  // Rendered inside a host element (app preview, Storybook) instead of the viewport.
+  &.es-inline {
+    position: absolute;
+  }
+}

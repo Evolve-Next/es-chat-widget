@@ -1,0 +1,92 @@
+@use "tokens" as *;
+
+.es-chat-container .es-chat-iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 20px 0 $shadow;
+  background-color: #fff;
+  outline: 0;
+  border: 0;
+  cursor: pointer;
+  user-select: none;
+  vertical-align: middle;
+  text-decoration: none;
+  text-align: center;
+  flex: 0 0 auto;
+  font-size: 1.5rem;
+  padding: 8px;
+  pointer-events: all;
+  border-radius: 50%;
+  overflow: visible;
+  color: #0000008a;
+  width: $launcher-size;
+  height: $launcher-size;
+  position: absolute;
+  transition: bottom 0.4s;
+  bottom: 0;
+  z-index: 0;
+
+  &.es-clicked {
+    bottom: -99px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+
+  &:hover::before,
+  &:hover::after {
+    content: "";
+    position: absolute;
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    border: 0 solid #00000033;
+    border-radius: 100%;
+    opacity: 0;
+    z-index: -9;
+    animation-name: es_ripple;
+    animation-duration: 3s;
+    animation-iteration-count: infinite;
+    animation-timing-function: cubic-bezier(0.65, 0, 0.34, 1);
+  }
+
+  &:hover::before {
+    animation-delay: 0.75s;
+  }
+
+  &:hover::after {
+    animation-delay: 0.25s;
+  }
+
+  &:focus,
+  &:active {
+    animation: 0.2s forwards es_press;
+  }
+
+  svg {
+    user-select: none;
+    width: 1em;
+    height: 1em;
+    display: inline-block;
+    flex-shrink: 0;
+    transition: fill 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    font-size: 2.1875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .es-chat-container .es-chat-iconButton {
+    transition: none;
+
+    &:hover::before,
+    &:hover::after {
+      animation: none;
+    }
+  }
+}

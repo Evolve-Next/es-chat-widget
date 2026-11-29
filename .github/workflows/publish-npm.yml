@@ -1,0 +1,46 @@
+# Push to `npm`: publish easysocial-chat-widget to npmjs.com if package.json's version isn't published yet.
+# Auth: npm trusted publishing (OIDC, no token) once configured on npmjs.com, or the NPM_TOKEN secret.
+# Gated by the repository variable NPM_PUBLISH_ENABLED=true so nothing publishes before the package is set up.
+name: Publish npm
+
+on:
+  push:
+    branches: [npm]
+  workflow_dispatch:
+
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/easysocial-chat-widget
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/check
+      - name: Check whether this version is already published
+        id: version
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$name@$version is already on npm; bump the version to publish."
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish
+        if: vars.NPM_PUBLISH_ENABLED == 'true' && steps.version.outputs.published == 'false'
+        run: npm publish --provenance --access public --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish skipped
+        if: vars.NPM_PUBLISH_ENABLED != 'true'
+        run: echo "::warning::Repository variable NPM_PUBLISH_ENABLED is not 'true'; nothing was published."

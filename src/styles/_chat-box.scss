@@ -1,0 +1,240 @@
+@use "tokens" as *;
+
+.es-chat-container .es-chat-box {
+  background-color: #fff;
+  border-radius: $radius;
+  bottom: -9999px;
+  box-shadow: 0 4px 16px $shadow;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  width: 100%;
+  pointer-events: none;
+  transition: bottom 0.8s ease-in-out;
+  height: 550px;
+  max-height: calc(100vh - #{$gutter * 2});
+  position: absolute;
+  z-index: 1;
+
+  &.es-show {
+    pointer-events: all;
+    bottom: 0;
+    display: flex !important;
+  }
+
+  // Header
+  .es-header {
+    align-items: center;
+    column-gap: 16px;
+    display: flex;
+    padding: 20px 25px;
+    height: 100px;
+  }
+
+  .es-avatar {
+    display: flex;
+    flex-shrink: 0;
+    background-color: #fff;
+    border-radius: 50%;
+    position: relative;
+    width: 60px;
+    height: 60px;
+
+    img {
+      overflow: hidden;
+      border-radius: 50%;
+      object-fit: contain;
+      object-position: center;
+    }
+  }
+
+  .es-status {
+    border: 1px solid #fff;
+    border-radius: 50%;
+    display: flex;
+    height: 10px;
+    width: 10px;
+    position: absolute;
+    bottom: 10px;
+    right: 0;
+  }
+
+  .es-main {
+    display: flex;
+    flex-direction: column;
+    row-gap: 4px;
+    flex-grow: 1;
+    min-width: 0;
+  }
+
+  .es-name {
+    color: #fff;
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 30px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .es-desc {
+    color: #fff;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 19px;
+    text-transform: capitalize;
+  }
+
+  .es-chat-dismiss {
+    align-self: flex-start;
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    background: none;
+    border: none;
+    cursor: pointer;
+
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  // Body
+  .es-body {
+    background-color: $chat-wallpaper;
+    box-shadow: inset 0 25px 14px -15px #00000050;
+    flex: 1 0 0;
+    padding: 30px 25px 0;
+    overflow: auto;
+  }
+
+  .es-chat-cloud {
+    padding-left: 8px;
+    opacity: 0;
+    transition: opacity 0.2s 0.2s;
+    margin-bottom: 24px;
+
+    &.es-show {
+      opacity: 1;
+    }
+  }
+
+  .es-content {
+    display: flex;
+    flex-direction: column;
+    background-color: #fff;
+    box-shadow: 0 2px #0000001a;
+    border-radius: 0 7px 7px;
+    padding: 5px 5px 5px 8px;
+    position: relative;
+    max-width: 70%;
+    min-width: 214px;
+    row-gap: 5px;
+
+    &::before {
+      content: "";
+      border-top: 9px solid #fff;
+      border-left: 8px solid transparent;
+      filter: drop-shadow(0 2px 0 #0000001a);
+      position: absolute;
+      right: 100%;
+      top: 0;
+    }
+  }
+
+  .es-sender {
+    color: $text-muted;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 18px;
+    margin-bottom: 5px;
+  }
+
+  .es-message {
+    background-color: #fff;
+    color: $text;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 16px;
+    margin-bottom: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .es-time {
+    color: $time;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 12px;
+    text-align: right;
+  }
+
+  // Footer
+  .es-footer {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 25px 10px;
+    row-gap: 5px;
+    height: 100px;
+    justify-content: space-between;
+  }
+
+  .es-start-button {
+    align-items: center;
+    background-color: $cta-default;
+    border: 0;
+    border-radius: 16px;
+    box-shadow: none;
+    color: #fff;
+    column-gap: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    font-weight: 500;
+    font-size: 18px;
+    height: 40px;
+    justify-content: center;
+    margin: 0;
+    outline: 0;
+    padding: 0;
+    text-transform: capitalize;
+    text-decoration: none;
+    width: 100%;
+
+    &:focus-visible {
+      outline: 2px solid $text;
+      outline-offset: 2px;
+    }
+
+    svg {
+      font-size: 20px;
+      width: 28px;
+      height: 28px;
+    }
+  }
+
+  .es-powered-by {
+    color: $text-muted;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 12px;
+    text-align: center;
+    width: 100%;
+
+    a {
+      color: $text;
+      text-decoration: none;
+
+      &:hover {
+        color: $link-hover;
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .es-chat-container .es-chat-box {
+    transition: none;
+  }
+}

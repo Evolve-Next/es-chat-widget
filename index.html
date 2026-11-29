@@ -1,12 +1,28 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Test</title>
+    <title>es-chat playground</title>
   </head>
   <body>
-    <script src="./es.chat.js?t=07001d4d-555e-4776-a7ff-b3368c69f4c5"></script>
+    <main class="pg">
+      <header class="pg-head">
+        <h1>es-chat playground</h1>
+        <p>
+          Edits remount the widget in the corner of this page. <a href="/embed.html">Built-bundle embed test</a> ·
+          Storybook: <code>npm run storybook</code>
+        </p>
+      </header>
+      <form id="controls" class="pg-form" autocomplete="off"></form>
+      <section class="pg-out">
+        <h2>Embed snippet</h2>
+        <pre id="snippet"></pre>
+        <h2>Config</h2>
+        <pre id="config"></pre>
+        <p id="status" role="status"></p>
+      </section>
+    </main>
+    <script type="module" src="/src/dev/playground.ts"></script>
   </body>
 </html>
