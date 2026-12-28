@@ -38,6 +38,16 @@ export const LAUNCH_DELAY_MS = 300;
 const NUDGE_HIDE_MS = 400;
 const DEFAULT_NUDGE = { delayMs: 10_000, text: "Hey there! Need assistance?" };
 
+/** `link` if it is an absolute https: URL, else `null`: anything else never becomes an `href`. */
+const httpsLink = (link: string | null | undefined): string | null => {
+  if (!link) return null;
+  try {
+    return new URL(link).protocol === "https:" ? link : null;
+  } catch {
+    return null;
+  }
+};
+
 const formatTime = (date: Date) => date.toLocaleString([], { hour: "numeric", minute: "2-digit", hour12: true });
 
 /**
@@ -113,12 +123,14 @@ export const mount = (target: HTMLElement, config: WidgetConfig, options: MountO
   ]);
   const body = h("div", { className: "es-body" }, [cloud]);
 
-  // Footer
+  // Footer: without an https: link the button has no href, stays reachable by keyboard and only closes the chat box.
+  const href = httpsLink(config.buttonLink);
+  const linkAttrs = { ...(href ? { href } : {}), target: "_blank", rel: "noopener" };
   const startButton = h(
     "a",
     {
       className: "es-start-button",
-      attrs: { href: config.buttonLink, target: "_blank", rel: "noopener" },
+      attrs: href ? linkAttrs : { ...linkAttrs, role: "button", tabindex: "0" },
       style: { backgroundColor: colors.secondary },
     },
     [
@@ -130,7 +142,7 @@ export const mount = (target: HTMLElement, config: WidgetConfig, options: MountO
     startButton,
     h("p", { className: "es-powered-by" }, [
       document.createTextNode("POWERED BY "),
-      h("a", { attrs: { href: config.buttonLink, target: "_blank", rel: "noopener" }, text: config.brandName }),
+      h("a", { attrs: linkAttrs, text: config.brandName }),
     ]),
   ]);
 
@@ -216,6 +228,13 @@ export const mount = (target: HTMLElement, config: WidgetConfig, options: MountO
   });
   // Opening WhatsApp in a new tab closes the chat box behind it, as before.
   startButton.addEventListener("click", close);
+  if (!href) {
+    startButton.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      startButton.click();
+    });
+  }
   document.addEventListener("keydown", onKeydown);
 
   if (nudgeEl && nudge) {

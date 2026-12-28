@@ -6,6 +6,19 @@ const xmlns = 'http://www.w3.org/2000/svg',
   },
   cEL = t => document.createElement(t),
   cElNS = (t, o) => document.createElementNS(t, o),
+  // Business text is set as text, with each line break as a <br>.
+  setLines = (t, o) =>
+    o.split(/\r\n|\r|\n/).forEach((e, s) => {
+      s && t.append(cEL('br')), e && t.append(e)
+    }),
+  // The button link is used only when it is an https: URL.
+  httpsLink = t => {
+    try {
+      return 'https:' === new URL(t).protocol ? t : null
+    } catch (o) {
+      return null
+    }
+  },
   ESChatScript = jQ('script[src*="es.chat"]'),
   queryString = ESChatScript.src.replace(/^[^\?]+\??/, ''),
   searchParams = new URLSearchParams(queryString),
@@ -170,8 +183,8 @@ class ESChat {
       this.chatBoxHeaderDescEl.classList.add('es-desc'),
       (this.chatBoxHeaderNameEl.style.color = this.config.colors.primary),
       (this.chatBoxHeaderDescEl.style.color = this.config.colors.primary),
-      (this.chatBoxHeaderNameEl.innerHTML = this.config.businessName),
-      (this.chatBoxHeaderDescEl.innerHTML = this.config.businessStatus);
+      (this.chatBoxHeaderNameEl.textContent = this.config.businessName),
+      (this.chatBoxHeaderDescEl.textContent = this.config.businessStatus);
   }
   injectChatBoxHeaderContent () {
     this.chatBoxHeaderContentEl.append(this.chatBoxHeaderNameEl),
@@ -222,9 +235,8 @@ class ESChat {
       (this.chatBoxCloudMessageEl = cEL('h6')),
       (this.chatBoxCloudTimeEl = cEL('h6')),
       (this.chatBoxBodyEl.style.backgroundColor = '#E2D7CD'),
-      (this.chatBoxCloudSenderEl.innerHTML = this.config.businessName),
-      (this.chatBoxCloudMessageEl.innerHTML =
-        this.config.welcomeMessage.replaceAll(/(?:\r\n|\r|\n)/g, '<br />')),
+      (this.chatBoxCloudSenderEl.textContent = this.config.businessName),
+      setLines(this.chatBoxCloudMessageEl, this.config.welcomeMessage),
       this.chatBoxBodyEl.classList.add('es-body'),
       this.chatBoxCloudEl.classList.add('es-chat-cloud'),
       this.chatBoxCloudContentEl.classList.add('es-content'),
@@ -241,6 +253,8 @@ class ESChat {
       this.chatBoxEl.append(this.chatBoxBodyEl)
   }
   formChatBoxFooter () {
+    let t = httpsLink(this.config.buttonLink),
+      o = cEL('a');
     (this.chatBoxFooterEl = cEL('div')),
       (this.chatBoxFooterButtonEl = cEL('a')),
       (this.chatBoxFooterButtonIconEl = cElNS(xmlns, 'svg')),
@@ -262,13 +276,16 @@ class ESChat {
         'fill',
         this.config.colors.primary
       ),
-      (this.chatBoxFooterButtonLabelEl.innerHTML = this.config.buttonLabel),
+      (this.chatBoxFooterButtonLabelEl.textContent = this.config.buttonLabel),
       (this.chatBoxFooterButtonEl.style.backgroundColor =
         this.config.colors.secondary),
-      (this.chatBoxFooterPoweredEl.innerHTML = `POWERED BY <a href="${this.config.buttonLink}" target="_blank">${this.config.brandName}</a>`),
+      t && o.setAttribute('href', t),
+      o.setAttribute('target', '_blank'),
+      (o.textContent = this.config.brandName),
+      this.chatBoxFooterPoweredEl.append('POWERED BY ', o),
       this.chatBoxFooterEl.classList.add('es-footer'),
       this.chatBoxFooterButtonEl.classList.add('es-start-button'),
-      this.chatBoxFooterButtonEl.setAttribute('href', this.config.buttonLink),
+      t && this.chatBoxFooterButtonEl.setAttribute('href', t),
       this.chatBoxFooterButtonEl.setAttribute('target', '_blank'),
       this.chatBoxFooterButtonLabelEl.classList.add('label'),
       this.chatBoxFooterPoweredEl.classList.add('es-powered-by');

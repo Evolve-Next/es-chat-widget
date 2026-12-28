@@ -97,6 +97,52 @@ describe("mount", () => {
     expect(handle.isOpen).toBe(false);
   });
 
+  it.each(["https://api.whatsapp.com/send?phone=917229970970", "HTTPS://wa.me/917229970970"])(
+    "links the WhatsApp and powered-by buttons to %j",
+    (buttonLink) => {
+      handle = mount(document.body, { ...fixtures.default, buttonLink });
+      const startButton = q(handle.root, ".es-start-button");
+
+      expect(startButton.getAttribute("href")).toBe(buttonLink);
+      expect(startButton.hasAttribute("role")).toBe(false);
+      expect(startButton.hasAttribute("tabindex")).toBe(false);
+      expect(q(handle.root, ".es-powered-by a").getAttribute("href")).toBe(buttonLink);
+    },
+  );
+
+  it.each([
+    "javascript:alert(1)",
+    " JavaScript:alert(1)",
+    "java\tscript:alert(1)",
+    "data:text/html,hi",
+    "http://wa.me/917229970970",
+    "//wa.me/917229970970",
+    "/send",
+    "not a link",
+    "",
+  ])("leaves out the href for %j and the button still closes the chat", (buttonLink) => {
+    handle = mount(document.body, { ...fixtures.default, buttonLink }, { open: true });
+    const startButton = q<HTMLAnchorElement>(handle.root, ".es-start-button");
+
+    expect(startButton.hasAttribute("href")).toBe(false);
+    expect(q(handle.root, ".es-powered-by a").hasAttribute("href")).toBe(false);
+    expect(q(handle.root, ".es-start-button .label").textContent).toBe("Start Chat");
+    expect(q(handle.root, ".es-powered-by").textContent).toBe("POWERED BY EASYSOCIAL.IO");
+
+    startButton.click();
+    expect(handle.isOpen).toBe(false);
+  });
+
+  it("keeps a button without a link reachable by keyboard", () => {
+    handle = mount(document.body, { ...fixtures.default, buttonLink: "" }, { open: true });
+    const startButton = q<HTMLAnchorElement>(handle.root, ".es-start-button");
+
+    expect(startButton.getAttribute("role")).toBe("button");
+    expect(startButton.getAttribute("tabindex")).toBe("0");
+    startButton.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
+    expect(handle.isOpen).toBe(false);
+  });
+
   it("shows no nudge by default", () => {
     handle = mount(document.body, fixtures.default);
     vi.advanceTimersByTime(60_000);

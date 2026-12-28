@@ -71,7 +71,17 @@
     <script>
       var q = new URLSearchParams(location.search);
       var token = q.get("t") || "07001d4d-555e-4776-a7ff-b3368c69f4c5";
-      var api = q.get("api") || "https://api.easysocial.in";
+      // The build's data-api takes an http(s) URL; anything else falls back to the production API.
+      var api = q.get("api") || "";
+      try {
+        if (!/^https?:$/.test(new URL(api).protocol)) api = "";
+      } catch (e) {
+        api = "";
+      }
+      api = api || "https://api.easysocial.in";
+      var attr = function (value) {
+        return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      };
       var autoOpen = q.get("open") !== "0";
       var f = document.getElementById("f");
       f.t.value = token;
@@ -116,7 +126,7 @@
           "/dist/es.chat.min.js?t=" +
           encodeURIComponent(token) +
           '" data-api="' +
-          api +
+          attr(api) +
           '"><\/script>',
       );
     </script>
