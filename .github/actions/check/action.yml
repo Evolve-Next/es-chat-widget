@@ -3,12 +3,13 @@ description: npm ci, then typecheck, lint, format check, production build (dist/
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
       with:
         node-version: 24
         cache: npm
-        registry-url: https://registry.npmjs.org
-    - run: npm ci
+    # No dependency needs its install script: esbuild and @parcel/watcher take their prebuilt binaries from their
+    # optional platform packages, which npm installs either way.
+    - run: npm ci --ignore-scripts
       shell: bash
     - run: npm run check
       shell: bash
