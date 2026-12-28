@@ -49,9 +49,19 @@ jobs:
       HAS_FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN != '' }}
       FIREBASE_TOOLS: firebase-tools@15.40.0
     steps:
+      # Only the hosting config and the version: nothing else from the branch is in this job
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+          sparse-checkout: |
+            firebase.json
+            .firebaserc
+            package.json
+          sparse-checkout-cone-mode: false
+      - name: Check firebase.json runs no deploy hooks
+        run: |
+          jq -e '[.hosting] | flatten | all(has("predeploy") or has("postdeploy") | not)' firebase.json >/dev/null ||
+            { echo "::error::firebase.json has a hosting predeploy or postdeploy hook; deploys don't run hooks."; exit 1; }
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: dist

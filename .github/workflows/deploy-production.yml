@@ -41,14 +41,26 @@ jobs:
       name: production
       url: https://cdn.easysocial.in/es.chat.min.js
     permissions:
-      contents: write
+      contents: read
       checks: write
     env:
       HAS_FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
       HAS_FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN != '' }}
       FIREBASE_TOOLS: firebase-tools@15.40.0
     steps:
+      # Only the hosting config and the version: nothing else from the branch is in this job
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            firebase.json
+            .firebaserc
+            package.json
+          sparse-checkout-cone-mode: false
+      - name: Check firebase.json runs no deploy hooks
+        run: |
+          jq -e '[.hosting] | flatten | all(has("predeploy") or has("postdeploy") | not)' firebase.json >/dev/null ||
+            { echo "::error::firebase.json has a hosting predeploy or postdeploy hook; deploys don't run hooks."; exit 1; }
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: dist
@@ -79,8 +91,22 @@ jobs:
             echo "$host: $banner"
             case "$banner" in *"es-chat v$version (production)"*) ;; *) echo "::error::$host does not serve v$version"; exit 1 ;; esac
           done
+      - name: Deploy skipped
+        if: env.HAS_FIREBASE_SERVICE_ACCOUNT != 'true' && env.HAS_FIREBASE_TOKEN != 'true'
+        run: echo "::warning::Neither FIREBASE_SERVICE_ACCOUNT nor FIREBASE_TOKEN is set; nothing was deployed."
+    outputs:
+      deployed: ${{ env.HAS_FIREBASE_SERVICE_ACCOUNT == 'true' || env.HAS_FIREBASE_TOKEN == 'true' }}
+
+  # Tags in a job of its own, so the token that can push is never in a job with a deploy credential.
+  tag:
+    needs: deploy
+    if: needs.deploy.outputs.deployed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Tag the release
-        if: env.HAS_FIREBASE_SERVICE_ACCOUNT == 'true' || env.HAS_FIREBASE_TOKEN == 'true'
         run: |
           tag="v$(node -p "require('./package.json').version")"
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
@@ -88,6 +114,3 @@ jobs:
           else
             git tag "$tag" && git push origin "$tag"
           fi
-      - name: Deploy skipped
-        if: env.HAS_FIREBASE_SERVICE_ACCOUNT != 'true' && env.HAS_FIREBASE_TOKEN != 'true'
-        run: echo "::warning::Neither FIREBASE_SERVICE_ACCOUNT nor FIREBASE_TOKEN is set; nothing was deployed."
