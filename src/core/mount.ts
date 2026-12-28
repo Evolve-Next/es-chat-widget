@@ -123,14 +123,14 @@ export const mount = (target: HTMLElement, config: WidgetConfig, options: MountO
   ]);
   const body = h("div", { className: "es-body" }, [cloud]);
 
-  // Footer: without an https: link the button has no href and only closes the chat box.
+  // Footer: without an https: link the button has no href, stays reachable by keyboard and only closes the chat box.
   const href = httpsLink(config.buttonLink);
   const linkAttrs = { ...(href ? { href } : {}), target: "_blank", rel: "noopener" };
   const startButton = h(
     "a",
     {
       className: "es-start-button",
-      attrs: linkAttrs,
+      attrs: href ? linkAttrs : { ...linkAttrs, role: "button", tabindex: "0" },
       style: { backgroundColor: colors.secondary },
     },
     [
@@ -228,6 +228,13 @@ export const mount = (target: HTMLElement, config: WidgetConfig, options: MountO
   });
   // Opening WhatsApp in a new tab closes the chat box behind it, as before.
   startButton.addEventListener("click", close);
+  if (!href) {
+    startButton.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      startButton.click();
+    });
+  }
   document.addEventListener("keydown", onKeydown);
 
   if (nudgeEl && nudge) {
