@@ -2,7 +2,9 @@
 # (cdn.easysocial.in and cdn.msgmaker.in → site easysocial-chat), then tag the commit v<version>.
 # This changes the widget on every customer website within the hour (Cache-Control max-age=3600).
 #
-# Auth: the FIREBASE_SERVICE_ACCOUNT secret if set, else the FIREBASE_TOKEN secret (`firebase login:ci`).
+# `build` installs, checks and builds; `deploy` gets dist/ as an artifact and installs nothing from the branch.
+# Auth: the FIREBASE_SERVICE_ACCOUNT secret if set, else the FIREBASE_TOKEN secret (`firebase login:ci`), read only by
+# the step that deploys.
 name: Deploy production
 
 on:
@@ -14,8 +16,26 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/check
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 1
+
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -24,27 +44,34 @@ jobs:
       contents: write
       checks: write
     env:
-      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-      FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+      HAS_FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+      HAS_FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN != '' }}
+      FIREBASE_TOOLS: firebase-tools@15.40.0
     steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/check
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist
       - name: Deploy to the live channel (service account)
-        if: env.FIREBASE_SERVICE_ACCOUNT != ''
-        uses: FirebaseExtended/action-hosting-deploy@v0
+        if: env.HAS_FIREBASE_SERVICE_ACCOUNT == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          firebaseToolsVersion: 15.40.0
           projectId: app-easysocial
           channelId: live
       - name: Deploy to the live channel (CI token)
-        if: env.FIREBASE_SERVICE_ACCOUNT == '' && env.FIREBASE_TOKEN != ''
+        if: env.HAS_FIREBASE_SERVICE_ACCOUNT != 'true' && env.HAS_FIREBASE_TOKEN == 'true'
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
         run: |
           version="$(node -p "require('./package.json').version")"
-          npx --yes firebase-tools@15 deploy --only hosting:easysocial-chat --project app-easysocial \
+          npx --yes "$FIREBASE_TOOLS" deploy --only hosting:easysocial-chat --project app-easysocial \
             --non-interactive --message "es-chat v$version (${GITHUB_SHA::7}, run $GITHUB_RUN_ID)"
       - name: Check the live CDN serves this version
-        if: env.FIREBASE_SERVICE_ACCOUNT != '' || env.FIREBASE_TOKEN != ''
+        if: env.HAS_FIREBASE_SERVICE_ACCOUNT == 'true' || env.HAS_FIREBASE_TOKEN == 'true'
         run: |
           version="$(node -p "require('./package.json').version")"
           for host in cdn.easysocial.in cdn.msgmaker.in; do
@@ -53,7 +80,7 @@ jobs:
             case "$banner" in *"es-chat v$version (production)"*) ;; *) echo "::error::$host does not serve v$version"; exit 1 ;; esac
           done
       - name: Tag the release
-        if: env.FIREBASE_SERVICE_ACCOUNT != '' || env.FIREBASE_TOKEN != ''
+        if: env.HAS_FIREBASE_SERVICE_ACCOUNT == 'true' || env.HAS_FIREBASE_TOKEN == 'true'
         run: |
           tag="v$(node -p "require('./package.json').version")"
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
@@ -62,5 +89,5 @@ jobs:
             git tag "$tag" && git push origin "$tag"
           fi
       - name: Deploy skipped
-        if: env.FIREBASE_SERVICE_ACCOUNT == '' && env.FIREBASE_TOKEN == ''
+        if: env.HAS_FIREBASE_SERVICE_ACCOUNT != 'true' && env.HAS_FIREBASE_TOKEN != 'true'
         run: echo "::warning::Neither FIREBASE_SERVICE_ACCOUNT nor FIREBASE_TOKEN is set; nothing was deployed."

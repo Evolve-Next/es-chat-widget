@@ -1,7 +1,8 @@
 # Push to `npm`: publish easysocial-chat-widget to npmjs.com if package.json's version isn't published yet.
-# Auth: the NPM_TOKEN secret (in use; an npm token that may publish this package), or npm trusted publishing (OIDC,
-# no token) once configured on npmjs.com. npm stops tokens that bypass 2FA from publishing in Jan 2027, so move to
-# trusted publishing before then.
+# `build` installs, checks and builds lib/; `publish` gets lib/ as an artifact and installs nothing from the branch.
+# Auth: npm trusted publishing (OIDC, no token; needs npm 11.5.1 or later) once configured on npmjs.com for this
+# workflow and the `npm` environment, else the NPM_TOKEN secret. npm tries trusted publishing first and falls back to
+# the token, so both work during the switch. npm stops tokens that bypass 2FA from publishing in Jan 2027.
 # Gated by the repository variable NPM_PUBLISH_ENABLED=true so nothing publishes before the package is set up.
 name: Publish npm
 
@@ -14,8 +15,26 @@ concurrency:
   group: publish-npm
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/check
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lib
+          path: lib
+          if-no-files-found: error
+          retention-days: 1
+
   publish:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: npm
@@ -23,14 +42,32 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    env:
+      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/check
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: lib
+          path: lib
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Check npm supports trusted publishing
+        run: |
+          npm_version="$(npm --version)"
+          if [ "$(printf '%s\n' 11.5.1 "$npm_version" | sort -V | head -n1)" != 11.5.1 ]; then
+            echo "::error::npm $npm_version is older than 11.5.1, which trusted publishing needs."
+            exit 1
+          fi
+          echo "npm $npm_version"
       - name: Check the npm token
-        if: env.NPM_TOKEN != ''
-        run: echo "Publishing as $(npm whoami)"
+        if: env.HAS_NPM_TOKEN == 'true'
+        run: echo "NPM_TOKEN publishes as $(npm whoami)"
         env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Check whether this version is already published
         id: version
