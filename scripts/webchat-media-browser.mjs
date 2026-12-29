@@ -45,7 +45,9 @@ const states = new Map(),
 let maxActive = 0,
   active = 0,
   uploadsEnabled = true,
-  fixtureOwner;
+  fixtureOwner,
+  firstSubmission;
+let permissions = { can_start: true, can_send: true, can_react: true, can_submit_csat: true };
 const fixtureMessages = () => {
   const time = new Date().toISOString();
   const originals = shared.public_messages
@@ -210,17 +212,15 @@ async function install(context, { denyVoice = false, delayLocation = false } = {
     if (path === "/settings") return response(200, settings);
     if (path === "/availability")
       return response(200, {
-        available: true,
-        can_start: true,
-        can_send: true,
-        can_upload: !!v && uploadsEnabled,
-        can_react: true,
-        can_submit_csat: true,
+        available: permissions.can_send,
+        ...permissions,
+        can_upload: !!v && uploadsEnabled && permissions.can_send,
         retry_after: null,
       });
     if (!secret) return response(401, { code: "INVALID_CREDENTIAL" });
     if (path === "/conversations" && method === "POST") {
       const b = req.postDataJSON();
+      firstSubmission = b;
       const v = {
         messages: [
           { id: "msg_first", sender: "visitor", created_at: new Date().toISOString(), type: "text", text: b.text },
@@ -385,7 +385,92 @@ const shot = async (page, label, locator) => {
 };
 const rows = (page) => page.locator(".wc-body");
 try {
-  if (process.env.WEBCHAT_WELCOME_ONLY === "light") {
+  if (process.env.WEBCHAT_CAPABILITY_ONLY === "1") {
+    const size = { width: 1280, height: 840 };
+    const context = await browser.newContext({ viewport: size, recordVideo: { dir: output, size } });
+    await install(context);
+    const page = await context.newPage();
+    await open(page);
+    await page.evaluate(() => (document.title = "😀".repeat(300)));
+    await send(page, "Text still works with a long page title");
+    const original = page.locator('[data-message-id="msg_9bb2"]');
+    await original.getByRole("button", { name: "Pro" }).waitFor();
+    assert.equal(Array.from(firstSubmission.context.page_title).length, 256);
+    const state = states.get(fixtureOwner);
+    const old = state.messages.find((m) => m.id === "msg_9bb2");
+    const alias = { ...structuredClone(old), id: "msg_repeated_alias" };
+    const repeated = {
+      ...structuredClone(old),
+      id: "msg_new_prompt",
+      interaction: { ...old.interaction, interaction_id: "int_new" },
+    };
+    repeated.interactive.body.text = "New plan choices";
+    repeated.interactive.action.buttons[0].reply.title = "Latest Pro";
+    old.interaction.state = "obsolete";
+    alias.interaction.state = "obsolete";
+    for (const m of [alias, repeated]) {
+      state.messages.push(m);
+      const sequence = ++state.sequence;
+      state.events.push({
+        event: "message.created",
+        event_id: "evt_" + sequence,
+        sequence,
+        cursor: "cur_" + sequence,
+        occurred_at: m.created_at,
+        data: m,
+      });
+    }
+    const latest = page.locator('[data-message-id="msg_new_prompt"]');
+    const repeatedAlias = page.locator('[data-message-id="msg_repeated_alias"]');
+    await latest.getByRole("button", { name: "Latest Pro" }).waitFor({ timeout: 15000 });
+    await page.waitForFunction(() => {
+      const root = document.querySelector("[data-easysocial-webchat]")?.shadowRoot;
+      return (
+        root?.querySelector('[data-message-id="msg_9bb2"] .wc-choice')?.disabled &&
+        root?.querySelector('[data-message-id="msg_repeated_alias"] .wc-choice')?.disabled &&
+        !root?.querySelector('[data-message-id="msg_new_prompt"] .wc-choice')?.disabled
+      );
+    });
+    await shot(page, "w3-obsolete-alias", repeatedAlias);
+    await shot(page, "w3-latest-prompt", latest);
+    // The API's routing invalidation can change only the existing snapshot, at the same cursor.
+    repeated.interaction.state = "obsolete";
+    await latest.getByText("These options are no longer available.").waitFor({ timeout: 15000 });
+    assert(await latest.getByRole("button", { name: "Latest Pro" }).isDisabled());
+    await shot(page, "w3-routing-invalidated", latest);
+    // Paid work is unavailable, but the free feedback and reaction remain independent.
+    permissions = { can_start: false, can_send: false, can_react: true, can_submit_csat: true };
+    await page.locator(".wc-dismiss").click();
+    await page.getByRole("button", { name: /Open chat/ }).click();
+    const csat = page.locator('[data-message-id="msg_ab02"]');
+    await page.waitForFunction(() => {
+      const root = document.querySelector("[data-easysocial-webchat]")?.shadowRoot;
+      return (
+        root?.querySelector('button[aria-label="Send message"]')?.disabled &&
+        !root?.querySelector('[data-message-id="msg_ab02"] .wc-choice')?.disabled
+      );
+    });
+    assert.equal(await page.getByRole("button", { name: "Share location" }).isVisible(), false);
+    await shot(page, "w3-free-csat-funded-off", csat);
+    await csat.getByRole("button", { name: "Excellent" }).click();
+    await csat.getByText("Selected: Excellent").waitFor();
+    assert(sent.some((m) => m.interactive?.type === "csat_reply"));
+    permissions = { can_start: false, can_send: false, can_react: false, can_submit_csat: false };
+    await page.locator(".wc-dismiss").click();
+    await page.getByRole("button", { name: /Open chat/ }).click();
+    await page.waitForFunction(
+      () =>
+        !document
+          .querySelector("[data-easysocial-webchat]")
+          ?.shadowRoot?.querySelector('[data-message-id="msg_8f31"] details'),
+    );
+    assert(await csat.getByRole("button", { name: "Excellent" }).isDisabled());
+    assert(await latest.getByRole("button", { name: "Latest Pro" }).isDisabled());
+    await shot(page, "w3-blocked-history", csat);
+    const video = page.video();
+    await context.close();
+    console.log("capability journey", await video.path(), "passed");
+  } else if (process.env.WEBCHAT_WELCOME_ONLY === "light") {
     settings.appearance.name = "Ivory Atelier";
     settings.appearance.primary_color = "#ffffff";
     settings.appearance.business_bubble_color = "#777777";

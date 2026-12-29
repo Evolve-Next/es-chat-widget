@@ -145,11 +145,14 @@ export class IdentityStore {
   }
 }
 
-const cleanUrl = (value: string): string | undefined => {
+const bounded = (value: string, limit: number) => Array.from(value).slice(0, limit).join("");
+const cleanUrl = (value: string, referrer = false): string | undefined => {
   try {
     const url = new URL(value);
     if (!["https:", "http:"].includes(url.protocol)) return;
-    return url.origin + url.pathname;
+    if (url.username || url.password) return;
+    const clean = referrer ? url.origin : url.origin + url.pathname;
+    return Array.from(clean).length <= 2048 ? clean : undefined;
   } catch {
     return;
   }
@@ -159,15 +162,15 @@ export const pageContext = (win: Window): Context => {
   const utm: NonNullable<Context["utm"]> = {};
   for (const key of ["source", "medium", "campaign"] as const) {
     const v = url.searchParams.get("utm_" + key);
-    if (v) utm[key] = v.slice(0, 200);
+    if (v) utm[key] = bounded(v, 200);
   }
   return {
     page_url: cleanUrl(url.href),
-    page_title: win.document.title,
-    referrer: cleanUrl(win.document.referrer),
+    page_title: bounded(win.document.title, 256),
+    referrer: cleanUrl(win.document.referrer, true),
     utm,
     device_type: win.matchMedia("(max-width: 767px)").matches ? "mobile" : "desktop",
-    language: win.navigator.language,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    language: bounded(win.navigator.language, 64),
+    timezone: bounded(Intl.DateTimeFormat().resolvedOptions().timeZone, 64),
   };
 };

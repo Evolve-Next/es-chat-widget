@@ -42,6 +42,7 @@ export function renderInteraction(
   message: PublicMessage,
   choose: ActionHandler,
   state: InteractionState | null | undefined = message.interaction,
+  permitted = true,
 ) {
   const doc = target.ownerDocument,
     interactive = record(message.interactive),
@@ -78,7 +79,7 @@ export function renderInteraction(
       b.title = opt.title;
     }
     if (opt.description) b.append(element(doc, "small", opt.description, { dir: "auto" }));
-    b.disabled = state?.state !== "pending";
+    b.disabled = !permitted || state?.state !== "pending";
     buttons.push(b);
     b.addEventListener("click", () => {
       if (b.disabled) return;
@@ -90,7 +91,7 @@ export function renderInteraction(
           interactive: { type: replyType, [replyType]: { id: opt.id } },
         }),
       ).then((ok) => {
-        if (ok === false) buttons.forEach((x) => (x.disabled = false));
+        if (ok === false) buttons.forEach((x) => (x.disabled = !permitted || state?.state !== "pending"));
         else b.setAttribute("aria-pressed", "true");
       });
     });
@@ -201,6 +202,8 @@ interface RenderOptions {
   send: ActionHandler;
   snapshot?: RecoverySnapshot;
   react: boolean;
+  canChoose?: boolean;
+  canSubmitCsat?: boolean;
   stopOtherMedia?: () => void;
 }
 export interface RenderedMessage {
@@ -414,7 +417,14 @@ export function renderPublicMessage(doc: Document, message: PublicMessage, opts:
       opts.snapshot?.interactions.find(
         (i) => i.message_id === message.id || i.interaction.interaction_id === message.interaction?.interaction_id,
       )?.interaction ?? message.interaction;
-    renderInteraction(bubble, message, opts.send, state);
+    const isCsat = record(message.interactive).type === "csat";
+    renderInteraction(
+      bubble,
+      message,
+      opts.send,
+      state,
+      isCsat ? opts.canSubmitCsat === true : opts.canChoose === true,
+    );
   } else if (["image", "video", "audio", "document"].includes(message.type)) attach();
   else if (message.type === "location") {
     const d = record(message.location),

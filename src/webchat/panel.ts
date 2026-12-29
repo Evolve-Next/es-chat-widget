@@ -272,7 +272,11 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
       if (session.authorizedSecret !== owner) return false;
       if (isWebchatError(error) && error.code === "STALE_INTERACTION") {
         const id = body.reply_to;
-        if (typeof id === "string") stale.add(id);
+        if (typeof id === "string") {
+          stale.add(id);
+          const interaction = view?.messages.find((m) => m.id === id)?.interaction;
+          if (interaction) stale.add(interaction.interaction_id);
+        }
         actionStatus.textContent = "This option is no longer available. Please use the latest options.";
         if (view) render(view);
         return false;
@@ -350,7 +354,12 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
     attachMenu.hidden = !next.started;
     chooseFiles.hidden = !canUpload;
     voiceControl.hidden = !(canUpload && settings.features.voice_notes);
-    locationControl.hidden = !(!next.updateRequired && next.started && settings.features.location);
+    locationControl.hidden = !(
+      !next.updateRequired &&
+      next.started &&
+      next.availability?.can_send &&
+      settings.features.location
+    );
     attachMenu.hidden = chooseFiles.hidden && voiceControl.hidden && locationControl.hidden;
     if (captureKind === "location" && locationControl.hidden) clearCapture();
     if (!canUpload) {
@@ -384,17 +393,27 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
       const interaction = next.snapshot?.interactions.find(
         (x) => x.message_id === m.id || x.interaction.interaction_id === m.interaction?.interaction_id,
       )?.interaction;
+      const obsolete = stale.has(m.id) || (m.interaction && stale.has(m.interaction.interaction_id));
       const effective =
-        stale.has(m.id) && m.interaction ? { ...m, interaction: { ...m.interaction, state: "obsolete" as const } } : m;
+        obsolete && m.interaction ? { ...m, interaction: { ...m.interaction, state: "obsolete" as const } } : m;
       const snapshot =
-        stale.has(m.id) && next.snapshot
-          ? { ...next.snapshot, interactions: next.snapshot.interactions.filter((x) => x.message_id !== m.id) }
+        obsolete && next.snapshot
+          ? {
+              ...next.snapshot,
+              interactions: next.snapshot.interactions.filter(
+                (x) => x.message_id !== m.id && x.interaction.interaction_id !== m.interaction?.interaction_id,
+              ),
+            }
           : next.snapshot;
       const key = JSON.stringify([
         effective,
         interaction,
         next.snapshot?.reactions.find((x) => x.message_id === m.id),
         next.availability?.can_react,
+        m.type === "interactive" && next.availability?.can_send,
+        m.type === "interactive" && next.availability?.can_submit_csat,
+        m.type === "interactive" && next.interactionsSyncing,
+        next.updateRequired,
       ]);
       let entry = cache.get(m.id);
       if (!entry || entry.key !== key) {
@@ -406,7 +425,10 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
               secret: () => session?.authorizedSecret ?? null,
               send: sendAction,
               snapshot,
-              react: next.availability?.can_react === true,
+              react: !next.updateRequired && next.availability?.can_react === true,
+              canChoose: !next.updateRequired && !next.interactionsSyncing && next.availability?.can_send === true,
+              canSubmitCsat:
+                !next.updateRequired && !next.interactionsSyncing && next.availability?.can_submit_csat === true,
               stopOtherMedia: () => {
                 for (const [id, item] of cache) if (id !== m.id) item.rendered.suspend?.();
               },
@@ -684,7 +706,7 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
     attachMenu.open = false;
     clearCapture();
     const owner = session?.authorizedSecret;
-    if (!owner || !shown || !win.navigator.geolocation) {
+    if (!owner || !shown || !view?.availability?.can_send || !win.navigator.geolocation) {
       actionStatus.textContent = "Location is unavailable in this browser.";
       return;
     }
