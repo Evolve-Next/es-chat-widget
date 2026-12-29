@@ -37,6 +37,8 @@ const pos = { through_message_id: null, at: null };
 const states = new Map(),
   files = new Map(),
   transfers = [],
+  fileReads = [],
+  admitted = new Map(),
   transferredBytes = new Map(),
   sent = [],
   cancels = [];
@@ -142,7 +144,13 @@ const findTitle = (m, id) => {
   if (m.interactive.type === "list") return a.sections.flatMap((s) => s.rows).find((x) => x.id === id)?.title;
   return (a.dates ?? a.options)?.find((x) => x.id === id)?.title;
 };
-async function install(context, { denyVoice = false } = {}) {
+async function install(context, { denyVoice = false, delayLocation = false } = {}) {
+  if (delayLocation)
+    await context.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = (success) => {
+        window.__delayedLocation = () => success({ coords: { latitude: 28.61, longitude: 77.23 } });
+      };
+    });
   if (denyVoice)
     await context.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Denied", "NotAllowedError"));
@@ -236,6 +244,11 @@ async function install(context, { denyVoice = false } = {}) {
     if (path === "/messages" && method === "POST") {
       const b = req.postDataJSON();
       sent.push(b);
+      const old = admitted.get(b.client_message_id);
+      if (old) {
+        assert.deepEqual(b, old.body);
+        return response(201, old.ack);
+      }
       const id = "msg_sent_" + sent.length,
         time = new Date().toISOString();
       if (b.type === "interactive") {
@@ -295,7 +308,11 @@ async function install(context, { denyVoice = false } = {}) {
         occurred_at: time,
         data: b.type === "reaction" ? { ...b.reaction, sender: "visitor" } : v.messages.at(-1),
       });
-      return response(201, { message_id: id, client_message_id: b.client_message_id, accepted_at: time });
+      const ack = { message_id: id, client_message_id: b.client_message_id, accepted_at: time };
+      admitted.set(b.client_message_id, { body: b, ack });
+      if (b.type === "document" && b.document.filename === "frozen.pdf")
+        return response(503, { code: "SERVICE_UNAVAILABLE" });
+      return response(201, ack);
     }
     if (path === "/messages") return response(200, history(v));
     if (path === "/conversation")
@@ -344,6 +361,7 @@ async function install(context, { denyVoice = false } = {}) {
     }
     if (path.startsWith("/files/")) {
       const id = decodeURIComponent(path.slice(7));
+      fileReads.push(id);
       const file = files.get(id);
       if (!file) return response(404, { code: "FILE_NOT_FOUND" });
       return route.fulfill({ headers: { ...cors, "content-type": file.mime }, body: file.data });
@@ -421,9 +439,25 @@ try {
     const media = page.locator('[data-message-id="msg_video"]');
     await media.scrollIntoViewIfNeeded();
     assert(await media.locator("video").count());
+    assert(!fileReads.includes("video_fixture") && !fileReads.includes("audio_fixture"));
+    await shot(page, "w3-video-lazy", media);
+    await media.getByRole("button", { name: "Play video" }).click();
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("[data-easysocial-webchat]")].some((h) =>
+        h.shadowRoot?.querySelector('[data-message-id="msg_video"] video')?.getAttribute("src")?.startsWith("blob:"),
+      ),
+    );
     await shot(page, "w3-video", media);
     const audio = page.locator('[data-message-id="msg_audio"]');
+    await audio.getByRole("button", { name: "Play voice note" }).click();
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("[data-easysocial-webchat]")].some((h) =>
+        h.shadowRoot?.querySelector('[data-message-id="msg_audio"] audio')?.getAttribute("src")?.startsWith("blob:"),
+      ),
+    );
+    assert.equal(await media.locator("video").getAttribute("src"), null);
     await shot(page, "w3-audio", audio);
+    assert(fileReads.includes("video_fixture") && fileReads.includes("audio_fixture"));
     const unsafe = page.locator('[data-message-id="msg_unsafe"]');
     assert.equal(await unsafe.locator("script").count(), 0);
     assert.equal(await unsafe.locator('a[href^="javascript:"]').count(), 0);
@@ -440,6 +474,8 @@ try {
     await list.getByRole("button", { name: /Sales/ }).click();
     await list.getByText("Selected: Sales").waitFor();
     const date = page.locator('[data-message-id="msg_83df"]');
+    assert.equal(await date.getByRole("button", { name: /Thursday/ }).count(), 1);
+    await shot(page, "w3-calendar-offer", date);
     await date.getByRole("button", { name: /Thursday/ }).click();
     await date.getByText(/Selected:/).waitFor();
     await shot(page, "w3-date", date);
@@ -478,13 +514,23 @@ try {
     assert(maxActive <= 2);
     assert.equal(transfers.length, 5);
     await shot(page, "w3-upload-rejected");
+    await page
+      .locator(".wc-file-row")
+      .filter({ hasText: "bad.pdf" })
+      .getByRole("button", { name: "Remove file" })
+      .click();
     await page.getByLabel("Add attachment or location").click();
     await page.getByRole("button", { name: "Share location" }).click();
     await page.getByText("Share this location?", { exact: true }).waitFor();
     await shot(page, "w3-location-preview");
+    assert(await page.getByRole("img", { name: /Regional map/ }).count());
     await page.getByRole("button", { name: "Send location" }).click();
     await rows(page).getByText("Shared location", { exact: true }).waitFor();
     assert(sent.some((m) => m.type === "location"));
+    await page
+      .getByLabel("Choose files")
+      .setInputFiles({ name: "hold-other.pdf", mimeType: "application/pdf", buffer: Buffer.from("do not submit") });
+    await page.getByLabel("Caption for hold-other.pdf").fill("Unsent file");
     await page.getByLabel("Add attachment or location").click();
     await page.getByRole("button", { name: "Record voice note" }).click();
     await page.waitForTimeout(1200);
@@ -494,12 +540,44 @@ try {
     await page.getByRole("button", { name: "Send voice note" }).click();
     for (let i = 0; i < 100 && !sent.some((m) => m.type === "audio"); i++) await page.waitForTimeout(100);
     assert(sent.some((m) => m.type === "audio" && m.audio.voice));
+    assert.equal(sent.filter((m) => m.type === "document").length, 4);
+    assert(await page.getByLabel("Caption for hold-other.pdf").isEditable());
+    await shot(page, "w3-voice-only-other-selected");
+    await page
+      .getByLabel("Choose files")
+      .setInputFiles({ name: "frozen.pdf", mimeType: "application/pdf", buffer: Buffer.from("synthetic") });
+    const frozenRow = page.locator(".wc-file-row").filter({ hasText: "frozen.pdf" });
+    await page.getByLabel("Caption for frozen.pdf").fill("Original caption");
+    await frozenRow.getByRole("button", { name: "Send file", exact: true }).click();
+    const held = page.getByLabel("Caption for hold-other.pdf");
+    await held.focus();
+    await held.fill("Edited during upload");
+    await page.waitForTimeout(250);
+    assert(await held.evaluate((node) => node.getRootNode().activeElement === node));
+    assert.equal(await held.inputValue(), "Edited during upload");
+    assert.equal(await page.getByLabel("Caption for frozen.pdf").getAttribute("readonly"), "");
+    await shot(page, "w3-caption-frozen-focus");
+    for (
+      let i = 0;
+      i < 100 && sent.filter((m) => m.type === "document" && m.document.filename === "frozen.pdf").length < 2;
+      i++
+    )
+      await page.waitForTimeout(100);
+    const attempts = sent.filter((m) => m.type === "document" && m.document.filename === "frozen.pdf");
+    assert.equal(attempts.length, 2);
+    assert.deepEqual(attempts[0], attempts[1]);
+    await frozenRow.waitFor({ state: "detached" });
+    await page
+      .locator(".wc-file-row")
+      .filter({ hasText: "hold-other.pdf" })
+      .getByRole("button", { name: "Remove file" })
+      .click();
     await page
       .getByLabel("Choose files")
       .setInputFiles({ name: "disabled.pdf", mimeType: "application/pdf", buffer: Buffer.from("synthetic") });
     await page.getByRole("button", { name: "Send files" }).click();
     await page.getByText(/File sharing is temporarily unavailable/).waitFor({ timeout: 10000 });
-    assert.equal(sent.filter((m) => m.type === "document").length, 4);
+    assert.equal(sent.filter((m) => m.type === "document").length, 6);
     await send(page, "Text stays available");
     await page.getByText("Text stays available", { exact: true }).waitFor();
     await shot(page, "w3-media-disabled");
@@ -510,7 +588,7 @@ try {
     uploadsEnabled = true;
     const size = { width: 390, height: 844 };
     const mobile = await browser.newContext({ viewport: size, recordVideo: { dir: output, size } });
-    await install(mobile, { denyVoice: true });
+    await install(mobile, { denyVoice: true, delayLocation: true });
     const phone = await mobile.newPage();
     await open(phone);
     assert.equal(await phone.getByRole("button", { name: "Minimize chat" }).count(), 1);
@@ -521,8 +599,31 @@ try {
     await shot(phone, "w3-mobile-keyboard");
     assert(await phone.getByRole("button", { name: "Send message" }).isVisible());
     await phone.setViewportSize(size);
+    const readsBefore = fileReads.filter((id) => ["video_fixture", "audio_fixture"].includes(id)).length;
     await send(phone, "Mobile visitor");
     await phone.getByLabel("Sent", { exact: true }).waitFor();
+    assert.equal(fileReads.filter((id) => ["video_fixture", "audio_fixture"].includes(id)).length, readsBefore);
+    await phone.getByLabel("Add attachment or location").click();
+    await phone.getByRole("button", { name: "Share location" }).click();
+    await phone.getByText("Finding location…").waitFor();
+    await phone.getByRole("button", { name: "Minimize chat" }).click();
+    await phone.getByRole("button", { name: /Open chat/ }).click();
+    await phone.evaluate(() => window.__delayedLocation());
+    assert.equal(await phone.getByText("Share this location?", { exact: true }).count(), 0);
+    const lazy = phone.locator('[data-message-id="msg_video"]');
+    await lazy.getByRole("button", { name: "Play video" }).click();
+    await phone.waitForFunction(() =>
+      document
+        .querySelector("[data-easysocial-webchat]")
+        ?.shadowRoot?.querySelector('[data-message-id="msg_video"] video')
+        ?.getAttribute("src")
+        ?.startsWith("blob:"),
+    );
+    await phone.getByRole("button", { name: "Minimize chat" }).click();
+    assert.equal(await lazy.locator("video").getAttribute("src"), null);
+    await phone.getByRole("button", { name: /Open chat/ }).click();
+    await shot(phone, "w3-mobile-media-released", lazy);
+
     await phone.getByLabel("Add attachment or location").click();
     await phone.getByRole("button", { name: "Record voice note" }).click();
     await phone.getByText(/Microphone access was denied/).waitFor();

@@ -2,6 +2,7 @@ import type { WebchatApi } from "./api";
 import type { InteractionState, Outgoing, PublicMessage, RecoverySnapshot } from "./contract";
 import { element, safeLink } from "./dom";
 import { renderFormatted } from "./format";
+import { locationMap } from "./location-map";
 
 type ActionHandler = (body: Omit<Outgoing, "client_message_id">) => Promise<boolean> | void;
 type Option = { id: string; title: string; description?: string; date?: string };
@@ -64,14 +65,18 @@ export function renderInteraction(
           ? "date_reply"
           : "csat_reply";
   const buttons: HTMLButtonElement[] = [];
-  const add = (parent: HTMLElement, opt: Option) => {
+  const add = (parent: HTMLElement, opt: Option, day?: number) => {
     const selected = state?.selected_option_id === opt.id;
-    const b = element(doc, "button", opt.title, {
+    const b = element(doc, "button", day === undefined ? opt.title : String(day), {
       type: "button",
       "aria-pressed": String(selected),
       dir: "auto",
-      class: "wc-choice",
+      class: day === undefined ? "wc-choice" : "wc-choice wc-calendar-day",
     });
+    if (day !== undefined) {
+      b.setAttribute("aria-label", opt.title);
+      b.title = opt.title;
+    }
     if (opt.description) b.append(element(doc, "small", opt.description, { dir: "auto" }));
     b.disabled = state?.state !== "pending";
     buttons.push(b);
@@ -116,33 +121,61 @@ export function renderInteraction(
     });
     choices.append(details);
   } else if (type === "date_picker") {
-    const dates = options(action.dates);
-    const months = new Map<string, HTMLElement>();
+    const dates = options(action.dates).filter((o) => {
+      if (!o.date || !/^\d{4}-\d{2}-\d{2}$/.test(o.date)) return false;
+      const parsed = new Date(o.date + "T00:00:00Z");
+      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === o.date;
+    });
     const grid = element(doc, "div", undefined, { class: "wc-date-picker" });
     choices.append(grid);
-    if (action.time_zone) grid.append(element(doc, "small", string(action.time_zone), { class: "wc-meta" }));
-    dates.forEach((o) => {
-      if (!o.date || !/^\d{4}-\d{2}-\d{2}$/.test(o.date)) return;
-      const month = o.date.slice(0, 7);
-      let section = months.get(month);
-      if (!section) {
-        section = element(doc, "div", undefined, { class: "wc-date-month" });
-        section.append(
-          element(
-            doc,
-            "h4",
-            new Date(month + "-01T00:00:00Z").toLocaleDateString(undefined, {
-              month: "long",
-              year: "numeric",
-              timeZone: "UTC",
-            }),
-          ),
-        );
-        grid.append(section);
-        months.set(month, section);
+    if (action.time_zone)
+      grid.append(
+        element(doc, "small", "Business time: " + string(action.time_zone), { class: "wc-meta wc-calendar-zone" }),
+      );
+    grid.append(element(doc, "small", "Choose from the highlighted dates", { class: "wc-meta" }));
+    const months = [...new Set(dates.map((o) => o.date!.slice(0, 7)))].sort();
+    for (const month of months) {
+      const first = new Date(month + "-01T00:00:00Z");
+      const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+      const label = first.toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
+      const section = element(doc, "section", undefined, { class: "wc-date-month" });
+      const table = element(doc, "table", undefined, { "aria-label": label + " offered dates", class: "wc-calendar" });
+      table.append(element(doc, "caption", label));
+      const header = element(doc, "thead"),
+        headerRow = element(doc, "tr");
+      ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((d) =>
+        headerRow.append(element(doc, "th", d, { scope: "col" })),
+      );
+      header.append(headerRow);
+      table.append(header);
+      const tbody = element(doc, "tbody");
+      const offset = (first.getUTCDay() + 6) % 7;
+      for (let week = 0; week < Math.ceil((offset + days) / 7); week++) {
+        const row = element(doc, "tr");
+        for (let dow = 0; dow < 7; dow++) {
+          const cell = element(doc, "td");
+          const day = week * 7 + dow - offset + 1;
+          if (day > 0 && day <= days) {
+            const date = month + "-" + String(day).padStart(2, "0");
+            const offered = dates.filter((o) => o.date === date);
+            if (offered.length) offered.forEach((o) => add(cell, o, day));
+            else
+              cell.append(
+                element(doc, "span", String(day), {
+                  "aria-label": date + " not offered",
+                  class: "wc-calendar-unavailable",
+                }),
+              );
+          }
+          row.append(cell);
+        }
+        tbody.append(row);
       }
-      add(section, o);
-    });
+      table.append(tbody);
+      section.append(table);
+      grid.append(section);
+    }
+    if (!months.length) grid.append(element(doc, "small", "No valid dates are available.", { class: "wc-meta" }));
   } else if (type === "csat") {
     const offered = options(action.options);
     if (offered.length <= 5) offered.forEach((o) => add(choices, o));
@@ -168,10 +201,12 @@ interface RenderOptions {
   send: ActionHandler;
   snapshot?: RecoverySnapshot;
   react: boolean;
+  stopOtherMedia?: () => void;
 }
 export interface RenderedMessage {
   node: HTMLElement;
   destroy(): void;
+  suspend?(): void;
 }
 export function renderPublicMessage(doc: Document, message: PublicMessage, opts: RenderOptions): RenderedMessage {
   const bubble = element(doc, "div", undefined, {
@@ -180,6 +215,11 @@ export function renderPublicMessage(doc: Document, message: PublicMessage, opts:
     "data-message-id": message.id,
   });
   const objectUrls = new Set<string>();
+  let suspend: (() => void) | undefined;
+  const releaseUrl = (url: string) => {
+    URL.revokeObjectURL(url);
+    objectUrls.delete(url);
+  };
   let alive = true;
   const media = record(message[message.type]) as unknown as MessageMedia;
   const currentSecret = opts.secret();
@@ -248,7 +288,14 @@ export function renderPublicMessage(doc: Document, message: PublicMessage, opts:
             const close = element(doc, "button", "Close", { type: "button" });
             const full = element(doc, "img", undefined, { src: url, alt: "Full size attachment" });
             close.addEventListener("click", () => dialog.close());
-            dialog.addEventListener("close", () => dialog.remove(), { once: true });
+            dialog.addEventListener(
+              "close",
+              () => {
+                dialog.remove();
+                releaseUrl(url);
+              },
+              { once: true },
+            );
             dialog.addEventListener("keydown", (e) => {
               if (e.key === "Escape") e.stopPropagation();
             });
@@ -261,27 +308,75 @@ export function renderPublicMessage(doc: Document, message: PublicMessage, opts:
     } else if (message.type === "video" || message.type === "audio") {
       const player = element(doc, message.type, undefined, {
         controls: "",
-        preload: "metadata",
+        preload: "none",
         "aria-label": media.voice ? "Voice note" : message.type + " attachment",
       });
-      box.append(
-        player,
-        element(
-          doc,
-          "small",
-          (media.voice ? "Voice note · " : "") + duration(media.duration_seconds) + " · " + prettySize(media.size),
-          { class: "wc-meta" },
-        ),
+      player.hidden = true;
+      const playLabel = media.voice ? "Play voice note" : message.type === "audio" ? "Play audio" : "Play video";
+      const loadButton = element(doc, "button", playLabel, { type: "button", class: "wc-media-play" });
+      const info = element(
+        doc,
+        "small",
+        (media.voice ? "Voice note · " : "") + duration(media.duration_seconds) + " · " + prettySize(media.size),
+        { class: "wc-meta" },
       );
-      void fetchUrl(media.playback_id ?? media.id, media.content_type)
-        .then((url) => {
-          player.src = url;
-        })
-        .catch(fileError);
-      if (player instanceof HTMLVideoElement && media.thumbnail_id)
-        void fetchUrl(media.thumbnail_id, "image/jpeg")
-          .then((url) => (player.poster = url))
-          .catch(() => {});
+      box.append(loadButton, player, info);
+      let generation = 0,
+        playingUrl: string | undefined;
+      let timer: number | undefined;
+      const win = doc.defaultView!;
+      const release = () => {
+        generation++;
+        if (timer !== undefined) win.clearTimeout(timer);
+        timer = undefined;
+        if (playingUrl) {
+          player.pause();
+          player.removeAttribute("src");
+          player.load();
+          releaseUrl(playingUrl);
+          playingUrl = undefined;
+        }
+        player.hidden = true;
+        loadButton.hidden = false;
+        loadButton.disabled = false;
+        loadButton.textContent = playLabel;
+      };
+      suspend = release;
+      player.addEventListener("ended", release);
+      player.addEventListener("pause", () => {
+        if (playingUrl && timer === undefined) timer = win.setTimeout(release, 30000);
+      });
+      player.addEventListener("play", () => {
+        if (timer !== undefined) win.clearTimeout(timer);
+        timer = undefined;
+      });
+      loadButton.addEventListener("click", () => {
+        if (!alive || loadButton.disabled) return;
+        opts.stopOtherMedia?.();
+        const request = ++generation;
+        loadButton.disabled = true;
+        loadButton.textContent = "Loading…";
+        void fetchUrl(media.playback_id ?? media.id, media.content_type)
+          .then((url) => {
+            if (!alive || request !== generation) {
+              releaseUrl(url);
+              return;
+            }
+            playingUrl = url;
+            player.src = url;
+            player.hidden = false;
+            loadButton.hidden = true;
+            loadButton.disabled = false;
+            loadButton.textContent = playLabel;
+            void player.play().catch(() => {});
+          })
+          .catch(() => {
+            if (request === generation && alive) {
+              release();
+              fileError();
+            }
+          });
+      });
     } else {
       const filename = media.filename ?? "Document";
       const button = element(doc, "button", undefined, {
@@ -306,6 +401,7 @@ export function renderPublicMessage(doc: Document, message: PublicMessage, opts:
             .then((url) => {
               const a = element(doc, "a", undefined, { href: url, download: filename.replace(/[\\/]/g, "_") });
               a.click();
+              doc.defaultView?.setTimeout(() => releaseUrl(url), 2000);
             })
             .catch(fileError),
       );
@@ -329,7 +425,7 @@ export function renderPublicMessage(doc: Document, message: PublicMessage, opts:
     else {
       const card = element(doc, "div", undefined, { class: "wc-location" });
       card.append(
-        element(doc, "span", "⌖", { class: "wc-location-pin", "aria-hidden": "true" }),
+        locationMap(doc, lat, lon),
         element(doc, "strong", string(d.name) || "Shared location", { dir: "auto" }),
         element(doc, "small", string(d.address) || lat.toFixed(5) + ", " + lon.toFixed(5), { dir: "auto" }),
       );
@@ -371,8 +467,10 @@ export function renderPublicMessage(doc: Document, message: PublicMessage, opts:
   }
   return {
     node: bubble,
+    suspend,
     destroy() {
       alive = false;
+      suspend?.();
       for (const url of objectUrls) URL.revokeObjectURL(url);
       bubble.remove();
     },

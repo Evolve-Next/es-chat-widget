@@ -75,6 +75,8 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
   });
   const root = host.attachShadow({ mode: "open" });
   const primary = color(settings.appearance.primary_color, "#2563eb");
+  if (primary.match(/^#[\da-f]{6}$/i) && [1, 3, 5].every((i) => parseInt(primary.slice(i, i + 2), 16) >= 225))
+    host.setAttribute("data-light-brand", "true");
   host.style.setProperty("all", "initial", "important");
   host.style.setProperty("position", "fixed", "important");
   host.style.setProperty("display", "block", "important");

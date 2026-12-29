@@ -5,11 +5,13 @@ import type { Outgoing } from "./contract";
 import { element, safeLink } from "./dom";
 import { renderFormatted } from "./format";
 import { pageContext } from "./identity";
+import { locationMap } from "./location-map";
 import type { RenderedMessage } from "./messages";
 import { renderPublicMessage } from "./messages";
 import type { SessionView } from "./session";
 import { WebchatSession } from "./session";
 import type { PanelHandle, PanelOptions } from "./shell";
+import type { UploadTask } from "./uploads";
 import { createId, UploadQueue } from "./uploads";
 import { VoiceRecorder } from "./voice";
 
@@ -230,8 +232,14 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
   const stale = new Set<string>();
   let actionRetry: { body: Outgoing; owner: string } | undefined;
   let recording: VoiceRecorder | undefined, previewUrl: string | undefined;
+  let captureGeneration = 0;
+  let captureKind: "voice" | "location" | undefined;
+  const captureActive = (generation: number, owner: string) =>
+    shown && !disposed && generation === captureGeneration && session?.authorizedSecret === owner;
   let lastOwner: string | null = null;
   const clearCapture = () => {
+    captureGeneration++;
+    captureKind = undefined;
     recording?.discard();
     recording = undefined;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -344,9 +352,10 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
     voiceControl.hidden = !(canUpload && settings.features.voice_notes);
     locationControl.hidden = !(!next.updateRequired && next.started && settings.features.location);
     attachMenu.hidden = chooseFiles.hidden && voiceControl.hidden && locationControl.hidden;
+    if (captureKind === "location" && locationControl.hidden) clearCapture();
     if (!canUpload) {
       uploads?.suspend();
-      if (recording) clearCapture();
+      if (captureKind === "voice") clearCapture();
     }
     const pos = next.snapshot?.receipts.business;
     const indexOf = (id: string | null | undefined) => next.messages.findIndex((m) => m.id === id);
@@ -391,13 +400,16 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
       if (!entry || entry.key !== key) {
         entry?.rendered.destroy();
         entry?.row.remove();
-        const rendered = options.api
+        const rendered: RenderedMessage = options.api
           ? renderPublicMessage(doc, effective, {
               api: options.api,
               secret: () => session?.authorizedSecret ?? null,
               send: sendAction,
               snapshot,
               react: next.availability?.can_react === true,
+              stopOtherMedia: () => {
+                for (const [id, item] of cache) if (id !== m.id) item.rendered.suspend?.();
+              },
             })
           : { node: element(doc, "p", m.text?.body ?? "", { class: "wc-bubble wc-business" }), destroy() {} };
         const row = element(doc, "div", undefined, { class: "wc-message-row" });
@@ -501,71 +513,104 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
         hideWidget: options.hideWidget ?? close,
       })
     : undefined;
+  const fileHeading = element(doc, "div", undefined, { class: "wc-file-heading" });
+  const selectedCount = element(doc, "strong", "");
+  const all = element(doc, "button", "Send files", { type: "button" });
+  all.addEventListener("click", () => uploads?.startAll());
+  fileHeading.append(selectedCount, all);
+  filesArea.append(fileHeading);
+  const fileCache = new Map<
+    string,
+    {
+      row: HTMLElement;
+      caption?: HTMLInputElement;
+      label: HTMLElement;
+      progress: HTMLProgressElement;
+      send: HTMLButtonElement;
+      cancel: HTMLButtonElement;
+    }
+  >();
   const fileRows = () => {
-    filesArea.replaceChildren();
-    const tasks = uploads?.tasks.filter((t) => t.state !== "done" && t.state !== "cancelled") ?? [];
-    filesArea.hidden = tasks.length === 0;
-    if (!tasks.length) return;
-    const heading = element(doc, "div", undefined, { class: "wc-file-heading" });
-    heading.append(element(doc, "strong", tasks.length + " selected"));
-    const all = element(doc, "button", "Send files", { type: "button" });
-    all.disabled = !tasks.some((t) => t.state === "selected");
-    all.addEventListener("click", () => uploads?.startAll());
-    heading.append(all);
-    filesArea.append(heading);
-    for (const task of tasks) {
-      const row = element(doc, "div", undefined, { class: "wc-file-row" });
+    const tasks = uploads?.tasks ?? [];
+    filesArea.hidden = !tasks.length;
+    const selected = tasks.filter((t) => t.state === "selected").length;
+    const countLabel = selected + " selected · " + tasks.length + " in tray";
+    if (selectedCount.textContent !== countLabel) selectedCount.textContent = countLabel;
+    all.disabled = selected === 0;
+    const ids = new Set(tasks.map((t) => t.id));
+    for (const [id, cached] of fileCache)
+      if (!ids.has(id)) {
+        cached.row.remove();
+        fileCache.delete(id);
+      }
+    const create = (task: UploadTask) => {
+      const row = element(doc, "div", undefined, { class: "wc-file-row", "data-upload-id": task.id });
       const title = element(doc, "div", undefined, { class: "wc-file-title" });
       title.append(
-        element(doc, "strong", task.file.name, { dir: "auto" }),
-        element(doc, "small", Math.ceil(task.file.size / 1024) + " KB", { class: "wc-meta" }),
+        element(doc, "strong", task.filename, { dir: "auto" }),
+        element(doc, "small", Math.ceil(task.size / 1024) + " KB", { class: "wc-meta" }),
       );
       row.append(title);
-      if (["selected", "failed"].includes(task.state) && ["image", "document", "video"].includes(task.kind)) {
-        const caption = element(doc, "input", undefined, {
+      let caption: HTMLInputElement | undefined;
+      if (["image", "document", "video"].includes(task.kind)) {
+        caption = element(doc, "input", undefined, {
           maxlength: "1024",
           placeholder: "Add a caption (optional)",
-          "aria-label": "Caption for " + task.file.name,
+          "aria-label": "Caption for " + task.filename,
           dir: "auto",
         });
         caption.value = task.caption;
-        caption.addEventListener("input", () => (task.caption = caption.value));
+        caption.addEventListener("input", () => {
+          if (task.frozenCaption === undefined && caption) task.caption = caption.value;
+        });
         row.append(caption);
+      }
+      const label = element(doc, "small", "", { role: "status", class: "wc-meta" });
+      const progress = element(doc, "progress", undefined, {
+        max: "100",
+        value: "0",
+        "aria-label": "Upload progress for " + task.filename,
+      });
+      const actions = element(doc, "div", undefined, { class: "wc-file-actions" });
+      const send = element(doc, "button", "Send file", { type: "button" });
+      send.addEventListener("click", () => uploads?.start(task));
+      const cancel = element(doc, "button", "Remove file", { type: "button" });
+      cancel.addEventListener("click", () => uploads?.cancel(task));
+      actions.append(send, cancel);
+      row.append(label, progress, actions);
+      const entry = { row, caption, label, progress, send, cancel };
+      fileCache.set(task.id, entry);
+      filesArea.append(row);
+      return entry;
+    };
+    for (const task of tasks) {
+      const entry = fileCache.get(task.id) ?? create(task);
+      if (entry.caption) {
+        entry.caption.readOnly = task.frozenCaption !== undefined;
+        if (entry.caption.readOnly)
+          entry.caption.title = "Caption locked to this send. Remove and select a new file to change it.";
+        if (task.frozenCaption !== undefined && entry.caption.value !== task.frozenCaption)
+          entry.caption.value = task.frozenCaption;
       }
       const label =
         task.state === "checking"
           ? "Checking file…"
           : task.state === "uploading"
-            ? "Uploading " + task.progress + "%"
+            ? "Uploading file…"
             : task.state === "sending"
               ? "Sending…"
               : task.state === "failed"
                 ? (task.error ?? "Not sent")
                 : task.state === "queued"
                   ? "Waiting…"
-                  : "Ready to upload";
-      row.append(element(doc, "small", label, { role: "status", class: "wc-meta" }));
-      if (task.state === "uploading") {
-        const progress = element(doc, "progress", undefined, {
-          max: "100",
-          value: String(task.progress),
-          "aria-label": "Upload progress",
-        });
-        row.append(progress);
-      }
-      const actions = element(doc, "div", undefined, { class: "wc-file-actions" });
-      if (["selected", "failed"].includes(task.state) && !task.terminal) {
-        const button = element(doc, "button", task.state === "failed" ? "Retry file" : "Send file", { type: "button" });
-        button.addEventListener("click", () => uploads?.start(task));
-        actions.append(button);
-      }
-      if (task.state !== "sending") {
-        const cancel = element(doc, "button", "Remove file", { type: "button" });
-        cancel.addEventListener("click", () => uploads?.cancel(task));
-        actions.append(cancel);
-      }
-      row.append(actions);
-      filesArea.append(row);
+                  : (task.error ?? "Ready to upload");
+      if (entry.label.textContent !== label) entry.label.textContent = label;
+      entry.progress.hidden = task.state !== "uploading";
+      entry.progress.value = task.progress;
+      entry.send.hidden = !["selected", "failed"].includes(task.state) || !!task.terminal;
+      const sendLabel = task.state === "failed" ? "Retry file" : "Send file";
+      if (entry.send.textContent !== sendLabel) entry.send.textContent = sendLabel;
+      entry.cancel.hidden = task.state === "sending";
     }
   };
   const uploads =
@@ -592,6 +637,10 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
   voiceControl.addEventListener("click", () => {
     attachMenu.open = false;
     clearCapture();
+    const owner = session?.authorizedSecret;
+    if (!owner || !shown) return;
+    captureKind = "voice";
+    const generation = captureGeneration;
     captureArea.hidden = false;
     const stop = element(doc, "button", "Stop recording", { type: "button" }),
       discard = element(doc, "button", "Discard", { type: "button" });
@@ -601,6 +650,7 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
     recording = new VoiceRecorder(
       win,
       (file) => {
+        if (!captureActive(generation, owner)) return;
         recording = undefined;
         captureArea.replaceChildren();
         captureArea.hidden = false;
@@ -614,14 +664,15 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
         const remove = element(doc, "button", "Discard", { type: "button" });
         captureArea.append(player, use, remove);
         use.addEventListener("click", () => {
-          const error = uploads?.add([file], true);
+          if (!captureActive(generation, owner)) return;
+          const error = uploads?.addVoice(file);
           if (error) actionStatus.textContent = error;
-          else uploads?.startAll();
           clearCapture();
         });
         remove.addEventListener("click", clearCapture);
       },
       (message) => {
+        if (!captureActive(generation, owner)) return;
         recording = undefined;
         clearCapture();
         actionStatus.textContent = message;
@@ -633,23 +684,33 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
     attachMenu.open = false;
     clearCapture();
     const owner = session?.authorizedSecret;
-    if (!owner || !win.navigator.geolocation) {
+    if (!owner || !shown || !win.navigator.geolocation) {
       actionStatus.textContent = "Location is unavailable in this browser.";
       return;
     }
+    captureKind = "location";
+    const generation = captureGeneration;
+    captureArea.hidden = false;
+    const locating = element(doc, "p", "Finding location…", { role: "status" });
+    const cancelLookup = element(doc, "button", "Cancel", { type: "button" });
+    cancelLookup.addEventListener("click", clearCapture);
+    captureArea.append(locating, cancelLookup);
     win.navigator.geolocation.getCurrentPosition(
       (position) => {
-        if (session?.authorizedSecret !== owner) return;
+        if (!captureActive(generation, owner)) return;
+        captureArea.replaceChildren();
         captureArea.hidden = false;
         const latitude = position.coords.latitude,
           longitude = position.coords.longitude;
         captureArea.append(
           element(doc, "p", "Share this location?", { dir: "auto" }),
+          locationMap(doc, latitude, longitude),
           element(doc, "small", latitude.toFixed(5) + ", " + longitude.toFixed(5), { class: "wc-meta" }),
         );
         const confirm = element(doc, "button", "Send location", { type: "button" }),
           cancel = element(doc, "button", "Cancel", { type: "button" });
         confirm.addEventListener("click", () => {
+          if (!captureActive(generation, owner)) return;
           void sendAction({ type: "location", location: { latitude, longitude } });
           clearCapture();
         });
@@ -657,6 +718,8 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
         captureArea.append(confirm, cancel);
       },
       () => {
+        if (!captureActive(generation, owner)) return;
+        clearCapture();
         actionStatus.textContent = "Location access was denied or unavailable. You can still send text.";
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 },
@@ -711,6 +774,8 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
     },
     hide() {
       shown = false;
+      clearCapture();
+      for (const item of cache.values()) item.rendered.suspend?.();
       menu.open = false;
       attachMenu.open = false;
       root.hidden = true;

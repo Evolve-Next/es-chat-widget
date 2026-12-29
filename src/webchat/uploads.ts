@@ -61,10 +61,14 @@ interface UploadState {
 }
 export interface UploadTask {
   id: string;
-  file: File;
+  file?: File;
+  filename: string;
+  size: number;
   kind: MediaKind;
   mime: string;
   caption: string;
+  frozenCaption?: string;
+  outgoing?: Outgoing;
   voice: boolean;
   state: "selected" | "queued" | "uploading" | "checking" | "sending" | "done" | "failed" | "cancelled";
   progress: number;
@@ -146,6 +150,8 @@ export class UploadQueue {
       this.tasks.push({
         id: createId(this.opts.win, "upl_"),
         file,
+        filename: file.name,
+        size: file.size,
         ...format,
         caption: "",
         voice,
@@ -157,9 +163,22 @@ export class UploadQueue {
     this.opts.change();
     return rejected ? "Some files are not supported or exceed 16 MB." : null;
   }
+  addVoice(file: File): string | null {
+    const first = this.tasks.length;
+    const error = this.add([file], true);
+    const voice = this.tasks[first];
+    if (!error && voice) this.start(voice);
+    return error;
+  }
   start(task: UploadTask) {
     if (!this.opts.enabled() || !this.opts.secret() || !["selected", "failed"].includes(task.state) || task.terminal)
       return;
+    if (task.caption.length > 1024 && task.frozenCaption === undefined) {
+      task.error = "Caption must be 1024 characters or fewer.";
+      this.opts.change();
+      return;
+    }
+    task.frozenCaption ??= task.caption;
     task.state = "queued";
     task.error = undefined;
     task.owner ??= this.opts.secret()!;
@@ -175,6 +194,8 @@ export class UploadQueue {
     task.state = "cancelled";
     task.abort?.();
     task.abort = undefined;
+    task.file = undefined;
+    this.tasks = this.tasks.filter((t) => t !== task);
     this.opts.change();
     if (task.uploadId && task.owner)
       void this.opts.api.json("/uploads/" + encodeURIComponent(task.uploadId), "DELETE", task.owner).catch(() => {});
@@ -215,15 +236,16 @@ export class UploadQueue {
           this.opts.change();
           const grant = await api.json<Grant>("/uploads", "POST", secret, {
             client_upload_id: task.id,
-            filename: task.file.name,
+            filename: task.filename,
             content_type: task.mime,
-            size: task.file.size,
+            size: task.size,
           });
           task.uploadId = grant.upload_id;
           if (!this.valid(task)) {
             void api.json("/uploads/" + encodeURIComponent(grant.upload_id), "DELETE", secret).catch(() => {});
             return;
           }
+          if (!task.file) throw new Error("File bytes are no longer available.");
           await (this.opts.transfer ?? putGrant)(
             grant,
             task.file,
@@ -237,6 +259,7 @@ export class UploadQueue {
           );
           task.abort = undefined;
           task.transferred = true;
+          task.file = undefined;
         }
         if (!this.valid(task)) {
           this.cancel(task);
@@ -271,18 +294,23 @@ export class UploadQueue {
       }
       const media: Record<string, unknown> = { id: task.mediaId };
       if (task.kind === "audio") media.voice = task.voice;
-      if (task.kind === "document") media.filename = task.file.name;
-      if (["image", "video", "document"].includes(task.kind) && task.caption.trim())
-        media.caption = task.caption.slice(0, 1024);
+      if (task.kind === "document") media.filename = task.filename;
+      if (["image", "video", "document"].includes(task.kind) && task.frozenCaption?.trim())
+        media.caption = task.frozenCaption;
+      task.outgoing ??= {
+        client_message_id: task.messageId,
+        type: task.kind,
+        [task.kind]: media,
+        context: task.context,
+      };
       task.state = "sending";
       this.opts.change();
-      await this.opts.send(
-        { client_message_id: task.messageId, type: task.kind, [task.kind]: media, context: task.context },
-        secret,
-      );
+      await this.opts.send(task.outgoing, secret);
       if (this.valid(task)) {
         task.state = "done";
         task.progress = 100;
+        task.file = undefined;
+        this.tasks = this.tasks.filter((t) => t !== task);
         this.opts.change();
       }
     } catch (error) {
@@ -294,6 +322,7 @@ export class UploadQueue {
       task.state = "failed";
       task.terminal ||= isWebchatError(error) && ["MESSAGE_ID_CONFLICT", "WIDGET_UPDATE_REQUIRED"].includes(error.code);
       task.abort = undefined;
+      if (task.terminal) task.file = undefined;
       task.error =
         isWebchatError(error) && ["UPLOADS_DISABLED", "UPLOAD_UNAVAILABLE"].includes(error.code)
           ? "File sharing is temporarily unavailable. You can still send text messages."

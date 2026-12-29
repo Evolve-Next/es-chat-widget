@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { renderFormatted } from "../../src/webchat/format";
-import { renderInteraction } from "../../src/webchat/messages";
+import { locationMap } from "../../src/webchat/location-map";
+import { renderInteraction, renderPublicMessage } from "../../src/webchat/messages";
 import { classifyFile, MAX_FILE_BYTES } from "../../src/webchat/uploads";
 
 describe("W3 user media and interactions", () => {
@@ -49,6 +50,75 @@ describe("W3 user media and interactions", () => {
     expect(buttons[1]?.getAttribute("aria-pressed")).toBe("true");
     buttons[1]?.click();
     expect(choose).not.toHaveBeenCalled();
+  });
+  it("renders only genuine offered calendar dates and submits the original option ID", () => {
+    const target = document.createElement("div"),
+      choose = vi.fn(async () => true);
+    renderInteraction(
+      target,
+      {
+        id: "date",
+        sender: "business",
+        type: "interactive",
+        created_at: "2026-12-29T10:30:00Z",
+        interactive: {
+          type: "date_picker",
+          body: { text: "Choose a date" },
+          action: {
+            time_zone: "Asia/Kolkata",
+            dates: [
+              { id: "real", title: "Thursday - 07/01/2027", date: "2027-01-07" },
+              { id: "invalid", title: "Impossible", date: "2027-02-31" },
+            ],
+          },
+        },
+        interaction: { interaction_id: "int", state: "pending", selected_option_id: null, selected_title: null },
+      },
+      choose,
+    );
+    expect(target.querySelectorAll("table")).toHaveLength(1);
+    expect(target.textContent).toContain("Asia/Kolkata");
+    const buttons = target.querySelectorAll("button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]?.getAttribute("aria-label")).toBe("Thursday - 07/01/2027");
+    buttons[0]?.click();
+    expect(choose).toHaveBeenCalledWith({
+      type: "interactive",
+      reply_to: "date",
+      interactive: { type: "date_reply", date_reply: { id: "real" } },
+    });
+  });
+  it("projects a genuine regional coordinate marker without external assets or location sharing", () => {
+    const map = locationMap(document, 28.61, 77.23);
+    expect(map.querySelector("svg")?.getAttribute("aria-label")).toContain("28.61000, 77.23000");
+    const pin = [...map.querySelectorAll("circle")].at(-1);
+    expect(Number(pin?.getAttribute("cx"))).toBeCloseTo(257.23);
+    expect(Number(pin?.getAttribute("cy"))).toBeCloseTo(61.39);
+    expect(map.querySelectorAll("path")).toHaveLength(3);
+    expect(map.querySelector("img,iframe,a,script")).toBeNull();
+  });
+  it("does not fetch private playback bytes until a visitor explicitly requests playback", async () => {
+    const { WebchatApi } = await import("../../src/webchat/api");
+    const api = new WebchatApi("https://fixture.invalid", "widget");
+    const read = vi.spyOn(api, "file").mockResolvedValue(new Blob(["synthetic"], { type: "audio/wav" }));
+    const rendered = renderPublicMessage(
+      document,
+      {
+        id: "audio",
+        sender: "business",
+        type: "audio",
+        created_at: "2026-12-29T10:30:00Z",
+        audio: { id: "file", content_type: "audio/wav", size: 9, voice: true },
+      },
+      { api, secret: () => "visitor", send: () => {}, react: false },
+    );
+    expect(read).not.toHaveBeenCalled();
+    expect(rendered.node.querySelector("audio")?.getAttribute("src")).toBeNull();
+    rendered.node.querySelector<HTMLButtonElement>("button")?.click();
+    await vi.waitFor(() => expect(read).toHaveBeenCalledWith("file", "visitor"));
+    rendered.suspend?.();
+    expect(rendered.node.querySelector("audio")?.getAttribute("src")).toBeNull();
+    rendered.destroy();
   });
 });
 
@@ -111,8 +181,65 @@ describe("W3 upload queue", () => {
     await vi.waitFor(() => expect(queue.tasks.every((t) => ["done", "failed"].includes(t.state))).toBe(true));
     expect(max).toBe(2);
     expect(admitted).toHaveLength(4);
-    expect(queue.tasks.find((t) => t.file.name === "bad.pdf")?.terminal).toBe(true);
+    expect(queue.tasks.find((t) => t.filename === "bad.pdf")?.terminal).toBe(true);
     expect(new Set(admitted).size).toBe(4);
+  });
+  it("submits only the explicit voice note, freezes the first caption and body, and releases finished bytes", async () => {
+    const { UploadQueue } = await import("../../src/webchat/uploads");
+    const { WebchatApi } = await import("../../src/webchat/api");
+    const api = new WebchatApi("https://fixture.invalid", "test");
+    vi.spyOn(api, "json").mockImplementation(async (path, method, _secret, body) => {
+      if (path === "/uploads" && method === "POST")
+        return {
+          upload_id: (body as { client_upload_id: string }).client_upload_id,
+          upload_url: "https://fixture.invalid/upload",
+          method: "PUT",
+          required_headers: {},
+          expires_in: 600,
+        } as never;
+      if (path.endsWith("/complete"))
+        return { upload_id: path.split("/")[2], state: "ready", media_id: "media_" + path.split("/")[2] } as never;
+      return {} as never;
+    });
+    const sent: unknown[] = [];
+    let fail = true;
+    const queue = new UploadQueue({
+      api,
+      win: window,
+      secret: () => "fixture",
+      enabled: () => true,
+      context: () => ({}),
+      change: () => {},
+      transfer: async () => {},
+      send: async (body) => {
+        sent.push(structuredClone(body));
+        if (body.type === "document" && fail) {
+          fail = false;
+          throw new Error("Lost acknowledgement");
+        }
+      },
+    });
+    queue.add([new File(["other"], "other.pdf", { type: "application/pdf" })]);
+    const other = queue.tasks[0]!;
+    expect(queue.addVoice(new File(["voice"], "voice.webm", { type: "audio/webm" }))).toBeNull();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(other.state).toBe("selected");
+    expect(queue.tasks).toEqual([other]);
+    other.caption = "Original caption";
+    queue.start(other);
+    await vi.waitFor(() => expect(other.state).toBe("failed"));
+    other.caption = "Changed after lost ack";
+    queue.start(other);
+    await vi.waitFor(() => expect(other.state).toBe("done"));
+    expect(sent[1]).toEqual(sent[2]);
+    expect(sent[2]).toMatchObject({ document: { caption: "Original caption" } });
+    expect(other.file).toBeUndefined();
+    expect(queue.tasks).toHaveLength(0);
+    queue.add([new File(["cancel"], "cancel.pdf", { type: "application/pdf" })]);
+    const cancelled = queue.tasks[0]!;
+    queue.cancel(cancelled);
+    expect(cancelled.file).toBeUndefined();
+    expect(queue.tasks).toHaveLength(0);
   });
   it("does not expose Visitor authentication in the private file URL", async () => {
     const { WebchatApi } = await import("../../src/webchat/api");

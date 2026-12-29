@@ -127,3 +127,8 @@ grants (no Visitor headers), a maximum of two concurrent PUTs, verifier polling 
 message is sent until the server marks the upload ready. Voice/location use explicit visitor actions and a reviewable
 preview. Use `npm run test:webchat-media-browser` with local Chromium to exercise the complete synthetic public UI.
 The 1.0.2 pin changes only private team contracts; the public Visitor fixtures are unchanged.
+
+The regional map preview uses bundled public-domain Natural Earth 1:110m land vectors rounded to 0.1 degree
+(https://www.naturalearthdata.com/downloads/110m-physical-vectors/). It is an offline regional overview, not a street map.
+No location is sent to a tile server; the visitor may explicitly follow the Open in Maps link for detail. Calendar cells
+use only server-offered ISO dates and IDs; the supplied business timezone and confirmed title remain visible.
