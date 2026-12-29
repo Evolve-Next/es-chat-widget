@@ -63,6 +63,8 @@ const fixture = async ({ host, label, viewport, rtl = false, deny = false, outag
         payload.welcome.message = "مرحبًا! كيف يمكننا مساعدتك؟";
         payload.branding.name = "Example Partner";
         payload.appearance.position = "left";
+        payload.appearance.primary_color = "#ffffff";
+        payload.appearance.business_bubble_color = "#777777";
       }
       return route.fulfill({
         status: deny ? 403 : outage ? 503 : 200,
@@ -133,7 +135,17 @@ const fixture = async ({ host, label, viewport, rtl = false, deny = false, outag
     "rgb(255, 255, 255)",
   );
   assert((await dialog.ariaSnapshot()).includes('textbox "Message"'));
-  if (rtl) assert.equal(await dialog.locator(".wc-bubble").getAttribute("dir"), "auto");
+  if (rtl) {
+    assert.equal(await dialog.locator(".wc-bubble").getAttribute("dir"), "auto");
+    assert.equal(
+      await dialog.locator(".wc-bubble").evaluate((e) => getComputedStyle(e).backgroundColor),
+      "rgb(119, 119, 119)",
+    );
+    assert.equal(
+      await dialog.getByRole("button", { name: "View pricing" }).evaluate((e) => getComputedStyle(e).color),
+      "rgb(0, 0, 0)",
+    );
+  }
   await page.screenshot({ path: output + "/" + label + "-open.png" });
   await dialog.getByRole("button", { name: "View pricing" }).click();
   await dialog.getByRole("link", { name: "Continue on WhatsApp" }).waitFor();

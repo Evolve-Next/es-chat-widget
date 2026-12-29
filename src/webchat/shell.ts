@@ -1,6 +1,6 @@
 import type { WebchatApi } from "./api";
 import type { Settings } from "./contract";
-import { color, contrast, element } from "./dom";
+import { accentColor, color, contrast, element } from "./dom";
 
 export interface PanelHandle {
   show(): void;
@@ -49,6 +49,7 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
     return null;
   }
   if (
+    !settings ||
     settings.enabled !== true ||
     typeof settings.appearance?.name !== "string" ||
     typeof settings.welcome?.message !== "string" ||
@@ -74,6 +75,13 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
   host.style.setProperty("font-family", "system-ui,sans-serif", "important");
   host.style.setProperty("--wc-primary", primary);
   host.style.setProperty("--wc-contrast", contrast(primary));
+  host.style.setProperty("--wc-accent", accentColor(primary));
+  const businessBubble = color(settings.appearance.business_bubble_color, "#e8eef5");
+  const visitorBubble = color(settings.appearance.visitor_bubble_color, primary);
+  host.style.setProperty("--wc-business-bubble", businessBubble);
+  host.style.setProperty("--wc-business-contrast", contrast(businessBubble));
+  host.style.setProperty("--wc-visitor-bubble", visitorBubble);
+  host.style.setProperty("--wc-visitor-contrast", contrast(visitorBubble));
   const style = element(doc, "style", SHELL_CSS);
   const launcher = element(doc, "button", "Chat", {
     class: "wc-launch",

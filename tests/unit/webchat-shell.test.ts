@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Settings } from "../../src/webchat/contract";
+import { accentColor, contrast } from "../../src/webchat/dom";
 import { startWidget } from "../../src/webchat/shell";
 
 const settings: Settings = {
@@ -35,6 +36,26 @@ describe("Web chat isolated shell", () => {
     expect(storage).not.toHaveBeenCalled();
     widget?.destroy();
   });
+  it("uses readable foreground for mid, white and light merchant colours", () => {
+    expect(contrast("#777777")).toBe("#000000");
+    expect(accentColor("#ffffff")).toBe("#000000");
+    expect(accentColor("#f4f4f4")).toBe("#000000");
+    expect(accentColor("#2563eb")).toBe("#2563eb");
+  });
+  it("applies merchant bubble colours with readable text", async () => {
+    const widget = await startWidget({
+      document,
+      loadSettings: async () => ({
+        ...settings,
+        appearance: { ...settings.appearance, business_bubble_color: "#777777" },
+      }),
+      loadPanel: vi.fn(),
+    });
+    const host = widget?.root.host as HTMLElement;
+    expect(host.style.getPropertyValue("--wc-business-bubble")).toBe("#777777");
+    expect(host.style.getPropertyValue("--wc-business-contrast")).toBe("#000000");
+    widget?.destroy();
+  });
   it("remains hidden for disabled, unauthorized or failed settings", async () => {
     const panel = vi.fn();
     expect(
@@ -48,6 +69,9 @@ describe("Web chat isolated shell", () => {
         },
         loadPanel: panel,
       }),
+    ).toBeNull();
+    expect(
+      await startWidget({ document, loadSettings: async () => null as unknown as Settings, loadPanel: panel }),
     ).toBeNull();
     expect(document.body.children).toHaveLength(0);
     expect(panel).not.toHaveBeenCalled();

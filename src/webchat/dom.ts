@@ -23,11 +23,17 @@ export const safeLink = (value: string | null | undefined, protocols = ["https:"
 export const color = (value: string | undefined, fallback: string): string =>
   value && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
 
-export const contrast = (hex: string): string => {
+const luminance = (hex: string): number => {
   const rgb = hex
     .slice(1)
     .match(/../g)
     ?.map((v) => parseInt(v, 16) / 255) ?? [0, 0, 0];
   const channels = rgb.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]! > 0.179 ? "#111827" : "#ffffff";
+  return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
 };
+
+export const contrast = (hex: string): string => {
+  const l = luminance(hex);
+  return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? "#000000" : "#ffffff";
+};
+export const accentColor = (hex: string): string => (1.05 / (luminance(hex) + 0.05) >= 4.5 ? hex : "#000000");

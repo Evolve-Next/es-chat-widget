@@ -62,8 +62,8 @@
   overflow-wrap: anywhere;
 }
 .wc-business {
-  background: #e8eef5;
-  color: #172033;
+  background: var(--wc-business-bubble);
+  color: var(--wc-business-contrast);
 }
 .wc-starters {
   display: flex;
@@ -73,7 +73,7 @@
 }
 .wc-starters button {
   background: white;
-  color: var(--wc-primary);
+  color: var(--wc-accent);
   border: 1px solid currentColor;
   border-radius: 18px;
   padding: 7px 12px;
