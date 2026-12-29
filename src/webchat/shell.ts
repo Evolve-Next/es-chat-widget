@@ -1,6 +1,8 @@
 import type { WebchatApi } from "./api";
 import type { Settings } from "./contract";
+import type { Unread } from "./contract";
 import { accentColor, color, contrast, element } from "./dom";
+import { IdentityStore, scopeKey } from "./identity";
 
 export interface PanelHandle {
   show(): void;
@@ -11,6 +13,8 @@ export interface PanelOptions {
   settings: Settings;
   api?: WebchatApi;
   close: () => void;
+  setUnread?: (count: number) => void;
+  hideWidget?: () => void;
 }
 export interface ShellOptions {
   document: Document;
@@ -30,7 +34,8 @@ const SHELL_CSS = `
 *,*::before,*::after{box-sizing:border-box}
 button { font:inherit; cursor:pointer; }
 button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #818cf8; outline-offset:3px}
-.wc-launch { position:absolute; bottom:0; right:0; border:0; padding:12px 18px; border-radius:30px; min-height:52px; min-width:90px; background:var(--wc-primary);color:var(--wc-contrast);box-shadow:0 6px 24px #0003;font-weight:650;white-space:nowrap; }
+.wc-launch { display:flex;align-items:center;gap:10px;position:absolute; bottom:0; right:0; border:0; padding:12px 18px; border-radius:30px; min-height:52px; min-width:90px; background:var(--wc-primary);color:var(--wc-contrast);box-shadow:0 6px 24px #0003;font-weight:650;white-space:nowrap; }
+.wc-launch-icon{width:19px;height:15px;border:1.7px solid currentColor;border-radius:6px;position:relative;display:inline-block}.wc-launch-icon::after{content:"";position:absolute;width:5px;height:5px;border-left:1.7px solid currentColor;border-bottom:1.7px solid currentColor;bottom:-4px;left:4px;transform:skewY(-25deg);background:var(--wc-primary)}
 :host([data-position=left]) .wc-launch{left:0;right:auto}
 .wc-slot{position:absolute;right:0;bottom:64px}
 :host([data-position=left]) .wc-slot{left:0; right:auto}
@@ -69,9 +74,13 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
   host.style.setProperty("all", "initial", "important");
   host.style.setProperty("position", "fixed", "important");
   host.style.setProperty("display", "block", "important");
-  host.style.setProperty("bottom", "20px", "important");
+  host.style.setProperty("bottom", "max(16px, env(safe-area-inset-bottom))", "important");
   host.style.setProperty("z-index", "2147483000", "important");
-  host.style.setProperty(settings.appearance.position === "left" ? "left" : "right", "20px", "important");
+  host.style.setProperty(
+    settings.appearance.position === "left" ? "left" : "right",
+    "clamp(12px,2vw,20px)",
+    "important",
+  );
   host.style.setProperty("font-family", "system-ui,sans-serif", "important");
   host.style.setProperty("--wc-primary", primary);
   host.style.setProperty("--wc-contrast", contrast(primary));
@@ -89,6 +98,7 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
     "aria-expanded": "false",
     "aria-label": "Open chat",
   });
+  launcher.prepend(element(doc, "span", undefined, { class: "wc-launch-icon", "aria-hidden": "true" }));
   const badge = element(doc, "span", undefined, { class: "wc-badge", "aria-live": "polite" });
   badge.hidden = true;
   launcher.append(badge);
@@ -101,6 +111,51 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
     destroyed = false,
     loading = false;
   let panel: PanelHandle | void;
+  const win = doc.defaultView!;
+  const setUnread = (count: number) => {
+    badge.hidden = count <= 0;
+    badge.textContent = count > 99 ? "99+" : String(count);
+    launcher.setAttribute(
+      "aria-label",
+      opened ? "Minimize chat" : count > 0 ? "Open chat (" + count + " unread)" : "Open chat",
+    );
+  };
+  const hideWidget = () => {
+    destroyed = true;
+    panel?.destroy();
+    host.remove();
+    stopMinimized();
+  };
+  const store = options.api ? new IdentityStore(win, scopeKey(settings.identity_scope, options.api.key)) : undefined;
+  let minimizedTimer: number | undefined;
+  const pollMinimized = async () => {
+    const active = store?.read().active;
+    if (destroyed || opened || doc.hidden || !active?.accepted || !options.api) return;
+    try {
+      const result = await options.api.json<Unread>("/unread", "GET", active.secret);
+      if (store?.read().active?.secret === active.secret) setUnread(result.unread_count);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (["CHANNEL_DISABLED", "ORIGIN_NOT_ALLOWED"].includes(code ?? "")) hideWidget();
+      else if (["INVALID_CREDENTIAL", "CONVERSATION_REVOKED", "CONVERSATION_EXPIRED"].includes(code ?? "")) {
+        await store?.forget(active.secret);
+        setUnread(0);
+      }
+    }
+  };
+  const stopMinimized = () => {
+    if (minimizedTimer !== undefined) win.clearInterval(minimizedTimer);
+    minimizedTimer = undefined;
+    doc.removeEventListener("visibilitychange", pollMinimized);
+    win.removeEventListener("storage", pollMinimized);
+  };
+  if (store?.read().active?.accepted) {
+    void pollMinimized();
+    minimizedTimer = win.setInterval(pollMinimized, 30000);
+    doc.addEventListener("visibilitychange", pollMinimized);
+    win.addEventListener("storage", pollMinimized);
+  }
+
   const close = () => {
     if (!opened) return;
     opened = false;
@@ -128,7 +183,8 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
       .then((module) => {
         if (destroyed) return;
         slot.replaceChildren();
-        panel = module.mountPanel(slot, { settings, api: options.api, close });
+        stopMinimized();
+        panel = module.mountPanel(slot, { settings, api: options.api, close, setUnread, hideWidget });
         if (opened) panel?.show();
         else panel?.hide();
       })
@@ -154,6 +210,7 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
       if (destroyed) return;
       destroyed = true;
       panel?.destroy();
+      stopMinimized();
       host.remove();
     },
   };

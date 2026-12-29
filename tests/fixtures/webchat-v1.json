@@ -1,0 +1,904 @@
+{
+  "version": "1.0.1",
+  "revision": "2bc4f075e5b51f319efc0d4e8760cec1bfb3dd68",
+  "public_messages": [
+    {
+      "id": "msg_8f31",
+      "sender": "business",
+      "created_at": "2026-12-29T10:30:00Z",
+      "type": "text",
+      "text": {
+        "body": "How can we help you?"
+      }
+    },
+    {
+      "id": "msg_9bb2",
+      "sender": "business",
+      "created_at": "2026-12-29T10:30:00Z",
+      "type": "interactive",
+      "interactive": {
+        "type": "button",
+        "body": {
+          "text": "Choose a plan"
+        },
+        "action": {
+          "buttons": [
+            {
+              "type": "reply",
+              "reply": {
+                "id": "opt_72ad",
+                "title": "Pro"
+              }
+            },
+            {
+              "type": "reply",
+              "reply": {
+                "id": "opt_89ca",
+                "title": "Basic"
+              }
+            }
+          ]
+        }
+      },
+      "interaction": {
+        "interaction_id": "int_7a",
+        "state": "pending",
+        "selected_option_id": null,
+        "selected_title": null
+      }
+    },
+    {
+      "id": "msg_7ce2",
+      "sender": "business",
+      "created_at": "2026-12-29T10:30:00Z",
+      "type": "interactive",
+      "interactive": {
+        "type": "list",
+        "body": {
+          "text": "Which department?"
+        },
+        "action": {
+          "button": "Choose",
+          "sections": [
+            {
+              "title": "Departments",
+              "rows": [
+                {
+                  "id": "opt_ae21",
+                  "title": "Sales",
+                  "description": "Plans and pricing"
+                },
+                {
+                  "id": "opt_ace2",
+                  "title": "Support"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "interaction": {
+        "interaction_id": "int_msg_7ce2",
+        "state": "pending",
+        "selected_option_id": null,
+        "selected_title": null
+      }
+    },
+    {
+      "id": "msg_d9ee",
+      "sender": "business",
+      "created_at": "2026-12-29T10:30:00Z",
+      "type": "interactive",
+      "interactive": {
+        "type": "cta_url",
+        "body": {
+          "text": "Explore plans"
+        },
+        "action": {
+          "name": "cta_url",
+          "parameters": {
+            "display_text": "View plans",
+            "url": "https://example.com/plans"
+          }
+        }
+      }
+    },
+    {
+      "id": "msg_83df",
+      "sender": "business",
+      "created_at": "2026-12-29T10:30:00Z",
+      "type": "interactive",
+      "interactive": {
+        "type": "date_picker",
+        "body": {
+          "text": "Choose a date"
+        },
+        "action": {
+          "time_zone": "Asia/Kolkata",
+          "dates": [
+            {
+              "id": "opt_a54e",
+              "title": "Thursday - 07/01/2027",
+              "date": "2027-01-07"
+            }
+          ]
+        }
+      },
+      "interaction": {
+        "interaction_id": "int_msg_83df",
+        "state": "pending",
+        "selected_option_id": null,
+        "selected_title": null
+      }
+    },
+    {
+      "id": "msg_ab02",
+      "sender": "business",
+      "created_at": "2026-12-29T10:30:00Z",
+      "type": "interactive",
+      "interactive": {
+        "type": "csat",
+        "body": {
+          "text": "How was your experience?"
+        },
+        "action": {
+          "options": [
+            {
+              "id": "opt_879a",
+              "title": "Poor"
+            },
+            {
+              "id": "opt_114a",
+              "title": "Good"
+            },
+            {
+              "id": "opt_634f",
+              "title": "Excellent"
+            }
+          ]
+        }
+      },
+      "interaction": {
+        "interaction_id": "int_msg_ab02",
+        "state": "pending",
+        "selected_option_id": null,
+        "selected_title": null
+      }
+    },
+    {
+      "id": "msg_df22",
+      "sender": "visitor",
+      "created_at": "2026-12-29T10:30:00Z",
+      "type": "text",
+      "text": {
+        "body": "Thanks!"
+      }
+    },
+    {
+      "id": "msg_reply",
+      "sender": "visitor",
+      "created_at": "2026-12-29T10:30:00Z",
+      "reply_to": "msg_9bb2",
+      "type": "interactive",
+      "interactive": {
+        "type": "button_reply",
+        "button_reply": {
+          "id": "opt_72ad",
+          "title": "Pro"
+        }
+      },
+      "interaction": {
+        "interaction_id": "int_7a",
+        "state": "selected",
+        "selected_option_id": "opt_72ad",
+        "selected_title": "Pro"
+      }
+    },
+    {
+      "id": "msg_attachment",
+      "sender": "business",
+      "created_at": "2026-12-29T10:30:00Z",
+      "type": "document",
+      "document": {
+        "id": "media_944f",
+        "filename": "brief.pdf",
+        "caption": "Project brief",
+        "content_type": "application/pdf",
+        "size": 245760
+      }
+    },
+    {
+      "id": "msg_voice",
+      "sender": "visitor",
+      "created_at": "2026-12-29T10:30:00Z",
+      "type": "audio",
+      "audio": {
+        "id": "media_8a25",
+        "voice": true,
+        "content_type": "audio/webm",
+        "size": 1200,
+        "duration_seconds": 5,
+        "playback_id": null
+      }
+    },
+    {
+      "id": "msg_image",
+      "sender": "business",
+      "created_at": "2026-12-29T10:30:00Z",
+      "type": "image",
+      "image": {
+        "id": "media_351c",
+        "content_type": "image/jpeg",
+        "size": 2000,
+        "thumbnail_id": "media_preview"
+      }
+    }
+  ],
+  "visitor_submissions": [
+    {
+      "client_message_id": "cmsg_92ab",
+      "type": "text",
+      "text": {
+        "body": "View pricing"
+      }
+    },
+    {
+      "client_message_id": "cmsg_92ac",
+      "type": "image",
+      "image": {
+        "id": "media_351c",
+        "caption": "Front view"
+      }
+    },
+    {
+      "client_message_id": "cmsg_92ad",
+      "type": "video",
+      "video": {
+        "id": "media_7cf1",
+        "caption": "Demo"
+      }
+    },
+    {
+      "client_message_id": "cmsg_92ae",
+      "type": "audio",
+      "audio": {
+        "id": "media_431b",
+        "voice": false
+      }
+    },
+    {
+      "client_message_id": "cmsg_92af",
+      "type": "audio",
+      "audio": {
+        "id": "media_8a25",
+        "voice": true
+      }
+    },
+    {
+      "client_message_id": "cmsg_92b0",
+      "type": "document",
+      "document": {
+        "id": "media_944f",
+        "filename": "brief.pdf",
+        "caption": "Project brief"
+      }
+    },
+    {
+      "client_message_id": "cmsg_92b1",
+      "type": "location",
+      "location": {
+        "latitude": 28.6129,
+        "longitude": 77.2295,
+        "name": "India Gate",
+        "address": "New Delhi"
+      }
+    },
+    {
+      "client_message_id": "cmsg_92b2",
+      "reply_to": "msg_9bb2",
+      "type": "interactive",
+      "interactive": {
+        "type": "button_reply",
+        "button_reply": {
+          "id": "opt_72ad"
+        }
+      }
+    },
+    {
+      "client_message_id": "cmsg_92b3",
+      "reply_to": "msg_7ce2",
+      "type": "interactive",
+      "interactive": {
+        "type": "list_reply",
+        "list_reply": {
+          "id": "opt_ae21"
+        }
+      }
+    },
+    {
+      "client_message_id": "cmsg_92b4",
+      "reply_to": "msg_83df",
+      "type": "interactive",
+      "interactive": {
+        "type": "date_reply",
+        "date_reply": {
+          "id": "opt_a54e"
+        }
+      }
+    },
+    {
+      "client_message_id": "cmsg_92b5",
+      "reply_to": "msg_ab02",
+      "type": "interactive",
+      "interactive": {
+        "type": "csat_reply",
+        "csat_reply": {
+          "id": "opt_114a"
+        }
+      }
+    },
+    {
+      "client_message_id": "cmsg_92b6",
+      "type": "reaction",
+      "reaction": {
+        "message_id": "msg_8f31",
+        "emoji": "👍"
+      }
+    },
+    {
+      "client_message_id": "cmsg_92b7",
+      "type": "reaction",
+      "reaction": {
+        "message_id": "msg_8f31",
+        "emoji": ""
+      }
+    }
+  ],
+  "http": {
+    "settings": {
+      "status": 200,
+      "success": true,
+      "message": "success",
+      "payload": {
+        "enabled": true,
+        "appearance": {
+          "name": "Acme Support",
+          "avatar_url": "https://cdn.example.com/support.png",
+          "primary_color": "#2563EB",
+          "position": "right"
+        },
+        "welcome": {
+          "message": "Hello! How can we help you?",
+          "starters": ["View pricing", "Book a demo", "Talk to sales", "Get support"]
+        },
+        "features": {
+          "file_uploads": true,
+          "voice_notes": true,
+          "location": true
+        },
+        "whatsapp": {
+          "enabled": true,
+          "url": "https://wa.me/919876543210"
+        },
+        "branding": {
+          "name": "EasySocial"
+        },
+        "privacy_url": "https://example.com/privacy",
+        "unavailable_message": "We're currently unavailable.",
+        "identity_scope": "ws_3N8KqG5R"
+      }
+    },
+    "start": {
+      "client_message_id": "cmsg_92ab",
+      "type": "text",
+      "text": {
+        "body": "View pricing"
+      },
+      "context": {
+        "page_url": "https://example.com/pricing",
+        "page_title": "Plans and Pricing",
+        "referrer": "https://google.com",
+        "utm": {
+          "source": "google",
+          "medium": "cpc",
+          "campaign": "summer_sale"
+        },
+        "device_type": "mobile",
+        "language": "en-IN",
+        "timezone": "Asia/Kolkata"
+      }
+    },
+    "resume": {
+      "status": 200,
+      "success": true,
+      "message": "success",
+      "payload": {
+        "state": "active",
+        "expires_at": "2027-01-28T10:30:00Z",
+        "unread_count": 2,
+        "can_send": true,
+        "can_upload": true,
+        "last_message_id": "msg_8f31",
+        "snapshot": {
+          "cursor": "cur_147",
+          "sequence": 147,
+          "unread_count": 2,
+          "receipts": {
+            "visitor": {
+              "delivered": {
+                "through_message_id": "msg_8f31",
+                "at": "2026-12-29T10:30:01Z"
+              },
+              "read": {
+                "through_message_id": null,
+                "at": null
+              }
+            },
+            "business": {
+              "delivered": {
+                "through_message_id": null,
+                "at": null
+              },
+              "read": {
+                "through_message_id": null,
+                "at": null
+              }
+            }
+          },
+          "reactions": [
+            {
+              "message_id": "msg_8f31",
+              "visitor": "👍",
+              "business": null
+            }
+          ],
+          "interactions": [
+            {
+              "message_id": "msg_9bb2",
+              "interaction": {
+                "interaction_id": "int_7a",
+                "state": "pending",
+                "selected_option_id": null,
+                "selected_title": null
+              }
+            }
+          ]
+        }
+      }
+    },
+    "acknowledgement": {
+      "status": 201,
+      "success": true,
+      "message": "success",
+      "payload": {
+        "message_id": "msg_73dd",
+        "client_message_id": "cmsg_92ab",
+        "accepted_at": "2026-12-29T10:30:00Z"
+      }
+    },
+    "history": {
+      "status": 200,
+      "success": true,
+      "message": "success",
+      "payload": {
+        "messages": [
+          {
+            "id": "msg_8f31",
+            "type": "text",
+            "sender": "business",
+            "text": {
+              "body": "How can we help you?"
+            },
+            "created_at": "2026-12-29T10:30:00Z"
+          }
+        ],
+        "pagination": {
+          "has_older": true,
+          "before": "cur_a72bc",
+          "after": "cur_b91df"
+        },
+        "snapshot": {
+          "cursor": "cur_147",
+          "sequence": 147,
+          "unread_count": 2,
+          "receipts": {
+            "visitor": {
+              "delivered": {
+                "through_message_id": "msg_8f31",
+                "at": "2026-12-29T10:30:01Z"
+              },
+              "read": {
+                "through_message_id": null,
+                "at": null
+              }
+            },
+            "business": {
+              "delivered": {
+                "through_message_id": null,
+                "at": null
+              },
+              "read": {
+                "through_message_id": null,
+                "at": null
+              }
+            }
+          },
+          "reactions": [
+            {
+              "message_id": "msg_8f31",
+              "visitor": "👍",
+              "business": null
+            }
+          ],
+          "interactions": [
+            {
+              "message_id": "msg_9bb2",
+              "interaction": {
+                "interaction_id": "int_7a",
+                "state": "pending",
+                "selected_option_id": null,
+                "selected_title": null
+              }
+            }
+          ]
+        }
+      }
+    },
+    "upload_request": {
+      "client_upload_id": "upl_82ab",
+      "filename": "invoice.pdf",
+      "content_type": "application/pdf",
+      "size": 245760
+    },
+    "upload_grant": {
+      "status": 201,
+      "success": true,
+      "message": "success",
+      "payload": {
+        "upload_id": "upload_73ad",
+        "upload_url": "https://storage.example.com/temporary-upload",
+        "method": "PUT",
+        "required_headers": {
+          "Content-Type": "application/pdf",
+          "x-goog-content-length-range": "0,245760"
+        },
+        "expires_in": 600
+      }
+    },
+    "challenge": {
+      "status": 403,
+      "success": false,
+      "message": "Verification required.",
+      "payload": {
+        "code": "VERIFICATION_REQUIRED",
+        "provider": "turnstile",
+        "site_key": "<public-site-key>"
+      }
+    },
+    "availability": {
+      "status": 200,
+      "success": true,
+      "message": "success",
+      "payload": {
+        "available": true,
+        "can_start": true,
+        "can_send": true,
+        "can_upload": true,
+        "can_react": true,
+        "can_submit_csat": true,
+        "retry_after": null
+      }
+    },
+    "rate_limit": {
+      "status": 429,
+      "success": false,
+      "message": "Please wait before sending another message.",
+      "payload": {
+        "code": "MESSAGE_RATE_LIMITED",
+        "retry_after": 12
+      }
+    },
+    "events": {
+      "status": 200,
+      "success": true,
+      "message": "success",
+      "payload": {
+        "events": [
+          {
+            "event": "message.created",
+            "event_id": "evt_72ab",
+            "sequence": 148,
+            "occurred_at": "2026-12-29T10:35:00Z",
+            "data": {
+              "id": "msg_8f31",
+              "type": "text",
+              "sender": "business",
+              "text": {
+                "body": "How can we help you?"
+              },
+              "created_at": "2026-12-29T10:35:00Z"
+            },
+            "cursor": "cur_148"
+          }
+        ],
+        "pagination": {
+          "after": "cur_148",
+          "has_more": true
+        }
+      }
+    },
+    "unread": {
+      "status": 200,
+      "success": true,
+      "message": "success",
+      "payload": {
+        "unread_count": 3,
+        "last_message_id": "msg_8f31"
+      }
+    }
+  },
+  "socket": {
+    "handshake": {
+      "widget_key": "wc_7kP9mX2q",
+      "visitor_secret": "<visitor-secret>"
+    },
+    "server_events": [
+      {
+        "event": "conversation.ready",
+        "data": {
+          "cursor": "cur_147",
+          "sequence": 147
+        }
+      },
+      {
+        "event": "message.created",
+        "event_id": "evt_72ab",
+        "sequence": 148,
+        "occurred_at": "2026-12-29T10:35:00Z",
+        "data": {
+          "id": "msg_8f31",
+          "type": "text",
+          "sender": "business",
+          "text": {
+            "body": "How can we help you?"
+          },
+          "created_at": "2026-12-29T10:35:00Z"
+        },
+        "cursor": "cur_148"
+      },
+      {
+        "event": "message.reaction",
+        "event_id": "evt_72ac",
+        "sequence": 149,
+        "occurred_at": "2026-12-29T10:35:02Z",
+        "data": {
+          "message_id": "msg_8f31",
+          "sender": "visitor",
+          "emoji": "👍"
+        },
+        "cursor": "cur_149"
+      },
+      {
+        "event": "message.delivered",
+        "event_id": "evt_72ad",
+        "sequence": 150,
+        "occurred_at": "2026-12-29T10:35:03Z",
+        "data": {
+          "side": "business",
+          "through_message_id": "msg_73dd",
+          "delivered_at": "2026-12-29T10:35:03Z"
+        },
+        "cursor": "cur_150"
+      },
+      {
+        "event": "message.read",
+        "event_id": "evt_72ae",
+        "sequence": 151,
+        "occurred_at": "2026-12-29T10:35:04Z",
+        "data": {
+          "side": "business",
+          "through_message_id": "msg_73dd",
+          "read_at": "2026-12-29T10:35:04Z"
+        },
+        "cursor": "cur_151"
+      },
+      {
+        "event": "typing.changed",
+        "data": {
+          "typing": true
+        }
+      },
+      {
+        "event": "unread.updated",
+        "data": {
+          "unread_count": 1,
+          "last_message_id": "msg_8f31"
+        }
+      },
+      {
+        "event": "availability.changed",
+        "data": {
+          "available": true,
+          "can_start": true,
+          "can_send": true,
+          "can_upload": true,
+          "can_react": true,
+          "can_submit_csat": true,
+          "retry_after": null
+        }
+      },
+      {
+        "event": "conversation.revoked",
+        "data": {
+          "code": "CONVERSATION_REVOKED"
+        }
+      }
+    ],
+    "client_events": [
+      {
+        "event": "message.delivered",
+        "data": {
+          "through_message_id": "msg_8f31"
+        }
+      },
+      {
+        "event": "message.read",
+        "data": {
+          "through_message_id": "msg_8f31"
+        }
+      },
+      {
+        "event": "typing.changed",
+        "data": {
+          "typing": false
+        }
+      },
+      {
+        "event": "presence.heartbeat",
+        "data": {
+          "chat_open": true,
+          "visible": true
+        }
+      }
+    ],
+    "wire_example": {
+      "event": "message.created",
+      "payload": {
+        "event_id": "evt_72ab",
+        "sequence": 148,
+        "occurred_at": "2026-12-29T10:35:00Z",
+        "data": {
+          "id": "msg_8f31",
+          "sender": "business",
+          "created_at": "2026-12-29T10:30:00Z",
+          "type": "text",
+          "text": {
+            "body": "How can we help you?"
+          }
+        },
+        "cursor": "cur_148"
+      }
+    },
+    "interaction_replay": {
+      "original": {
+        "id": "msg_9bb2",
+        "sender": "business",
+        "created_at": "2026-12-29T10:30:00Z",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "body": {
+            "text": "Choose a plan"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "opt_72ad",
+                  "title": "Pro"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "opt_89ca",
+                  "title": "Basic"
+                }
+              }
+            ]
+          }
+        },
+        "interaction": {
+          "interaction_id": "int_7a",
+          "state": "pending",
+          "selected_option_id": null,
+          "selected_title": null
+        }
+      },
+      "repeated": {
+        "id": "msg_repeat",
+        "sender": "business",
+        "created_at": "2026-12-29T10:30:00Z",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "body": {
+            "text": "Choose a plan"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "opt_72ad",
+                  "title": "Pro"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "opt_89ca",
+                  "title": "Basic"
+                }
+              }
+            ]
+          }
+        },
+        "interaction": {
+          "interaction_id": "int_7a",
+          "state": "pending",
+          "selected_option_id": null,
+          "selected_title": null
+        }
+      },
+      "accepted_event": {
+        "event": "message.created",
+        "event_id": "evt_choice",
+        "sequence": 160,
+        "cursor": "cur_160",
+        "occurred_at": "2026-12-29T10:40:00Z",
+        "data": {
+          "id": "msg_reply",
+          "sender": "visitor",
+          "created_at": "2026-12-29T10:40:00Z",
+          "reply_to": "msg_9bb2",
+          "type": "interactive",
+          "interactive": {
+            "type": "button_reply",
+            "button_reply": {
+              "id": "opt_72ad",
+              "title": "Pro"
+            }
+          },
+          "interaction": {
+            "interaction_id": "int_7a",
+            "state": "selected",
+            "selected_option_id": "opt_72ad",
+            "selected_title": "Pro"
+          }
+        }
+      },
+      "history_state": [
+        {
+          "message_id": "msg_9bb2",
+          "interaction": {
+            "interaction_id": "int_7a",
+            "state": "selected",
+            "selected_option_id": "opt_72ad",
+            "selected_title": "Pro"
+          }
+        },
+        {
+          "message_id": "msg_repeat",
+          "interaction": {
+            "interaction_id": "int_7a",
+            "state": "selected",
+            "selected_option_id": "opt_72ad",
+            "selected_title": "Pro"
+          }
+        }
+      ]
+    }
+  }
+}

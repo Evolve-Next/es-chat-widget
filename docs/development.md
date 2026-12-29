@@ -107,8 +107,8 @@ Storybook's controls map onto `WidgetConfig` fields, the same ones the app's set
 
 ## Web chat (separate from WhatsApp)
 
-The approved v1 Visitor contract is pinned to API-1 version 1.0.0, revision
-`d4a73126e3117ba8365b72fb34d3a8f86bf14525`. The public widget contains no private management or Agent schemas.
+The approved v1 Visitor contract is pinned to API-1 version 1.0.1, revision
+`2bc4f075e5b51f319efc0d4e8760cec1bfb3dd68`. The public widget contains no private management or Agent schemas.
 
 `npm run build:webchat` builds `dist-webchat/webchat/v1/chat.js` (lightweight classic async script) and the lazily
 loaded `chat-app.js`. Keep `dist/` and all original WhatsApp contract tests unchanged. `npm run build:release`
@@ -119,3 +119,5 @@ without creating Firebase previews.
 The Web chat loader reads its own `data-widget-key`, resolves the public settings and waits for a valid enabled
 configuration before creating its isolated Shadow DOM launcher. No Visitor state is persisted before an intentional send.
 The app code loads only when the launcher opens. Use local fixture requests for browser testing, not live accounts.
+
+W2 uses the stable public identity scope across widget-key rotation. Older settings without the scope are isolated by widget key; they are safe but cannot promise rotation continuity. A first intentional text/starter creates the credential and persisted pending message with its stable ID. Socket.IO uses the dedicated Web chat namespace; HTTP events and current snapshots recover missed data. Run `npm run test:webchat-session-browser` with a local Chromium browser. It intercepts all network and exercises both tabs, lost acknowledgements, verification, reset/expiry, scope rotation and transport recovery with only synthetic data.

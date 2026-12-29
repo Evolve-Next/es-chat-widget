@@ -10,6 +10,15 @@ export class WebchatError extends Error {
   }
 }
 
+/** Loader and lazy app are distinct bundles: error identity is a wire shape, not a JS prototype. */
+export const isWebchatError = (value: unknown): value is WebchatError =>
+  !!value &&
+  typeof value === "object" &&
+  typeof (value as WebchatError).status === "number" &&
+  typeof (value as WebchatError).code === "string" &&
+  !!(value as WebchatError).payload &&
+  typeof (value as WebchatError).payload === "object";
+
 export class WebchatApi {
   readonly base: string;
   constructor(
@@ -64,7 +73,7 @@ export const loadSettings = async (
     try {
       return await api.settings();
     } catch (error) {
-      if (!(error instanceof WebchatError) || error.status < 500) throw error;
+      if (!isWebchatError(error) || error.status < 500) throw error;
     }
   }
   throw new WebchatError(503, "SERVICE_UNAVAILABLE");

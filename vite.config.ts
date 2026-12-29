@@ -66,6 +66,10 @@ export default defineConfig({
         extends: true,
         test: { name: "dist", environment: "node", include: ["tests/dist/**/*.test.ts"] },
       },
+      {
+        extends: true,
+        test: { name: "webchat-dist", environment: "node", include: ["tests/webchat-dist/**/*.test.ts"] },
+      },
     ],
   },
 });

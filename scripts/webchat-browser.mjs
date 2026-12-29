@@ -46,6 +46,31 @@ const fixture = async ({ host, label, viewport, rtl = false, deny = false, outag
         });
       }
     }
+    if (url.hostname === "api.easysocial.in" && url.pathname === "/api/v1/webchat/availability") {
+      const headers = {
+        "access-control-allow-origin": "https://fixture.test",
+        "access-control-allow-methods": "GET",
+        "access-control-allow-headers": "X-Widget-Key",
+      };
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      return route.fulfill({
+        headers,
+        json: {
+          status: 200,
+          success: true,
+          message: "success",
+          payload: {
+            available: false,
+            can_start: false,
+            can_send: false,
+            can_upload: false,
+            can_react: false,
+            can_submit_csat: false,
+            retry_after: null,
+          },
+        },
+      });
+    }
     if (url.hostname === "api.easysocial.in" && url.pathname === "/api/v1/webchat/settings") {
       if (route.request().method() === "OPTIONS")
         return route.fulfill({
