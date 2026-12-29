@@ -107,8 +107,8 @@ Storybook's controls map onto `WidgetConfig` fields, the same ones the app's set
 
 ## Web chat (separate from WhatsApp)
 
-The approved v1 Visitor contract is pinned to API-1 version 1.0.2, revision
-`5ff9158b785d0aaf9d4d17b99ffed4c72e966cb9`. The public widget contains no private management or Agent schemas.
+The approved v1 Visitor contract is pinned to API-1 version 1.0.8, revision
+`741f1b9008f27e6e0cc0f73f602cd01099111b01`. The public widget contains no private management or Agent schemas.
 
 `npm run build:webchat` builds `dist-webchat/webchat/v1/chat.js` (lightweight classic async script) and the lazily
 loaded `chat-app.js`. Keep `dist/` and all original WhatsApp contract tests unchanged. `npm run build:release`
@@ -126,7 +126,14 @@ W3 renders public rich messages and only authorized private media bytes; attachm
 grants (no Visitor headers), a maximum of two concurrent PUTs, verifier polling and a stable outgoing message ID. No
 message is sent until the server marks the upload ready. Voice/location use explicit visitor actions and a reviewable
 preview. Use `npm run test:webchat-media-browser` with local Chromium to exercise the complete synthetic public UI.
-The 1.0.2 pin changes only private team contracts; the public Visitor fixtures are unchanged.
+The canonical public Visitor messages, submissions, HTTP and socket fixtures were compared byte-for-byte as JSON structures
+and are unchanged at the final 1.0.8 contract. Source fixture blob: `f538e1f9694c312cfdcd225ad998b3c0a438d4e2`;
+OpenAPI blob: `d73eb7d3c7255984ed6e698d503972653b592440`. The pin does not imply live API integration.
+Native screen-reader interaction must be verified in R1: this cloud runner is headless Chromium without a display, Orca,
+AT-SPI or a speech backend. Use an authorized desktop Screen Reader (e.g. NVDA/Chrome, VoiceOver/Safari or Orca/Firefox)
+on a synthetic fixture host and verify launcher/dialog focus, message log announcements, keyboard choices/calendar, lazy
+playback controls, upload progress/focus and focus return. Record actual spoken output; accessibility-tree snapshots alone
+are not screen-reader evidence.
 
 The regional map preview uses bundled public-domain Natural Earth 1:110m land vectors rounded to 0.1 degree
 (https://www.naturalearthdata.com/downloads/110m-physical-vectors/). It is an offline regional overview, not a street map.
