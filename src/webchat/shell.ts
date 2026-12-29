@@ -42,6 +42,10 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #8
 .wc-loading{background:#fff;border-radius:12px;padding:16px;box-shadow:0 8px 25px #0003;white-space:nowrap}
 .wc-badge { position:absolute; inset-inline-end:-9px; inset-block-start:-9px; border-radius:20px; background:#be123c; color:white; font-size:12px; padding:3px 6px }
 [hidden]{display:none!important}
+@media(max-width:480px){
+  :host([data-panel-open=true]) .wc-launch{display:none}
+  :host([data-panel-open=true]) .wc-slot{position:fixed;left:0;right:0;top:var(--wc-viewport-top,0px);bottom:auto;height:var(--wc-viewport-height,100dvh)}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 `;
 
@@ -112,6 +116,20 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
     loading = false;
   let panel: PanelHandle | void;
   const win = doc.defaultView!;
+  const fitViewport = () => {
+    const viewport = win.visualViewport;
+    if (viewport) {
+      host.style.setProperty("--wc-viewport-height", viewport.height + "px");
+      host.style.setProperty("--wc-viewport-top", viewport.offsetTop + "px");
+    }
+  };
+  win.visualViewport?.addEventListener("resize", fitViewport);
+  win.visualViewport?.addEventListener("scroll", fitViewport);
+  fitViewport();
+  const detachViewport = () => {
+    win.visualViewport?.removeEventListener("resize", fitViewport);
+    win.visualViewport?.removeEventListener("scroll", fitViewport);
+  };
   const setUnread = (count: number) => {
     badge.hidden = count <= 0;
     badge.textContent = count > 99 ? "99+" : String(count);
@@ -124,6 +142,7 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
     destroyed = true;
     panel?.destroy();
     host.remove();
+    detachViewport();
     stopMinimized();
   };
   const store = options.api ? new IdentityStore(win, scopeKey(settings.identity_scope, options.api.key)) : undefined;
@@ -169,6 +188,7 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
   const close = () => {
     if (!opened) return;
     opened = false;
+    host.removeAttribute("data-panel-open");
     slot.hidden = true;
     launcher.setAttribute("aria-expanded", "false");
     launcher.setAttribute("aria-label", "Open chat");
@@ -182,6 +202,7 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
     launcher.setAttribute("aria-expanded", "true");
     launcher.setAttribute("aria-label", "Minimize chat");
     if (panel) {
+      host.setAttribute("data-panel-open", "true");
       panel.show();
       return;
     }
@@ -195,8 +216,10 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
         slot.replaceChildren();
         stopMinimized();
         panel = module.mountPanel(slot, { settings, api: options.api, close, setUnread, hideWidget });
-        if (opened) panel?.show();
-        else panel?.hide();
+        if (opened && panel) {
+          host.setAttribute("data-panel-open", "true");
+          panel.show();
+        } else panel?.hide();
       })
       .catch(() => {
         if (!destroyed)
@@ -221,6 +244,7 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
       destroyed = true;
       panel?.destroy();
       stopMinimized();
+      detachViewport();
       host.remove();
     },
   };

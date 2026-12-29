@@ -502,6 +502,35 @@ export class WebchatSession {
     this.applySnapshot(page.snapshot);
     this.update();
   }
+  /** Non-text actions and approved uploads use the same admission boundary and exact frozen body on retry. */
+  async sendAction(body: Outgoing, owner: string): Promise<Acknowledgement> {
+    if (!this.isCurrent(owner) || !this.authorizedSecret || this.view.updateRequired)
+      throw new Error("Conversation changed");
+    for (const [attempt, delay] of [0, 1000, 2000, 4000, 8000, 16000].entries()) {
+      if (delay) await this.wait(delay * (0.8 + Math.random() * 0.4));
+      if (!this.isCurrent(owner) || this.view.updateRequired) throw new Error("Conversation changed");
+      try {
+        const ack = await this.api.json<Acknowledgement>("/messages", "POST", owner, body);
+        if (!this.isCurrent(owner) || ack.client_message_id !== body.client_message_id)
+          throw new Error("Conversation changed");
+        await this.recover(owner);
+        if (!this.isCurrent(owner)) throw new Error("Conversation changed");
+        void this.refreshAvailability();
+        return ack;
+      } catch (error) {
+        if (!this.isCurrent(owner)) throw error;
+        if (isWebchatError(error) && error.code === "WIDGET_UPDATE_REQUIRED") {
+          this.requireUpdate(error);
+        }
+        if (expiry(error)) await this.expired(owner);
+        else if (hidden(error)) this.options.hideWidget();
+        else if (isWebchatError(error) && error.code === "STALE_INTERACTION") await this.recover(owner);
+        else if (transient(error) && attempt < 5) continue;
+        throw error;
+      }
+    }
+    throw new Error("Could not send action");
+  }
   async older() {
     const secret = this.authorizedSecret,
       before = this.before;

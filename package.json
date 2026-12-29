@@ -69,7 +69,8 @@
     "build:webchat": "node scripts/build-webchat.mjs",
     "build:release": "node scripts/build-webchat.mjs --assemble",
     "test:webchat-browser": "npm run build:webchat && node scripts/webchat-browser.mjs",
-    "test:webchat-session-browser": "npm run build:webchat && node scripts/webchat-session-browser.mjs"
+    "test:webchat-session-browser": "npm run build:webchat && node scripts/webchat-session-browser.mjs",
+    "test:webchat-media-browser": "npm run build:webchat && node scripts/webchat-media-browser.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

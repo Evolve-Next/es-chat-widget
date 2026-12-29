@@ -74,7 +74,7 @@ const widget = mount(document.getElementById("preview")!, config, { inline: true
 ```
 
 The CDN files are in the package too (`easysocial-chat-widget/cdn/es.chat.min.js`), so jsDelivr and unpkg serve them
-as alternative CDNs (tested on a localhost page, 1.0.1):
+as alternative CDNs (tested on a localhost page, 1.0.2):
 
 | CDN      | Script                                                                                   |
 | -------- | ---------------------------------------------------------------------------------------- |
@@ -107,8 +107,8 @@ Storybook's controls map onto `WidgetConfig` fields, the same ones the app's set
 
 ## Web chat (separate from WhatsApp)
 
-The approved v1 Visitor contract is pinned to API-1 version 1.0.1, revision
-`2bc4f075e5b51f319efc0d4e8760cec1bfb3dd68`. The public widget contains no private management or Agent schemas.
+The approved v1 Visitor contract is pinned to API-1 version 1.0.2, revision
+`5ff9158b785d0aaf9d4d17b99ffed4c72e966cb9`. The public widget contains no private management or Agent schemas.
 
 `npm run build:webchat` builds `dist-webchat/webchat/v1/chat.js` (lightweight classic async script) and the lazily
 loaded `chat-app.js`. Keep `dist/` and all original WhatsApp contract tests unchanged. `npm run build:release`
@@ -121,3 +121,9 @@ configuration before creating its isolated Shadow DOM launcher. No Visitor state
 The app code loads only when the launcher opens. Use local fixture requests for browser testing, not live accounts.
 
 W2 uses the stable public identity scope across widget-key rotation. Older settings without the scope are isolated by widget key; they are safe but cannot promise rotation continuity. A first intentional text/starter creates the credential and persisted pending message with its stable ID. Socket.IO uses the dedicated Web chat namespace; HTTP events and current snapshots recover missed data. Run `npm run test:webchat-session-browser` with a local Chromium browser. It intercepts all network and exercises both tabs, lost acknowledgements, verification, reset/expiry, scope rotation and transport recovery with only synthetic data.
+
+W3 renders public rich messages and only authorized private media bytes; attachment transfer uses separate write-only
+grants (no Visitor headers), a maximum of two concurrent PUTs, verifier polling and a stable outgoing message ID. No
+message is sent until the server marks the upload ready. Voice/location use explicit visitor actions and a reviewable
+preview. Use `npm run test:webchat-media-browser` with local Chromium to exercise the complete synthetic public UI.
+The 1.0.2 pin changes only private team contracts; the public Visitor fixtures are unchanged.

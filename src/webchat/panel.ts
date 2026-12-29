@@ -1,23 +1,23 @@
 import css from "../styles/webchat.scss?inline";
+import { isWebchatError } from "./api";
 import { verifyVisitor } from "./challenge";
-import type { PublicMessage } from "./contract";
+import type { Outgoing } from "./contract";
 import { element, safeLink } from "./dom";
+import { renderFormatted } from "./format";
+import { pageContext } from "./identity";
+import type { RenderedMessage } from "./messages";
+import { renderPublicMessage } from "./messages";
 import type { SessionView } from "./session";
 import { WebchatSession } from "./session";
 import type { PanelHandle, PanelOptions } from "./shell";
+import { createId, UploadQueue } from "./uploads";
+import { VoiceRecorder } from "./voice";
 
 const addLink = (target: HTMLElement, label: string, url: string | null | undefined, protocols = ["https:"]) => {
   const href = safeLink(url, protocols);
   if (href)
     target.append(element(target.ownerDocument, "a", label, { href, target: "_blank", rel: "noopener noreferrer" }));
 };
-const messageText = (m: PublicMessage): string =>
-  m.type === "text"
-    ? (m.text?.body ?? "")
-    : m.type === "interactive"
-      ? "Interactive message"
-      : "This message cannot be displayed. Please refresh the chat.";
-
 export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHandle {
   const { settings, close } = options,
     doc = target.ownerDocument,
@@ -79,14 +79,37 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
   older.addEventListener("click", () => void session?.older());
   older.hidden = true;
   const welcome = element(doc, "div", undefined, { class: "wc-welcome" });
-  const welcomeMark = element(doc, "span", "", { class: "wc-welcome-mark", "aria-hidden": "true" });
-  const welcomeMessage = element(doc, "p", settings.welcome.message, {
+  const welcomeBrand = element(doc, "div", undefined, { class: "wc-welcome-brand" });
+  const monogram = (settings.appearance.name.trim().match(/\p{L}|\p{N}/u)?.[0] ?? "•").toLocaleUpperCase();
+  const welcomeMark = element(doc, "span", monogram, { class: "wc-welcome-monogram", "aria-hidden": "true" });
+  if (avatarUrl) {
+    const photo = element(doc, "img", undefined, {
+      src: avatarUrl,
+      alt: "",
+      referrerpolicy: "no-referrer",
+      class: "wc-welcome-logo",
+    });
+    photo.addEventListener("error", () => photo.remove(), { once: true });
+    welcomeMark.append(photo);
+  }
+  const introduction = element(doc, "div", undefined, { class: "wc-welcome-intro" });
+  introduction.append(
+    element(doc, "span", "Welcome to", { class: "wc-welcome-kicker" }),
+    element(doc, "h3", settings.appearance.name, { dir: "auto" }),
+  );
+  welcomeBrand.append(welcomeMark, introduction);
+  const welcomeMessage = element(doc, "p", undefined, {
     class: "wc-bubble wc-business wc-welcome-message",
     dir: "auto",
   });
+  renderFormatted(welcomeMessage, settings.welcome.message);
   const starters = element(doc, "div", undefined, { class: "wc-starters" });
-  welcome.append(welcomeMark, welcomeMessage, starters);
+  const starterTitle = element(doc, "p", "Start with a question", { class: "wc-starter-title" });
+  starterTitle.hidden = settings.welcome.starters.length === 0;
+  welcome.append(welcomeBrand, welcomeMessage, starterTitle, starters);
   const timeline = element(doc, "div", undefined, { role: "log", "aria-live": "polite", "aria-label": "Conversation" });
+  const pendingContainer = element(doc, "div", undefined, { class: "wc-pending-list" });
+  const actionStatus = element(doc, "div", "", { role: "status", class: "wc-action-status" });
   const status = element(doc, "div", "", { role: "status", class: "wc-status" });
   const storageWarning = element(
     doc,
@@ -108,7 +131,29 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
     body.scrollTop = body.scrollHeight;
     checkRead();
   });
+  const filesArea = element(doc, "section", undefined, { class: "wc-files" });
+  filesArea.hidden = true;
+  const captureArea = element(doc, "div", undefined, { class: "wc-capture" });
+  captureArea.hidden = true;
   const form = element(doc, "form", undefined, { class: "wc-composer" });
+  const attachMenu = element(doc, "details", undefined, { class: "wc-attach-menu" });
+  const attachSummary = element(doc, "summary", "+", { "aria-label": "Add attachment or location" });
+  const attachActions = element(doc, "div", undefined, { class: "wc-attach-actions" });
+  const fileInput = element(doc, "input", undefined, {
+    type: "file",
+    multiple: "",
+    "aria-label": "Choose files",
+    accept:
+      ".jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.mov,.webm,.mp3,.aac,.m4a,.ogg,.wav,.pdf,.docx,.xlsx,.pptx,.txt,.csv",
+  });
+  fileInput.hidden = true;
+  attachMenu.hidden = true;
+  attachMenu.append(attachSummary, attachActions, fileInput);
+  const chooseFiles = element(doc, "button", "Attach files", { type: "button" });
+  const voiceControl = element(doc, "button", "Record voice note", { type: "button" });
+  const locationControl = element(doc, "button", "Share location", { type: "button" });
+  attachActions.append(chooseFiles, voiceControl, locationControl);
+
   const input = element(doc, "textarea", undefined, {
     rows: "1",
     maxlength: "4096",
@@ -118,14 +163,25 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
   });
   const send = element(doc, "button", "Send", { type: "submit", "aria-label": "Send message" });
   const counter = element(doc, "span", "", { class: "wc-counter", "aria-live": "off" });
-  form.append(input, send, counter);
+  form.append(attachMenu, input, send, counter);
   const footer = element(doc, "footer", undefined, { class: "wc-footer" });
   addLink(footer, "Privacy policy", settings.privacy_url);
   if (settings.branding.name)
     footer.append(element(doc, "span", "Powered by " + settings.branding.name, { dir: "auto" }));
   const challenge = element(doc, "div", undefined, { "aria-hidden": "true" });
-  body.append(older, welcome, timeline, status, storageWarning, typing, reconnecting, jump);
-  root.append(header, body, form, footer, challenge);
+  body.append(
+    older,
+    welcome,
+    timeline,
+    pendingContainer,
+    actionStatus,
+    status,
+    storageWarning,
+    typing,
+    reconnecting,
+    jump,
+  );
+  root.append(header, body, filesArea, captureArea, form, footer, challenge);
   target.append(style, root);
   let view: SessionView | undefined,
     shown = false,
@@ -168,6 +224,69 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
       .catch(() => {});
   };
   let lastDraft: string | undefined;
+  const pendingCache = new Map<string, HTMLElement>();
+  const dayCache = new Map<string, HTMLElement>();
+  const cache = new Map<string, { key: string; rendered: RenderedMessage; row: HTMLElement; receipt: HTMLElement }>();
+  const stale = new Set<string>();
+  let actionRetry: { body: Outgoing; owner: string } | undefined;
+  let recording: VoiceRecorder | undefined, previewUrl: string | undefined;
+  let lastOwner: string | null = null;
+  const clearCapture = () => {
+    recording?.discard();
+    recording = undefined;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = undefined;
+    captureArea.replaceChildren();
+    captureArea.hidden = true;
+  };
+  const disposeRows = () => {
+    for (const entry of cache.values()) entry.rendered.destroy();
+    cache.clear();
+    timeline.replaceChildren();
+  };
+  const sendAction = async (
+    body: Omit<Outgoing, "client_message_id">,
+    existing?: { body: Outgoing; owner: string },
+  ) => {
+    const owner = session?.authorizedSecret;
+    if (!session || !owner || view?.updateRequired) return false;
+    const frozen = existing ?? {
+      body: { ...body, client_message_id: createId(win, "cmsg_"), context: pageContext(win) } as Outgoing,
+      owner,
+    };
+    if (frozen.owner !== owner) return false;
+    actionRetry = undefined;
+    actionStatus.replaceChildren();
+    try {
+      await session.sendAction(frozen.body, frozen.owner);
+      return true;
+    } catch (error) {
+      if (session.authorizedSecret !== owner) return false;
+      if (isWebchatError(error) && error.code === "STALE_INTERACTION") {
+        const id = body.reply_to;
+        if (typeof id === "string") stale.add(id);
+        actionStatus.textContent = "This option is no longer available. Please use the latest options.";
+        if (view) render(view);
+        return false;
+      }
+      if (isWebchatError(error) && ["MESSAGE_ID_CONFLICT", "WIDGET_UPDATE_REQUIRED"].includes(error.code)) {
+        actionStatus.textContent =
+          error.code === "WIDGET_UPDATE_REQUIRED"
+            ? "Please refresh this page to use the latest chat widget."
+            : "This action could not be sent. Choose it again.";
+        return false;
+      }
+      actionStatus.textContent = "Could not send this action. Try again.";
+      actionRetry = frozen;
+      const retry = element(doc, "button", "Retry", { type: "button" });
+      retry.addEventListener("click", () => {
+        if (actionRetry) void sendAction(actionRetry.body, actionRetry);
+      });
+      actionStatus.append(retry);
+      return false;
+    }
+  };
+
   const checkRead = () => {
     if (!view || !session || !shown || doc.hidden) return;
     const bounds = body.getBoundingClientRect();
@@ -190,7 +309,6 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
     jump.textContent = view.unread + " new messages ↓";
   };
   body.addEventListener("scroll", checkRead);
-  const logNodes = new Map<string, HTMLElement>();
   const render = (next: SessionView) => {
     view = next;
     const atBottom = body.scrollTop + body.clientHeight >= body.scrollHeight - 24;
@@ -199,46 +317,98 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
     if (!next.started) lastRead = undefined;
     welcome.hidden = next.started;
     starters.hidden = next.started || next.pending.length > 0;
+    starterTitle.hidden = starters.hidden || !settings.welcome.starters.length;
     reset.hidden = !next.started && !next.pending.length;
     older.hidden = !next.hasOlder;
     typing.hidden = !next.typing;
     reconnecting.hidden = !next.reconnecting;
     storageWarning.hidden = !next.storageWarning;
-    const desired: HTMLElement[] = [];
-    const live = new Set<string>();
-    const logNode = (key: string, create: () => HTMLElement) => {
-      live.add(key);
-      let node = logNodes.get(key);
-      if (!node) {
-        node = create();
-        logNodes.set(key, node);
-      }
-      desired.push(node);
-      return node;
-    };
+    const owner = session?.authorizedSecret ?? null;
+    if (lastOwner !== owner) {
+      lastOwner = owner;
+      disposeRows();
+      stale.clear();
+      actionRetry = undefined;
+      actionStatus.replaceChildren();
+      uploads?.clear();
+      clearCapture();
+    }
+    const canUpload = !!(
+      !next.updateRequired &&
+      next.started &&
+      next.availability?.can_upload &&
+      settings.features.file_uploads
+    );
+    attachMenu.hidden = !next.started;
+    chooseFiles.hidden = !canUpload;
+    voiceControl.hidden = !(canUpload && settings.features.voice_notes);
+    locationControl.hidden = !(!next.updateRequired && next.started && settings.features.location);
+    attachMenu.hidden = chooseFiles.hidden && voiceControl.hidden && locationControl.hidden;
+    if (!canUpload) {
+      uploads?.suspend();
+      if (recording) clearCapture();
+    }
     const pos = next.snapshot?.receipts.business;
     const indexOf = (id: string | null | undefined) => next.messages.findIndex((m) => m.id === id);
+    const desired: HTMLElement[] = [];
     let day = "";
+    const currentIds = new Set(next.messages.map((m) => m.id));
+    for (const [id, entry] of cache)
+      if (!currentIds.has(id)) {
+        entry.rendered.destroy();
+        entry.row.remove();
+        cache.delete(id);
+      }
     next.messages.forEach((m, index) => {
       const date = new Date(m.created_at),
         today = date.toLocaleDateString();
       if (today !== day) {
         day = today;
-        logNode("day:" + today, () =>
+        const divider =
+          dayCache.get(today) ??
           element(doc, "div", date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }), {
             class: "wc-day",
-          }),
-        );
+          });
+        dayCache.set(today, divider);
+        desired.push(divider);
       }
-      const bubble = logNode("message:" + m.id, () =>
-        element(doc, "p", messageText(m), {
-          class: "wc-bubble " + (m.sender === "visitor" ? "wc-visitor" : "wc-business"),
-          dir: "auto",
-          "data-message-id": m.id,
-        }),
-      );
-      if (bubble.textContent !== messageText(m)) bubble.textContent = messageText(m);
-      const timestamp = new Date(m.created_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      const interaction = next.snapshot?.interactions.find(
+        (x) => x.message_id === m.id || x.interaction.interaction_id === m.interaction?.interaction_id,
+      )?.interaction;
+      const effective =
+        stale.has(m.id) && m.interaction ? { ...m, interaction: { ...m.interaction, state: "obsolete" as const } } : m;
+      const snapshot =
+        stale.has(m.id) && next.snapshot
+          ? { ...next.snapshot, interactions: next.snapshot.interactions.filter((x) => x.message_id !== m.id) }
+          : next.snapshot;
+      const key = JSON.stringify([
+        effective,
+        interaction,
+        next.snapshot?.reactions.find((x) => x.message_id === m.id),
+        next.availability?.can_react,
+      ]);
+      let entry = cache.get(m.id);
+      if (!entry || entry.key !== key) {
+        entry?.rendered.destroy();
+        entry?.row.remove();
+        const rendered = options.api
+          ? renderPublicMessage(doc, effective, {
+              api: options.api,
+              secret: () => session?.authorizedSecret ?? null,
+              send: sendAction,
+              snapshot,
+              react: next.availability?.can_react === true,
+            })
+          : { node: element(doc, "p", m.text?.body ?? "", { class: "wc-bubble wc-business" }), destroy() {} };
+        const row = element(doc, "div", undefined, { class: "wc-message-row" });
+        const receipt = element(doc, "small", undefined, {
+          class: m.sender === "visitor" ? "wc-receipt" : "wc-timestamp",
+        });
+        row.append(rendered.node, receipt);
+        entry = { key, rendered, row, receipt };
+        cache.set(m.id, entry);
+      }
+      const timestamp = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
       if (m.sender === "visitor") {
         const state =
           indexOf(pos?.read.through_message_id) >= index
@@ -246,39 +416,59 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
             : indexOf(pos?.delivered.through_message_id) >= index
               ? "Delivered"
               : "Sent";
-        const row = logNode("receipt:" + m.id, () => element(doc, "small", undefined, { class: "wc-receipt" }));
-        if (row.textContent !== timestamp + " · " + state) row.textContent = timestamp + " · " + state;
-        row.setAttribute("aria-label", state);
-      } else logNode("timestamp:" + m.id, () => element(doc, "small", timestamp, { class: "wc-timestamp" }));
+        if (entry.receipt.textContent !== timestamp + " · " + state)
+          entry.receipt.textContent = timestamp + " · " + state;
+        entry.receipt.setAttribute("aria-label", state);
+      } else if (entry.receipt.textContent !== timestamp) entry.receipt.textContent = timestamp;
+      desired.push(entry.row);
     });
-    next.pending.forEach((p) => {
-      const failed = next.failed.has(p.id);
-      const retryable = failed && !p.terminal && !next.updateRequired;
-      logNode("pending:" + p.id + ":" + failed + ":" + retryable, () => {
-        const bubble = element(doc, "div", undefined, { class: "wc-bubble wc-visitor" });
-        bubble.append(element(doc, "span", p.text, { dir: "auto" }));
-        bubble.append(element(doc, "small", failed ? "Not sent" : "Sending…", { class: "wc-pending" }));
-        if (retryable) {
-          const retry = element(doc, "button", "Retry", { type: "button" });
-          retry.addEventListener("click", () => void session?.retry(p.id));
-          bubble.append(retry);
-        }
-        return bubble;
-      });
-    });
-    for (const [key, node] of logNodes)
-      if (!live.has(key)) {
-        node.remove();
-        logNodes.delete(key);
-      }
+    const keep = new Set(desired);
+    for (const child of [...timeline.children]) if (!keep.has(child as HTMLElement)) child.remove();
     desired.forEach((node, i) => {
       if (timeline.children[i] !== node) timeline.insertBefore(node, timeline.children[i] ?? null);
+    });
+    const pendingNodes: HTMLElement[] = [];
+    const pendingKeys = new Set<string>();
+    next.pending.forEach((p) => {
+      const retryable = next.failed.has(p.id) && !p.terminal && !next.updateRequired;
+      const key = p.id + ":" + next.failed.has(p.id) + ":" + retryable;
+      pendingKeys.add(key);
+      const cached = pendingCache.get(key);
+      if (cached) {
+        const retry = cached.querySelector("button");
+        if (retry) retry.disabled = (next.retryAfter ?? 0) > 0;
+        pendingNodes.push(cached);
+        return;
+      }
+      const bubble = element(doc, "div", undefined, { class: "wc-bubble wc-visitor" });
+      const content = element(doc, "span", undefined, { dir: "auto" });
+      renderFormatted(content, p.text);
+      bubble.append(content);
+      const failed = next.failed.has(p.id);
+      bubble.append(element(doc, "small", failed ? "Not sent" : "Sending…", { class: "wc-pending" }));
+      if (retryable) {
+        const retry = element(doc, "button", "Retry", { type: "button" });
+        retry.disabled = (next.retryAfter ?? 0) > 0;
+        retry.addEventListener("click", () => void session?.retry(p.id));
+        bubble.append(retry);
+      }
+      pendingCache.set(key, bubble);
+      pendingNodes.push(bubble);
+    });
+    for (const [key, node] of pendingCache)
+      if (!pendingKeys.has(key)) {
+        node.remove();
+        pendingCache.delete(key);
+      }
+    pendingNodes.forEach((node, i) => {
+      if (pendingContainer.children[i] !== node)
+        pendingContainer.insertBefore(node, pendingContainer.children[i] ?? null);
     });
     status.replaceChildren();
     const unavailable =
       next.availability && (next.started ? !next.availability.can_send : !next.availability.can_start);
     if (next.status || unavailable) {
-      status.textContent = next.status || settings.unavailable_message;
+      renderFormatted(status, next.status || settings.unavailable_message);
       if (unavailable && settings.whatsapp.enabled) addLink(status, "Continue on WhatsApp", settings.whatsapp.url);
       if (unavailable) {
         const retry = element(doc, "button", "Try again", { type: "button" });
@@ -311,6 +501,167 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
         hideWidget: options.hideWidget ?? close,
       })
     : undefined;
+  const fileRows = () => {
+    filesArea.replaceChildren();
+    const tasks = uploads?.tasks.filter((t) => t.state !== "done" && t.state !== "cancelled") ?? [];
+    filesArea.hidden = tasks.length === 0;
+    if (!tasks.length) return;
+    const heading = element(doc, "div", undefined, { class: "wc-file-heading" });
+    heading.append(element(doc, "strong", tasks.length + " selected"));
+    const all = element(doc, "button", "Send files", { type: "button" });
+    all.disabled = !tasks.some((t) => t.state === "selected");
+    all.addEventListener("click", () => uploads?.startAll());
+    heading.append(all);
+    filesArea.append(heading);
+    for (const task of tasks) {
+      const row = element(doc, "div", undefined, { class: "wc-file-row" });
+      const title = element(doc, "div", undefined, { class: "wc-file-title" });
+      title.append(
+        element(doc, "strong", task.file.name, { dir: "auto" }),
+        element(doc, "small", Math.ceil(task.file.size / 1024) + " KB", { class: "wc-meta" }),
+      );
+      row.append(title);
+      if (["selected", "failed"].includes(task.state) && ["image", "document", "video"].includes(task.kind)) {
+        const caption = element(doc, "input", undefined, {
+          maxlength: "1024",
+          placeholder: "Add a caption (optional)",
+          "aria-label": "Caption for " + task.file.name,
+          dir: "auto",
+        });
+        caption.value = task.caption;
+        caption.addEventListener("input", () => (task.caption = caption.value));
+        row.append(caption);
+      }
+      const label =
+        task.state === "checking"
+          ? "Checking file…"
+          : task.state === "uploading"
+            ? "Uploading " + task.progress + "%"
+            : task.state === "sending"
+              ? "Sending…"
+              : task.state === "failed"
+                ? (task.error ?? "Not sent")
+                : task.state === "queued"
+                  ? "Waiting…"
+                  : "Ready to upload";
+      row.append(element(doc, "small", label, { role: "status", class: "wc-meta" }));
+      if (task.state === "uploading") {
+        const progress = element(doc, "progress", undefined, {
+          max: "100",
+          value: String(task.progress),
+          "aria-label": "Upload progress",
+        });
+        row.append(progress);
+      }
+      const actions = element(doc, "div", undefined, { class: "wc-file-actions" });
+      if (["selected", "failed"].includes(task.state) && !task.terminal) {
+        const button = element(doc, "button", task.state === "failed" ? "Retry file" : "Send file", { type: "button" });
+        button.addEventListener("click", () => uploads?.start(task));
+        actions.append(button);
+      }
+      if (task.state !== "sending") {
+        const cancel = element(doc, "button", "Remove file", { type: "button" });
+        cancel.addEventListener("click", () => uploads?.cancel(task));
+        actions.append(cancel);
+      }
+      row.append(actions);
+      filesArea.append(row);
+    }
+  };
+  const uploads =
+    options.api && session
+      ? new UploadQueue({
+          api: options.api,
+          win,
+          secret: () => session.authorizedSecret,
+          enabled: () => !!(view?.started && view.availability?.can_upload && settings.features.file_uploads),
+          context: () => pageContext(win),
+          send: (body, owner) => session.sendAction(body, owner),
+          change: fileRows,
+        })
+      : undefined;
+  chooseFiles.addEventListener("click", () => {
+    attachMenu.open = false;
+    fileInput.click();
+  });
+  fileInput.addEventListener("change", () => {
+    const error = uploads?.add(Array.from(fileInput.files ?? []));
+    fileInput.value = "";
+    if (error) actionStatus.textContent = error;
+  });
+  voiceControl.addEventListener("click", () => {
+    attachMenu.open = false;
+    clearCapture();
+    captureArea.hidden = false;
+    const stop = element(doc, "button", "Stop recording", { type: "button" }),
+      discard = element(doc, "button", "Discard", { type: "button" });
+    captureArea.append(element(doc, "p", "Recording voice note…", { role: "status" }), stop, discard);
+    stop.addEventListener("click", () => recording?.stop());
+    discard.addEventListener("click", clearCapture);
+    recording = new VoiceRecorder(
+      win,
+      (file) => {
+        recording = undefined;
+        captureArea.replaceChildren();
+        captureArea.hidden = false;
+        previewUrl = URL.createObjectURL(file);
+        const player = element(doc, "audio", undefined, {
+          src: previewUrl,
+          controls: "",
+          "aria-label": "Preview voice note",
+        });
+        const use = element(doc, "button", "Send voice note", { type: "button" });
+        const remove = element(doc, "button", "Discard", { type: "button" });
+        captureArea.append(player, use, remove);
+        use.addEventListener("click", () => {
+          const error = uploads?.add([file], true);
+          if (error) actionStatus.textContent = error;
+          else uploads?.startAll();
+          clearCapture();
+        });
+        remove.addEventListener("click", clearCapture);
+      },
+      (message) => {
+        recording = undefined;
+        clearCapture();
+        actionStatus.textContent = message;
+      },
+    );
+    void recording.start();
+  });
+  locationControl.addEventListener("click", () => {
+    attachMenu.open = false;
+    clearCapture();
+    const owner = session?.authorizedSecret;
+    if (!owner || !win.navigator.geolocation) {
+      actionStatus.textContent = "Location is unavailable in this browser.";
+      return;
+    }
+    win.navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (session?.authorizedSecret !== owner) return;
+        captureArea.hidden = false;
+        const latitude = position.coords.latitude,
+          longitude = position.coords.longitude;
+        captureArea.append(
+          element(doc, "p", "Share this location?", { dir: "auto" }),
+          element(doc, "small", latitude.toFixed(5) + ", " + longitude.toFixed(5), { class: "wc-meta" }),
+        );
+        const confirm = element(doc, "button", "Send location", { type: "button" }),
+          cancel = element(doc, "button", "Cancel", { type: "button" });
+        confirm.addEventListener("click", () => {
+          void sendAction({ type: "location", location: { latitude, longitude } });
+          clearCapture();
+        });
+        cancel.addEventListener("click", clearCapture);
+        captureArea.append(confirm, cancel);
+      },
+      () => {
+        actionStatus.textContent = "Location access was denied or unavailable. You can still send text.";
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 },
+    );
+  });
   const submit = (value: string) => {
     if (!value.trim() || value.length > 4096) return;
     armSound();
@@ -360,11 +711,16 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
     },
     hide() {
       shown = false;
+      menu.open = false;
+      attachMenu.open = false;
       root.hidden = true;
       session?.hide();
     },
     destroy() {
       disposed = true;
+      uploads?.clear();
+      clearCapture();
+      disposeRows();
       session?.destroy();
       void audio?.close().catch(() => {});
       style.remove();

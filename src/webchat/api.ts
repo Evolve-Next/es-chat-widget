@@ -73,6 +73,24 @@ export class WebchatApi {
     return envelope.payload;
   }
 
+  async file(id: string, secret: string): Promise<Blob> {
+    if (this.updateRequired) throw new WebchatError(426, "WIDGET_UPDATE_REQUIRED");
+    const response = await this.request(this.base + "/files/" + encodeURIComponent(id), {
+      headers: { "X-Widget-Key": this.key, Authorization: "Bearer " + secret },
+      credentials: "omit",
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!response.ok) {
+      const envelope = (await response.json().catch(() => null)) as Envelope<Record<string, unknown>> | null;
+      const payload = envelope?.payload ?? {};
+      const code = typeof payload.code === "string" ? payload.code : "FILE_NOT_FOUND";
+      if (code === "WIDGET_UPDATE_REQUIRED") this.requireUpdate();
+      throw new WebchatError(response.status, code, payload);
+    }
+    return response.blob();
+  }
   settings(): Promise<Settings> {
     return this.json("/settings");
   }

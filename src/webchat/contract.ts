@@ -1,6 +1,6 @@
 /** Public Visitor boundary pinned to API-1. Internal management and Agent contracts are not bundled. */
-export const CONTRACT_VERSION = "1.0.1";
-export const CONTRACT_REVISION = "2bc4f075e5b51f319efc0d4e8760cec1bfb3dd68";
+export const CONTRACT_VERSION = "1.0.2";
+export const CONTRACT_REVISION = "5ff9158b785d0aaf9d4d17b99ffed4c72e966cb9";
 export interface Settings {
   enabled: boolean;
   identity_scope?: string;
