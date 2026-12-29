@@ -6,6 +6,7 @@ export interface PendingText {
   context: Context;
   start: boolean;
   failed?: boolean;
+  terminal?: boolean;
 }
 export interface ActiveIdentity {
   secret: string;
@@ -105,11 +106,14 @@ export class IdentityStore {
       if (state.active?.secret === secret) state.active.accepted = true;
     });
   }
-  markFailed(secret: string, id: string, failed: boolean): Promise<void> {
+  markFailed(secret: string, id: string, failed: boolean, terminal = false): Promise<void> {
     return this.mutate((state) => {
       if (state.active?.secret !== secret) return;
       const p = state.active.pending.find((x) => x.id === id);
-      if (p) p.failed = failed;
+      if (p) {
+        p.failed = failed;
+        p.terminal = terminal;
+      }
     });
   }
   claimSound(id: string): Promise<boolean> {

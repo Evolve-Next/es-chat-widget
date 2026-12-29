@@ -179,7 +179,7 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
         const node = timeline.querySelector<HTMLElement>('[data-message-id="' + CSS.escape(m.id) + '"]');
         if (!node) return false;
         const box = node.getBoundingClientRect();
-        return box.top >= bounds.top && box.bottom <= bounds.bottom;
+        return box.bottom > bounds.top && box.bottom <= bounds.bottom;
       })
       .at(-1);
     if (visible && lastRead !== visible.id) {
@@ -190,6 +190,7 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
     jump.textContent = view.unread + " new messages ↓";
   };
   body.addEventListener("scroll", checkRead);
+  const logNodes = new Map<string, HTMLElement>();
   const render = (next: SessionView) => {
     view = next;
     const atBottom = body.scrollTop + body.clientHeight >= body.scrollHeight - 24;
@@ -203,7 +204,18 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
     typing.hidden = !next.typing;
     reconnecting.hidden = !next.reconnecting;
     storageWarning.hidden = !next.storageWarning;
-    timeline.replaceChildren();
+    const desired: HTMLElement[] = [];
+    const live = new Set<string>();
+    const logNode = (key: string, create: () => HTMLElement) => {
+      live.add(key);
+      let node = logNodes.get(key);
+      if (!node) {
+        node = create();
+        logNodes.set(key, node);
+      }
+      desired.push(node);
+      return node;
+    };
     const pos = next.snapshot?.receipts.business;
     const indexOf = (id: string | null | undefined) => next.messages.findIndex((m) => m.id === id);
     let day = "";
@@ -212,18 +224,20 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
         today = date.toLocaleDateString();
       if (today !== day) {
         day = today;
-        timeline.append(
+        logNode("day:" + today, () =>
           element(doc, "div", date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }), {
             class: "wc-day",
           }),
         );
       }
-      const bubble = element(doc, "p", messageText(m), {
-        class: "wc-bubble " + (m.sender === "visitor" ? "wc-visitor" : "wc-business"),
-        dir: "auto",
-        "data-message-id": m.id,
-      });
-      timeline.append(bubble);
+      const bubble = logNode("message:" + m.id, () =>
+        element(doc, "p", messageText(m), {
+          class: "wc-bubble " + (m.sender === "visitor" ? "wc-visitor" : "wc-business"),
+          dir: "auto",
+          "data-message-id": m.id,
+        }),
+      );
+      if (bubble.textContent !== messageText(m)) bubble.textContent = messageText(m);
       const timestamp = new Date(m.created_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
       if (m.sender === "visitor") {
         const state =
@@ -232,20 +246,33 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
             : indexOf(pos?.delivered.through_message_id) >= index
               ? "Delivered"
               : "Sent";
-        timeline.append(element(doc, "small", timestamp + " · " + state, { class: "wc-receipt", "aria-label": state }));
-      } else timeline.append(element(doc, "small", timestamp, { class: "wc-timestamp" }));
+        const row = logNode("receipt:" + m.id, () => element(doc, "small", undefined, { class: "wc-receipt" }));
+        if (row.textContent !== timestamp + " · " + state) row.textContent = timestamp + " · " + state;
+        row.setAttribute("aria-label", state);
+      } else logNode("timestamp:" + m.id, () => element(doc, "small", timestamp, { class: "wc-timestamp" }));
     });
     next.pending.forEach((p) => {
-      const bubble = element(doc, "div", undefined, { class: "wc-bubble wc-visitor" });
-      bubble.append(element(doc, "span", p.text, { dir: "auto" }));
       const failed = next.failed.has(p.id);
-      bubble.append(element(doc, "small", failed ? "Not sent" : "Sending…", { class: "wc-pending" }));
-      if (failed) {
-        const retry = element(doc, "button", "Retry", { type: "button" });
-        retry.addEventListener("click", () => void session?.retry(p.id));
-        bubble.append(retry);
+      const retryable = failed && !p.terminal && !next.updateRequired;
+      logNode("pending:" + p.id + ":" + failed + ":" + retryable, () => {
+        const bubble = element(doc, "div", undefined, { class: "wc-bubble wc-visitor" });
+        bubble.append(element(doc, "span", p.text, { dir: "auto" }));
+        bubble.append(element(doc, "small", failed ? "Not sent" : "Sending…", { class: "wc-pending" }));
+        if (retryable) {
+          const retry = element(doc, "button", "Retry", { type: "button" });
+          retry.addEventListener("click", () => void session?.retry(p.id));
+          bubble.append(retry);
+        }
+        return bubble;
+      });
+    });
+    for (const [key, node] of logNodes)
+      if (!live.has(key)) {
+        node.remove();
+        logNodes.delete(key);
       }
-      timeline.append(bubble);
+    desired.forEach((node, i) => {
+      if (timeline.children[i] !== node) timeline.insertBefore(node, timeline.children[i] ?? null);
     });
     status.replaceChildren();
     const unavailable =
@@ -263,7 +290,7 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
       lastDraft = next.draft;
       if (next.draft !== undefined) input.value = next.draft;
     }
-    send.disabled = !!unavailable || (next.retryAfter ?? 0) > 0;
+    send.disabled = !!unavailable || !!next.updateRequired || (next.retryAfter ?? 0) > 0;
     if (next.unread > previousUnread && (!shown || doc.hidden)) {
       const latest = next.lastUnreadMessageId ?? next.messages.filter((m) => m.sender === "business").at(-1)?.id;
       if (latest) beep(latest);
@@ -287,7 +314,7 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
   const submit = (value: string) => {
     if (!value.trim() || value.length > 4096) return;
     armSound();
-    if ((view?.retryAfter ?? 0) > 0) return;
+    if (view?.updateRequired || (view?.retryAfter ?? 0) > 0) return;
     if (!session) {
       status.textContent = settings.unavailable_message;
       return;

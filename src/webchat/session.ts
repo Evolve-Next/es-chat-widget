@@ -36,6 +36,7 @@ export interface SessionView {
   storageWarning: boolean;
   draft?: string;
   reconnecting: boolean;
+  updateRequired?: boolean;
 }
 interface SessionOptions {
   win: Window;
@@ -58,6 +59,8 @@ const text = (error: unknown): string => {
       return "Verification failed. Please retry.";
     case "STALE_INTERACTION":
       return "This option is no longer available. Please use the latest options.";
+    case "MESSAGE_ID_CONFLICT":
+      return "This message could not be sent. Compose a new message to try again.";
     case "WIDGET_UPDATE_REQUIRED":
       return "Please refresh this page to use the latest chat widget.";
     default:
@@ -90,8 +93,9 @@ export class WebchatSession {
   private opening = false;
   private open = false;
   private stopped = false;
-  private syncing = false;
+  private syncing: string | null = null;
   private before: string | null = null;
+  private serverOrder: string[] = [];
   private polling: number | undefined;
   private heartbeat: number | undefined;
   private typingRefresh: number | undefined;
@@ -155,6 +159,7 @@ export class WebchatSession {
     this.rateTimer = undefined;
     this.view.failed.clear();
     this.before = null;
+    this.serverOrder = [];
     this.view.hasOlder = false;
     this.buffer.clear();
     this.pendingReceipts.clear();
@@ -215,9 +220,10 @@ export class WebchatSession {
   private async initialize() {
     if (this.opening || this.stopped) return;
     this.opening = true;
+    const active = this.active();
+    const identity = active?.secret;
     try {
       void this.flushRevocations();
-      const active = this.active();
       this.adopt(active);
       if (!this.open) {
         this.armPoll();
@@ -227,16 +233,18 @@ export class WebchatSession {
       if (active?.accepted) {
         const result = await this.api.json<Conversation>("/conversation", "GET", active.secret);
         if (!this.isCurrent(active.secret)) return;
-        await this.history(active.secret);
+        if (this.buffer.cursor) await this.recover(active.secret);
+        else await this.history(active.secret);
         if (!this.isCurrent(active.secret)) return;
         this.view.unread = result.unread_count;
         this.view.lastUnreadMessageId = result.last_message_id;
         this.connect(active.secret);
       }
       await this.checkAvailability();
+      if (this.active()?.secret !== identity) return;
       if (active?.pending.length) void this.retryAll(false);
     } catch (error) {
-      const active = this.active();
+      if (this.active()?.secret !== identity || this.stopped) return;
       if (active && expiry(error) && active.accepted) await this.expired(active.secret);
       else if (hidden(error)) {
         this.disconnect();
@@ -244,6 +252,7 @@ export class WebchatSession {
       } else this.setStatus(text(error));
     } finally {
       this.opening = false;
+      if (this.open && this.active()?.secret !== identity && !this.stopped) void this.initialize();
       this.armPoll();
       this.update();
     }
@@ -251,7 +260,7 @@ export class WebchatSession {
   private async checkAvailability() {
     const secret = this.authorizedSecret ?? undefined;
     const result = await this.api.json<Availability>("/availability", "GET", secret);
-    if (secret && !this.isCurrent(secret)) return;
+    if (this.stopped || this.authorizedSecret !== (secret ?? null)) return;
     this.lastAvailabilityCheck = Date.now();
     this.view.availability = result;
     this.update();
@@ -265,7 +274,7 @@ export class WebchatSession {
     }
   }
   async send(value: string) {
-    if (!value.trim() || value.length > 4096 || this.stopped) return;
+    if (!value.trim() || value.length > 4096 || this.stopped || this.view.updateRequired) return;
     this.stopTyping();
     const { secret, pending } = await this.store.queue(value, pageContext(this.win));
     this.view.draft = undefined;
@@ -277,7 +286,7 @@ export class WebchatSession {
   async retry(id: string) {
     const active = this.active(),
       pending = active?.pending.find((x) => x.id === id);
-    if (!active || !pending || (this.view.retryAfter ?? 0) > 0) return;
+    if (!active || !pending || pending.terminal || this.view.updateRequired || (this.view.retryAfter ?? 0) > 0) return;
     await this.store.markFailed(active.secret, id, false);
     this.update();
     await this.sendPending(active.secret, pending);
@@ -286,10 +295,11 @@ export class WebchatSession {
     const active = this.active();
     if (!active) return;
     for (const pending of active.pending)
-      if (includeFailed || !pending.failed) await this.sendPending(active.secret, pending);
+      if (!this.view.updateRequired && !pending.terminal && (includeFailed || !pending.failed))
+        await this.sendPending(active.secret, pending);
   }
   private async sendPending(secret: string, pending: PendingText) {
-    if (this.sending.has(pending.id) || !this.isCurrent(secret)) return;
+    if (this.sending.has(pending.id) || !this.isCurrent(secret) || pending.terminal || this.view.updateRequired) return;
     this.sending.add(pending.id);
     const body: Outgoing = {
       type: "text",
@@ -329,19 +339,24 @@ export class WebchatSession {
           if (ack.client_message_id !== pending.id) throw new Error("Acknowledgement mismatch");
           await this.store.acknowledge(secret, pending.id);
           if (!this.isCurrent(secret)) return;
-          this.mergeMessages([
-            {
-              id: ack.message_id,
-              sender: "visitor",
-              created_at: ack.accepted_at,
-              type: "text",
-              text: { body: pending.text },
-            },
-          ]);
+          this.mergeMessages(
+            [
+              {
+                id: ack.message_id,
+                sender: "visitor",
+                created_at: ack.accepted_at,
+                type: "text",
+                text: { body: pending.text },
+              },
+            ],
+            false,
+            false,
+          );
           this.view.failed.delete(pending.id);
           this.setStatus("");
           if (this.open && !this.socket) {
-            await this.history(secret).catch(() => {});
+            if (this.buffer.cursor) await this.recover(secret);
+            else await this.history(secret).catch(() => {});
             if (this.isCurrent(secret)) this.connect(secret);
           }
           void this.refreshAvailability();
@@ -363,7 +378,11 @@ export class WebchatSession {
                 : 0;
             continue;
           }
-          await this.store.markFailed(secret, pending.id, true);
+          const terminal =
+            isWebchatError(error) && ["MESSAGE_ID_CONFLICT", "WIDGET_UPDATE_REQUIRED"].includes(error.code);
+          if (isWebchatError(error) && error.code === "WIDGET_UPDATE_REQUIRED") this.view.updateRequired = true;
+          await this.store.markFailed(secret, pending.id, true, terminal);
+          if (!this.isCurrent(secret)) return;
           if (
             isWebchatError(error) &&
             error.code === "MESSAGE_RATE_LIMITED" &&
@@ -403,7 +422,9 @@ export class WebchatSession {
     update();
   }
   private async expired(secret: string, draft?: string) {
+    if (!this.isCurrent(secret)) return;
     await this.store.forget(secret);
+    if (this.active() || this.secret !== secret || this.stopped) return;
     this.clearConversation();
     this.view.draft = draft;
     this.view.status = "This chat has expired. Your draft is kept. Sending will start a new chat.";
@@ -431,14 +452,20 @@ export class WebchatSession {
       }
     }
   }
-  private mergeMessages(messages: PublicMessage[]) {
-    const byId = new Map(this.view.messages.map((m) => [m.id, m]));
-    for (const message of messages) if (typeof message.id === "string") byId.set(message.id, message);
-    const incomingOrder = new Map(messages.map((m, i) => [m.id, i]));
+  private mergeMessages(messages: PublicMessage[], older = false, authoritative = true) {
+    const ordered = older ? [...messages, ...this.view.messages] : [...this.view.messages, ...messages];
+    const byId = new Map<string, PublicMessage>();
+    for (const message of ordered) if (typeof message.id === "string") byId.set(message.id, message);
+    if (authoritative) {
+      const incoming = messages.map((m) => m.id);
+      const retained = this.serverOrder.filter((id) => !incoming.includes(id));
+      this.serverOrder = older ? [...incoming, ...retained] : [...retained, ...incoming];
+    }
+    const incomingOrder = new Map(this.serverOrder.map((id, i) => [id, i]));
     this.view.messages = [...byId.values()].sort(
       (a, b) =>
         a.created_at.localeCompare(b.created_at) ||
-        (incomingOrder.has(a.id) && incomingOrder.has(b.id) ? incomingOrder.get(a.id)! - incomingOrder.get(b.id)! : 0),
+        (incomingOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (incomingOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER),
     );
   }
   private applySnapshot(snapshot: RecoverySnapshot) {
@@ -462,7 +489,7 @@ export class WebchatSession {
     try {
       const page = await this.api.json<MessagePage>("/messages?before=" + encodeURIComponent(before), "GET", secret);
       if (!this.isCurrent(secret)) return;
-      this.mergeMessages(page.messages);
+      this.mergeMessages(page.messages, true);
       this.before = page.pagination.before;
       this.view.hasOlder = page.pagination.has_older;
       this.update();
@@ -603,8 +630,8 @@ export class WebchatSession {
     if (this.reconnectTimer) this.win.clearTimeout(this.reconnectTimer);
   }
   private async recover(secret: string) {
-    if (this.syncing || !this.isCurrent(secret)) return;
-    this.syncing = true;
+    if (this.syncing === secret || !this.isCurrent(secret)) return;
+    this.syncing = secret;
     try {
       if (!this.buffer.cursor) {
         await this.history(secret);
@@ -627,7 +654,7 @@ export class WebchatSession {
       else if (hidden(error)) this.options.hideWidget();
       else this.view.reconnecting = true;
     } finally {
-      this.syncing = false;
+      if (this.syncing === secret) this.syncing = null;
       this.update();
     }
   }
@@ -667,6 +694,7 @@ export class WebchatSession {
         await this.checkAvailability();
       this.pollDelay = 5000;
     } catch (error) {
+      if (this.authorizedSecret !== secret || this.stopped) return;
       this.pollDelay = Math.min(this.pollDelay * 2, 30000);
       if (secret && expiry(error)) await this.expired(secret);
       else if (hidden(error)) this.options.hideWidget();

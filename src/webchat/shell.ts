@@ -130,16 +130,22 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
   let minimizedTimer: number | undefined;
   const pollMinimized = async () => {
     const active = store?.read().active;
-    if (destroyed || opened || doc.hidden || !active?.accepted || !options.api) return;
+    if (destroyed || opened || !options.api) return;
+    if (!active?.accepted) {
+      setUnread(0);
+      return;
+    }
+    if (doc.hidden) return;
     try {
       const result = await options.api.json<Unread>("/unread", "GET", active.secret);
       if (store?.read().active?.secret === active.secret) setUnread(result.unread_count);
     } catch (error) {
+      if (store?.read().active?.secret !== active.secret) return;
       const code = (error as { code?: string }).code;
       if (["CHANNEL_DISABLED", "ORIGIN_NOT_ALLOWED"].includes(code ?? "")) hideWidget();
       else if (["INVALID_CREDENTIAL", "CONVERSATION_REVOKED", "CONVERSATION_EXPIRED"].includes(code ?? "")) {
         await store?.forget(active.secret);
-        setUnread(0);
+        if (!store?.read().active) setUnread(0);
       }
     }
   };
