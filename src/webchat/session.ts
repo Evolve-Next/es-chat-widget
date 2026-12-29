@@ -109,10 +109,12 @@ export class WebchatSession {
   private rateTimer: number | undefined;
   private lastAvailabilityCheck = 0;
   private readonly wait: (ms: number) => Promise<void>;
+  private stopUpdateListener: () => void;
   constructor(private readonly options: SessionOptions) {
     this.store = new IdentityStore(options.win, scopeKey(options.settings.identity_scope, options.api.key));
     this.wait = options.wait ?? ((ms) => new Promise((resolve) => options.win.setTimeout(resolve, ms)));
     this.buffer = new EventBuffer((event) => this.applyEvent(event));
+    this.stopUpdateListener = this.api.onUpdateRequired(() => queueMicrotask(() => this.requireUpdate()));
     options.win.addEventListener("storage", this.onStorage);
     options.win.addEventListener("online", this.onOnline);
     options.win.document.addEventListener("visibilitychange", this.onVisibility);
@@ -141,7 +143,19 @@ export class WebchatSession {
     this.view.storageWarning = !this.store.persistent;
     this.options.notify(this.view);
   }
+  private requireUpdate(error?: unknown): boolean {
+    if (this.stopped) return false;
+    if (error !== undefined && !(isWebchatError(error) && error.code === "WIDGET_UPDATE_REQUIRED")) return false;
+    this.view.updateRequired = true;
+    this.stopTyping();
+    this.disconnect();
+    this.stopPoll();
+    this.view.status = "Please refresh this page to use the latest chat widget.";
+    this.update();
+    return true;
+  }
   private setStatus(value: string) {
+    if (this.view.updateRequired) return;
     this.view.status = value;
     this.update();
   }
@@ -187,6 +201,7 @@ export class WebchatSession {
   }
   destroy() {
     this.stopped = true;
+    this.stopUpdateListener();
     this.stopTyping();
     this.disconnect();
     this.stopPoll();
@@ -218,7 +233,7 @@ export class WebchatSession {
     }
   };
   private async initialize() {
-    if (this.opening || this.stopped) return;
+    if (this.opening || this.stopped || this.view.updateRequired || this.api.updateRequired) return;
     this.opening = true;
     const active = this.active();
     const identity = active?.secret;
@@ -244,7 +259,7 @@ export class WebchatSession {
       if (this.active()?.secret !== identity) return;
       if (active?.pending.length) void this.retryAll(false);
     } catch (error) {
-      if (this.active()?.secret !== identity || this.stopped) return;
+      if (this.active()?.secret !== identity || this.stopped || this.requireUpdate(error)) return;
       if (active && expiry(error) && active.accepted) await this.expired(active.secret);
       else if (hidden(error)) {
         this.disconnect();
@@ -266,9 +281,11 @@ export class WebchatSession {
     this.update();
   }
   async refreshAvailability() {
+    if (this.view.updateRequired || this.api.updateRequired) return;
     try {
       await this.checkAvailability();
     } catch (error) {
+      if (this.requireUpdate(error)) return;
       if (hidden(error)) this.options.hideWidget();
       else this.setStatus(text(error));
     }
@@ -313,7 +330,7 @@ export class WebchatSession {
     try {
       for (const [attempt, delay] of [0, 1000, 2000, 4000, 8000, 16000].entries()) {
         if (delay) await this.wait(Math.max(delay * (0.8 + Math.random() * 0.4), retryDelay));
-        if (!this.isCurrent(secret)) return;
+        if (!this.isCurrent(secret) || this.view.updateRequired || this.api.updateRequired) return;
         if (!this.win.navigator.onLine) {
           this.setStatus("Offline. Your message will retry when you reconnect.");
           return;
@@ -331,7 +348,7 @@ export class WebchatSession {
             ) {
               verified = true;
               const token = await this.options.verify(error.payload.site_key);
-              if (!this.isCurrent(secret)) return;
+              if (!this.isCurrent(secret) || this.view.updateRequired || this.api.updateRequired) return;
               ack = await this.api.json<Acknowledgement>(path, "POST", secret, { ...body, verification_token: token });
             } else throw error;
           }
@@ -380,7 +397,7 @@ export class WebchatSession {
           }
           const terminal =
             isWebchatError(error) && ["MESSAGE_ID_CONFLICT", "WIDGET_UPDATE_REQUIRED"].includes(error.code);
-          if (isWebchatError(error) && error.code === "WIDGET_UPDATE_REQUIRED") this.view.updateRequired = true;
+          this.requireUpdate(error);
           await this.store.markFailed(secret, pending.id, true, terminal);
           if (!this.isCurrent(secret)) return;
           if (
@@ -431,6 +448,7 @@ export class WebchatSession {
     this.update();
   }
   async reset() {
+    if (this.view.updateRequired) return;
     this.stopTyping();
     await this.store.reset();
     this.clearConversation();
@@ -441,11 +459,13 @@ export class WebchatSession {
     void this.refreshAvailability();
   }
   private async flushRevocations() {
+    if (this.view.updateRequired) return;
     for (const secret of this.store.read().revoking) {
       try {
         await this.api.json("/conversation", "DELETE", secret);
         await this.store.doneRevoking(secret);
       } catch (error) {
+        if (this.requireUpdate(error)) return;
         if (expiry(error)) await this.store.doneRevoking(secret);
         else
           this.setStatus("New chat started locally. The previous reset is incomplete; it will retry when connected.");
@@ -485,7 +505,7 @@ export class WebchatSession {
   async older() {
     const secret = this.authorizedSecret,
       before = this.before;
-    if (!secret || !before) return;
+    if (!secret || !before || this.view.updateRequired) return;
     try {
       const page = await this.api.json<MessagePage>("/messages?before=" + encodeURIComponent(before), "GET", secret);
       if (!this.isCurrent(secret)) return;
@@ -494,7 +514,7 @@ export class WebchatSession {
       this.view.hasOlder = page.pagination.has_older;
       this.update();
     } catch (error) {
-      this.setStatus(text(error));
+      if (!this.requireUpdate(error)) this.setStatus(text(error));
     }
   }
   private applyEvent(event: DurableEvent) {
@@ -537,7 +557,16 @@ export class WebchatSession {
     this.update();
   }
   private connect(secret: string) {
-    if (!this.open || this.stopped || this.win.document.hidden || this.socket || !this.isCurrent(secret)) return;
+    if (
+      !this.open ||
+      this.stopped ||
+      this.view.updateRequired ||
+      this.api.updateRequired ||
+      this.win.document.hidden ||
+      this.socket ||
+      !this.isCurrent(secret)
+    )
+      return;
     const socket = (this.options.socketFactory ?? io)(new URL(this.api.base).origin + "/webchat", {
       auth: { widget_key: this.api.key, visitor_secret: secret },
       transports: ["websocket", "polling"],
@@ -611,6 +640,11 @@ export class WebchatSession {
     socket.on("disconnect", disconnected);
     socket.on("connect_error", (error: Error & { data?: { code?: string } }) => {
       const code = error.data?.code;
+      if (valid() && code === "WIDGET_UPDATE_REQUIRED") {
+        this.api.requireUpdate();
+        this.requireUpdate();
+        return;
+      }
       if (valid() && ["INVALID_CREDENTIAL", "CONVERSATION_EXPIRED", "CONVERSATION_REVOKED"].includes(code ?? ""))
         void this.expired(secret);
       else if (valid() && ["CHANNEL_DISABLED", "ORIGIN_NOT_ALLOWED"].includes(code ?? "")) this.options.hideWidget();
@@ -630,7 +664,7 @@ export class WebchatSession {
     if (this.reconnectTimer) this.win.clearTimeout(this.reconnectTimer);
   }
   private async recover(secret: string) {
-    if (this.syncing === secret || !this.isCurrent(secret)) return;
+    if (this.syncing === secret || this.view.updateRequired || !this.isCurrent(secret)) return;
     this.syncing = secret;
     try {
       if (!this.buffer.cursor) {
@@ -638,7 +672,7 @@ export class WebchatSession {
         return;
       }
       let more = true;
-      while (more && this.isCurrent(secret) && this.buffer.cursor) {
+      while (more && this.isCurrent(secret) && !this.view.updateRequired && this.buffer.cursor) {
         const after: string = this.buffer.cursor;
         const page = await this.api.json<EventPage>("/events?after=" + encodeURIComponent(after), "GET", secret);
         if (!this.isCurrent(secret)) return;
@@ -648,7 +682,7 @@ export class WebchatSession {
       }
       if (this.view.status === "Could not connect. Try again.") this.view.status = "";
     } catch (error) {
-      if (!this.isCurrent(secret)) return;
+      if (!this.isCurrent(secret) || this.requireUpdate(error)) return;
       if (isWebchatError(error) && error.code === "CURSOR_EXPIRED") await this.history(secret).catch(() => {});
       else if (expiry(error)) await this.expired(secret);
       else if (hidden(error)) this.options.hideWidget();
@@ -664,7 +698,7 @@ export class WebchatSession {
   }
   private armPoll() {
     this.stopPoll();
-    if (this.stopped || this.win.document.hidden) return;
+    if (this.stopped || this.view.updateRequired || this.api.updateRequired || this.win.document.hidden) return;
     this.polling = this.win.setTimeout(
       () => {
         void this.poll().finally(() => this.armPoll());
@@ -673,7 +707,7 @@ export class WebchatSession {
     );
   }
   private async poll() {
-    if (this.stopped || this.win.document.hidden) return;
+    if (this.stopped || this.view.updateRequired || this.api.updateRequired || this.win.document.hidden) return;
     const secret = this.authorizedSecret;
     try {
       if (!secret) {
@@ -694,7 +728,7 @@ export class WebchatSession {
         await this.checkAvailability();
       this.pollDelay = 5000;
     } catch (error) {
-      if (this.authorizedSecret !== secret || this.stopped) return;
+      if (this.authorizedSecret !== secret || this.stopped || this.requireUpdate(error)) return;
       this.pollDelay = Math.min(this.pollDelay * 2, 30000);
       if (secret && expiry(error)) await this.expired(secret);
       else if (hidden(error)) this.options.hideWidget();

@@ -21,6 +21,18 @@ export const isWebchatError = (value: unknown): value is WebchatError =>
 
 export class WebchatApi {
   readonly base: string;
+  updateRequired = false;
+  private updateListeners = new Set<() => void>();
+  onUpdateRequired(listener: () => void): () => void {
+    this.updateListeners.add(listener);
+    if (this.updateRequired) listener();
+    return () => this.updateListeners.delete(listener);
+  }
+  requireUpdate() {
+    if (this.updateRequired) return;
+    this.updateRequired = true;
+    for (const listener of this.updateListeners) listener();
+  }
   constructor(
     base: string,
     readonly key: string,
@@ -30,6 +42,7 @@ export class WebchatApi {
   }
 
   async json<T>(path: string, method = "GET", secret?: string, body?: unknown): Promise<T> {
+    if (this.updateRequired) throw new WebchatError(426, "WIDGET_UPDATE_REQUIRED");
     const headers = new Headers({ "X-Widget-Key": this.key });
     if (secret) headers.set("Authorization", "Bearer " + secret);
     if (body !== undefined) headers.set("Content-Type", "application/json");
@@ -50,6 +63,7 @@ export class WebchatApi {
     const envelope = (await response.json().catch(() => null)) as Envelope<T> | null;
     if (!response.ok || envelope?.success !== true) {
       const payload = (envelope?.payload ?? {}) as Record<string, unknown>;
+      if (payload.code === "WIDGET_UPDATE_REQUIRED") this.requireUpdate();
       throw new WebchatError(
         response.status,
         typeof payload.code === "string" ? payload.code : "SERVICE_UNAVAILABLE",

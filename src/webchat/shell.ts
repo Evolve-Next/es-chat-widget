@@ -142,7 +142,11 @@ export async function startWidget(options: ShellOptions): Promise<WidgetHandle |
     } catch (error) {
       if (store?.read().active?.secret !== active.secret) return;
       const code = (error as { code?: string }).code;
-      if (["CHANNEL_DISABLED", "ORIGIN_NOT_ALLOWED"].includes(code ?? "")) hideWidget();
+      if (code === "WIDGET_UPDATE_REQUIRED") {
+        options.api.requireUpdate();
+        stopMinimized();
+        setUnread(0);
+      } else if (["CHANNEL_DISABLED", "ORIGIN_NOT_ALLOWED"].includes(code ?? "")) hideWidget();
       else if (["INVALID_CREDENTIAL", "CONVERSATION_REVOKED", "CONVERSATION_EXPIRED"].includes(code ?? "")) {
         await store?.forget(active.secret);
         if (!store?.read().active) setUnread(0);

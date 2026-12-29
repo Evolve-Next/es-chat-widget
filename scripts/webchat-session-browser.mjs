@@ -21,6 +21,7 @@ const settings = {
   privacy_url: null,
   unavailable_message: "We're currently unavailable.",
 };
+let upgradeRequired = false;
 const capability = {
   available: true,
   can_start: true,
@@ -159,7 +160,8 @@ async function install(context, { blocked = false, live = false } = {}) {
       });
     const path = url.pathname.replace("/api/v1/webchat", "");
     if (path === "/settings") return response(200, settings);
-    if (path === "/availability") return response(200, capability);
+    if (path === "/availability")
+      return upgradeRequired ? response(426, { code: "WIDGET_UPDATE_REQUIRED" }) : response(200, capability);
     const secret = req.headers().authorization?.replace(/^Bearer /, "");
     if (!secret) return response(401, { code: "INVALID_CREDENTIAL" });
     const v = conversations.get(secret);
@@ -363,6 +365,12 @@ try {
   await d.getByText("Recovered after socket-to-HTTP change.", { exact: true }).waitFor({ timeout: 20000 });
   assert.equal(await d.getByText("One live reply.", { exact: true }).count(), 1);
   await finish(d, "w2-transport-change");
+  upgradeRequired = true;
+  await d.getByRole("button", { name: "Minimize chat" }).last().click();
+  await d.getByRole("button", { name: /Open chat/ }).click();
+  await d.getByText(/Please refresh this page/).waitFor();
+  assert(await d.getByRole("button", { name: "Send message" }).isDisabled());
+  await finish(d, "w2-update-required");
   const dv = d.video();
   await liveContext.close();
   console.log("transport", await dv.path());

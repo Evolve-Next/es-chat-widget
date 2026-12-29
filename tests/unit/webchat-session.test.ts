@@ -207,4 +207,40 @@ describe("W2 live session boundaries", () => {
       session.destroy();
     }
   });
+  it("stops new submissions and reopening after an upgrade response from conversation refresh", async () => {
+    const { session, json, vi } = await fixture();
+    const { WebchatError } = await import("../../src/webchat/api");
+    try {
+      json.mockRejectedValueOnce(new WebchatError(426, "WIDGET_UPDATE_REQUIRED"));
+      session.show();
+      await vi.waitFor(() => expect(session.view.updateRequired).toBe(true));
+      const calls = json.mock.calls.length;
+      await session.send("never sent");
+      session.hide();
+      session.show();
+      await session.refreshAvailability();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(json.mock.calls.length).toBe(calls);
+    } finally {
+      session.destroy();
+    }
+  });
+  it("latches upgrade-required errors at the API boundary so subsequent requests never reach the network", async () => {
+    const { WebchatApi } = await import("../../src/webchat/api");
+    const { vi } = await import("vitest");
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ success: false, payload: { code: "WIDGET_UPDATE_REQUIRED" } }), { status: 426 }),
+      );
+    const api = new WebchatApi("https://fixture.invalid", "widget", transport);
+    const listener = vi.fn();
+    api.onUpdateRequired(listener);
+    await expect(api.json("/availability")).rejects.toMatchObject({ code: "WIDGET_UPDATE_REQUIRED" });
+    expect(listener).toHaveBeenCalledTimes(1);
+    await expect(api.json("/messages", "POST", "fixture", {})).rejects.toMatchObject({
+      code: "WIDGET_UPDATE_REQUIRED",
+    });
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
 });
