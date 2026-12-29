@@ -1,0 +1,138 @@
+.wc-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 40px));
+  height: min(560px, calc(100dvh - 112px));
+  max-height: 560px;
+  border: 1px solid #e5e7eb;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 12px 42px #11182730;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  background: #fafafa;
+  color: #172033;
+}
+.wc-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--wc-primary);
+  color: var(--wc-contrast);
+}
+.wc-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.wc-icon {
+  display: grid;
+  place-items: center;
+  background: #ffffff30;
+  font-size: 22px;
+}
+.wc-header h2 {
+  margin: 0;
+  font-size: 16px;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.wc-dismiss {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 27px;
+  padding: 0 8px;
+}
+.wc-body {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+}
+.wc-bubble {
+  border-radius: 14px;
+  padding: 11px 13px;
+  max-width: 90%;
+  width: fit-content;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wc-business {
+  background: #e8eef5;
+  color: #172033;
+}
+.wc-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.wc-starters button {
+  background: white;
+  color: var(--wc-primary);
+  border: 1px solid currentColor;
+  border-radius: 18px;
+  padding: 7px 12px;
+}
+.wc-status {
+  margin: 12px 0;
+  color: #4b5563;
+}
+.wc-panel a {
+  color: #2456c5;
+  overflow-wrap: anywhere;
+}
+.wc-status a {
+  display: block;
+  margin-top: 8px;
+}
+.wc-composer {
+  display: flex;
+  align-items: center;
+  padding: 12px;
+  gap: 8px;
+  border-top: 1px solid #e5e7eb;
+  background: white;
+}
+.wc-composer textarea {
+  resize: none;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 9px;
+  font: inherit;
+  color: #172033;
+  background: #fff;
+}
+.wc-composer button {
+  background: var(--wc-primary);
+  color: var(--wc-contrast);
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-weight: 650;
+}
+.wc-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  font-size: 11px;
+  color: #667085;
+  background: white;
+}
+.wc-footer span:only-child {
+  margin-inline-start: auto;
+}
+@media (max-width: 420px) {
+  .wc-panel {
+    width: calc(100vw - 40px);
+    height: calc(100dvh - 112px);
+  }
+}

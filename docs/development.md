@@ -104,3 +104,18 @@ stylesheet arrived after the API reply (cold cache, slow CDN). If the stylesheet
   `<body>`.
 
 Storybook's controls map onto `WidgetConfig` fields, the same ones the app's settings form saves.
+
+## Web chat (separate from WhatsApp)
+
+The approved v1 Visitor contract is pinned to API-1 version 1.0.0, revision
+`d4a73126e3117ba8365b72fb34d3a8f86bf14525`. The public widget contains no private management or Agent schemas.
+
+`npm run build:webchat` builds `dist-webchat/webchat/v1/chat.js` (lightweight classic async script) and the lazily
+loaded `chat-app.js`. Keep `dist/` and all original WhatsApp contract tests unchanged. `npm run build:release`
+assembles the checked legacy dist and Web chat files into `dist-release/`, the hosting artifact. Only the coordinated
+release may publish it. Web chat integration and release PRs use `feature/web-chat*` branches; CI builds and checks them
+without creating Firebase previews.
+
+The Web chat loader reads its own `data-widget-key`, resolves the public settings and waits for a valid enabled
+configuration before creating its isolated Shadow DOM launcher. No Visitor state is persisted before an intentional send.
+The app code loads only when the launcher opens. Use local fixture requests for browser testing, not live accounts.

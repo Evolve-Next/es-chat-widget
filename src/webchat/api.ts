@@ -1,0 +1,71 @@
+import type { Envelope, Settings } from "./contract";
+
+export class WebchatError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly payload: Record<string, unknown> = {},
+  ) {
+    super(code);
+  }
+}
+
+export class WebchatApi {
+  readonly base: string;
+  constructor(
+    base: string,
+    readonly key: string,
+    private readonly request: typeof fetch = (...args) => fetch(...args),
+  ) {
+    this.base = base.replace(/\/+$/, "") + "/api/v1/webchat";
+  }
+
+  async json<T>(path: string, method = "GET", secret?: string, body?: unknown): Promise<T> {
+    const headers = new Headers({ "X-Widget-Key": this.key });
+    if (secret) headers.set("Authorization", "Bearer " + secret);
+    if (body !== undefined) headers.set("Content-Type", "application/json");
+    let response: Response;
+    try {
+      response = await this.request(this.base + path, {
+        method,
+        headers,
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch {
+      throw new WebchatError(503, "SERVICE_UNAVAILABLE");
+    }
+    const envelope = (await response.json().catch(() => null)) as Envelope<T> | null;
+    if (!response.ok || envelope?.success !== true) {
+      const payload = (envelope?.payload ?? {}) as Record<string, unknown>;
+      throw new WebchatError(
+        response.status,
+        typeof payload.code === "string" ? payload.code : "SERVICE_UNAVAILABLE",
+        payload,
+      );
+    }
+    return envelope.payload;
+  }
+
+  settings(): Promise<Settings> {
+    return this.json("/settings");
+  }
+}
+
+export const loadSettings = async (
+  api: WebchatApi,
+  wait: (ms: number) => Promise<unknown> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<Settings> => {
+  for (const delay of [0, 1000, 2000]) {
+    if (delay) await wait(delay);
+    try {
+      return await api.settings();
+    } catch (error) {
+      if (!(error instanceof WebchatError) || error.status < 500) throw error;
+    }
+  }
+  throw new WebchatError(503, "SERVICE_UNAVAILABLE");
+};

@@ -29,7 +29,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/check
       - name: Build staging bundle into dist/
-        run: node scripts/build.mjs --mode staging --out-dir dist
+        run: |
+          node scripts/build.mjs --mode staging --out-dir dist
+          node scripts/build-webchat.mjs --mode staging --assemble
       - name: Deploy to the staging channel (service account)
         id: firebase
         if: env.FIREBASE_SERVICE_ACCOUNT != ''

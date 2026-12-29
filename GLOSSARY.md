@@ -30,3 +30,12 @@ and the time the visitor opened the chat.
 **Orientation**: which bottom corner the widget sits in, `left` or `right`.
 
 **Inline mode**: mounting into a host element instead of the viewport (Storybook, a future app preview).
+
+**Web chat**: the independent messaging channel on a business's website, with its own versioned loader and Shadow DOM.
+The WhatsApp widget (called Widget in older docs) remains unchanged.
+
+**Visitor**: a browser user before an accepted first text or starter tap. Opening the launcher creates no Lead.
+
+**Browser identity**: a 30-day conversation credential, separate from a fixed 24-hour billable session.
+
+**Given number**: an unverified number explicitly collected by the team or Superbot; never a Visitor's verified identity.

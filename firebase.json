@@ -1,20 +1,34 @@
 {
   "hosting": {
     "site": "easysocial-chat",
-    "public": "dist",
+    "public": "dist-release",
     "ignore": ["firebase.json", "**/.*"],
     "headers": [
       {
         "source": "**/*.@(js|css)",
         "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=3600" },
-          { "key": "Access-Control-Allow-Origin", "value": "*" }
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600"
+          },
+          {
+            "key": "Access-Control-Allow-Origin",
+            "value": "*"
+          }
         ]
       }
     ],
     "redirects": [
-      { "source": "/", "destination": "/es.chat.min.js", "type": 301 },
-      { "source": "/index.html", "destination": "/es.chat.min.js", "type": 301 }
+      {
+        "source": "/",
+        "destination": "/es.chat.min.js",
+        "type": 301
+      },
+      {
+        "source": "/index.html",
+        "destination": "/es.chat.min.js",
+        "type": 301
+      }
     ]
   }
 }
