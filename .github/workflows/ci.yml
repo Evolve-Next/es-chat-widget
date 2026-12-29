@@ -1,5 +1,5 @@
 # Every PR and every push to a work branch: full check + Storybook build.
-# PRs from this repo also get a Firebase preview channel serving that PR's production build.
+# PRs from this repo get a Firebase preview, except the isolated Web chat integration/release work.
 name: CI
 
 on:
@@ -20,7 +20,7 @@ jobs:
       - run: npm run build-storybook
 
   preview:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'feature/web-chat') && github.base_ref != 'feature/web-chat' }}
     needs: check
     runs-on: ubuntu-latest
     permissions:
