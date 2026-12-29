@@ -257,12 +257,14 @@ async function install(context, { denyVoice = false, delayLocation = false } = {
         const action = b.interactive[b.interactive.type],
           title = findTitle(prompt, action.id);
         assert(title);
-        prompt.interaction = {
+        const selection = {
           ...prompt.interaction,
           state: "selected",
           selected_option_id: action.id,
           selected_title: title,
         };
+        for (const alias of v.messages)
+          if (alias.interaction?.interaction_id === selection.interaction_id) alias.interaction = selection;
         v.messages.push({
           id,
           sender: "visitor",
@@ -385,7 +387,72 @@ const shot = async (page, label, locator) => {
 };
 const rows = (page) => page.locator(".wc-body");
 try {
-  if (process.env.WEBCHAT_CAPABILITY_ONLY === "1") {
+  if (process.env.WEBCHAT_SELECTION_RACE_ONLY === "1") {
+    const size = { width: 1280, height: 840 };
+    const context = await browser.newContext({ viewport: size, recordVideo: { dir: output, size } });
+    await install(context);
+    const first = await context.newPage();
+    await open(first);
+    await send(first, "Show plan choices across tabs");
+    const firstPrompt = first.locator('[data-message-id="msg_9bb2"]');
+    await firstPrompt.getByRole("button", { name: "Pro" }).waitFor();
+    const state = states.get(fixtureOwner);
+    const original = state.messages.find((m) => m.id === "msg_9bb2");
+    const alias = { ...structuredClone(original), id: "msg_selection_alias" };
+    state.messages.push(alias);
+    const sequence = ++state.sequence;
+    state.events.push({
+      event: "message.created",
+      event_id: "evt_" + sequence,
+      sequence,
+      cursor: "cur_" + sequence,
+      occurred_at: alias.created_at,
+      data: alias,
+    });
+    const firstAlias = first.locator('[data-message-id="msg_selection_alias"]');
+    await firstAlias.getByRole("button", { name: "Pro" }).waitFor({ timeout: 15000 });
+    const second = await context.newPage();
+    await open(second);
+    const secondPrompt = second.locator('[data-message-id="msg_9bb2"]');
+    const secondAlias = second.locator('[data-message-id="msg_selection_alias"]');
+    await secondAlias.getByRole("button", { name: "Basic" }).waitFor({ timeout: 15000 });
+    assert.equal(await firstAlias.getByRole("button", { name: "Pro" }).isEnabled(), true);
+    assert.equal(await secondAlias.getByRole("button", { name: "Basic" }).isEnabled(), true);
+    await Promise.all([
+      firstAlias.getByRole("button", { name: "Pro" }).click(),
+      secondPrompt.getByRole("button", { name: "Basic" }).click(),
+    ]);
+    const winner = original.interaction.selected_title;
+    assert(["Pro", "Basic"].includes(winner));
+    const loser = winner === "Pro" ? second : first;
+    const winnerPage = winner === "Pro" ? first : second;
+    assert.equal(sent.filter((m) => m.type === "interactive").length, 2);
+    const winningLabel = "Selected: " + winner;
+    await loser.getByText(/This option is no longer available/).waitFor();
+    for (const page of [first, second]) {
+      for (const id of ["msg_9bb2", "msg_selection_alias"]) {
+        const row = page.locator('[data-message-id="' + id + '"]');
+        await row.getByText(winningLabel, { exact: true }).waitFor({ timeout: 15000 });
+        assert.equal(await row.getByRole("button", { name: winner }).getAttribute("aria-pressed"), "true");
+        assert.equal(await row.getByRole("button", { name: winner }).isDisabled(), true);
+      }
+    }
+    await shot(loser, "w3-selection-losing-tab", loser.locator('[data-message-id="msg_9bb2"]'));
+    await shot(loser, "w3-selection-losing-alias", loser.locator('[data-message-id="msg_selection_alias"]'));
+    await shot(winnerPage, "w3-selection-winning-tab", winnerPage.locator('[data-message-id="msg_selection_alias"]'));
+    const losingVideo = loser.video();
+    const winningVideo = winnerPage.video();
+    await context.close();
+    console.log(
+      "two-tab selection",
+      winner,
+      "loser",
+      await losingVideo.path(),
+      "winner",
+      await winningVideo.path(),
+      "passed",
+    );
+  } else if (process.env.WEBCHAT_CAPABILITY_ONLY === "1") {
     const size = { width: 1280, height: 840 };
     const context = await browser.newContext({ viewport: size, recordVideo: { dir: output, size } });
     await install(context);

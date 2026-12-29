@@ -393,7 +393,14 @@ export function mountPanel(target: HTMLElement, options: PanelOptions): PanelHan
       const interaction = next.snapshot?.interactions.find(
         (x) => x.message_id === m.id || x.interaction.interaction_id === m.interaction?.interaction_id,
       )?.interaction;
-      const obsolete = stale.has(m.id) || (m.interaction && stale.has(m.interaction.interaction_id));
+      // A 409 only proves this attempt lost. The scoped server snapshot can show the
+      // winning selection (including its repeated aliases); never mask that answer.
+      const resolved = interaction?.state === "selected" || interaction?.state === "obsolete";
+      if (resolved) {
+        stale.delete(m.id);
+        stale.delete(interaction.interaction_id);
+      }
+      const obsolete = !resolved && (stale.has(m.id) || (m.interaction && stale.has(m.interaction.interaction_id)));
       const effective =
         obsolete && m.interaction ? { ...m, interaction: { ...m.interaction, state: "obsolete" as const } } : m;
       const snapshot =
