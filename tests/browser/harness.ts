@@ -123,6 +123,18 @@ export const visit = async (page: Page, options: PageOptions = {}): Promise<Visi
   return visited;
 };
 
+export const html = (head: string, body: string) =>
+  `<!DOCTYPE html><html lang="en"><head><title>Shop</title>${head}</head><body>${body}</body></html>`;
+
+/** Opens a page of your own on the shop's site, with the CDN and API answers of `visit`. */
+export const openDocument = async (page: Page, document: string) => {
+  const visited = await visit(page, { embeds: 0 });
+  visited.requests.length = 0;
+  await page.route(`${SITE}case`, (route) => route.fulfill({ contentType: "text/html", body: document }));
+  await page.goto(`${SITE}case`);
+  return visited;
+};
+
 /** Finds parts of the chat by role, as a person or a screen reader would. */
 export const chat = (page: Page) => {
   const host = page.locator("es-webchat");

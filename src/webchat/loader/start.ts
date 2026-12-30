@@ -5,6 +5,7 @@ import { readSettings } from "../contract";
 import { CHAT_PATH } from "../icons";
 import { DEFAULT_SETTINGS } from "../settings";
 import { LOADER_TEXT } from "../strings";
+import { followFocus, noteFocus } from "./focus";
 import { createHost, guardKeys } from "./host";
 import styles from "./loader.scss?inline";
 import { keepOnPage } from "./page";
@@ -21,18 +22,14 @@ export interface StartOptions {
 
 const log = (message: string) => console.info(`[Web chat] ${message}`);
 
-/** Waits for the whole body: React refuses a page with a foreign element between its own, but not after them. */
+/**
+ * Waits until the page is parsed, not for its deferred scripts: React refuses a page with a foreign element between its
+ * own, but not after them.
+ */
 const whenBodyReady = (doc: Document) =>
   doc.readyState !== "loading"
     ? Promise.resolve()
-    : new Promise<void>((resolve) => doc.addEventListener("DOMContentLoaded", () => resolve(), { once: true }));
-
-/** Whether the Visitor is still where they opened the chat, and not in another field of the page or the chat. */
-const hasFreeFocus = (host: HTMLElement, launcher: HTMLElement) => {
-  const active = document.activeElement;
-  if (active === host) return host.shadowRoot?.activeElement === launcher;
-  return !active || active === document.body || active === document.documentElement;
-};
+    : new Promise<void>((resolve) => doc.addEventListener("readystatechange", () => resolve(), { once: true }));
 
 /**
  * Loads the public settings and, if Web chat is enabled, draws the launcher. Otherwise the page stays as it is.
@@ -103,8 +100,8 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
     place();
   };
 
-  const show = (app: WebChatPanel) => {
-    const takeFocus = hasFreeFocus(host.element, launcher);
+  const show = (app: WebChatPanel, mayTakeFocus: () => boolean) => {
+    const takeFocus = mayTakeFocus();
     isOpen = true;
     launcher.hidden = true;
     launcher.setAttribute("aria-expanded", "true");
@@ -129,6 +126,7 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
 
   launcher.addEventListener("click", async () => {
     if (isLoading) return;
+    const mayTakeFocus = noteFocus();
     if (!panel) {
       isLoading = true;
       launcher.classList.add("loading");
@@ -149,11 +147,16 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
       }
     }
     // The WhatsApp chat box may have opened while app.js was loading
-    if (!frame.classList.contains("blocked")) show(panel);
+    if (!frame.classList.contains("blocked")) show(panel, mayTakeFocus);
   });
 
   guardKeys(container, (event) => panel?.handleKey(event));
-  keepOnPage(host.element, readDirection, () => log("Hidden: the page keeps removing the chat."));
+  const restoreFocus = followFocus(host.element);
+  const onAttach = () => {
+    readDirection();
+    restoreFocus();
+  };
+  keepOnPage(host.element, onAttach, () => log("Hidden: the page keeps removing the chat."));
   watchPlacement(place);
   place();
   return host.element;

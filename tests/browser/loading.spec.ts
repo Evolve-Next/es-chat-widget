@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import errors from "../../contract/webchat/v1/fixtures/visitor/errors.json" with { type: "json" };
 import oldApi from "../../contract/webchat/v1/fixtures/visitor/old_api.json" with { type: "json" };
 import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
-import { API, CDN, chat, embedCode, visit } from "./harness.ts";
+import { API, CDN, chat, embedCode, html, openDocument, SITE, visit } from "./harness.ts";
 
 const SETTINGS = `${API}/api/v1/webchat/settings`;
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "X-Widget-Key" };
@@ -241,3 +241,49 @@ for (const policy of ["'nonce-abc'", "'nonce-abc' 'strict-dynamic'"]) {
     expect(errors).toEqual([]);
   });
 }
+
+test.describe("when the launcher shows", () => {
+  test("settings that arrive during parsing: a slow deferred script does not hold the launcher back", async ({
+    page,
+  }) => {
+    const holds: Record<string, () => void> = {};
+    await visit(page, { embeds: 0 });
+    await page.route("https://slow.example.net/*", async (route) => {
+      await new Promise<void>((resolve) => (holds[new URL(route.request().url()).pathname] = resolve));
+      await route.fulfill({ contentType: "text/javascript", body: "" });
+    });
+    const slow = (name: string, attribute = "") =>
+      `<script src="https://slow.example.net/${name}" ${attribute}></script>`;
+    await page.route(`${SITE}case`, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: html(embedCode() + slow("deferred", "defer"), `<main>Shop</main>${slow("parser")}<p>End</p>`),
+      }),
+    );
+    const settings = page.waitForResponse((response) => response.url() === SETTINGS && response.status() === 200);
+    await page.goto(`${SITE}case`, { waitUntil: "commit" });
+    await settings;
+    await page.waitForTimeout(300);
+    holds["/parser"]!();
+    // The body is complete from here on
+    await expect.poll(() => page.evaluate(() => document.readyState)).toBe("interactive");
+    await expect(page.getByText("End")).toBeVisible();
+    await expect(chat(page).launcher).toBeVisible({ timeout: 3000 });
+    holds["/deferred"]!();
+  });
+
+  for (const [name, tag] of Object.entries({
+    async: embedCode(),
+    defer: embedCode().replace(" async", " defer"),
+    blocking: embedCode().replace(" async", ""),
+  })) {
+    test(`one working chat from <head>, ${name}, with a second valid tag beside it`, async ({ page }) => {
+      const { requests, errors } = await openDocument(page, html(tag + embedCode(), `<main>Shop</main>${embedCode()}`));
+      await chat(page).launcher.click();
+      await expect(chat(page).dialog).toBeVisible();
+      await expect(chat(page).host).toHaveCount(1);
+      expect(requests.filter((url) => url === SETTINGS)).toHaveLength(1);
+      expect(errors).toEqual([]);
+    });
+  }
+});
