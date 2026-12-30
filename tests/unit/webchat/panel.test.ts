@@ -43,7 +43,7 @@ describe("mountPanel", () => {
   });
 
   it("leaves out what the business has not set", () => {
-    const { find } = setup({ ...wireFixtures.minimal, branding: null });
+    const { find } = setup(wireFixtures.white_label_without_brand);
     expect(find(".attribution")).toBeNull();
     expect(find(".privacy")).toBeNull();
     expect(find(".menu")).toBeNull();
@@ -52,7 +52,7 @@ describe("mountPanel", () => {
 
   it("names the platform or the partner, exactly as the API says", () => {
     expect(setup().find(".attribution")!.textContent).toBe("Powered by EasySocial");
-    expect(setup(wireFixtures["white-label"]).find(".attribution")!.textContent).toBe("Powered by MsgMaker");
+    expect(setup(wireFixtures.white_label).find(".attribution")!.textContent).toBe("Powered by MsgMaker");
   });
 
   it("hands a starter's label over as text and hides the starters once accepted", async () => {

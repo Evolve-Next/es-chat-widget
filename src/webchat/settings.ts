@@ -5,6 +5,8 @@ export interface WebChatSettings {
   avatarUrl: string | null;
   /** Header, launcher and accents. */
   primaryColor: string;
+  /** Background of the Visitor's own messages. The primary colour unless the business picked another. */
+  visitorBubbleColor: string;
   businessBubbleColor: string;
   side: "left" | "right";
   welcomeMessage: string;

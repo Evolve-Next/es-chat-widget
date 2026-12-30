@@ -3,7 +3,7 @@ import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
 import { fixtures } from "./src/dev/fixtures.ts";
-import { wireFixtures } from "./src/webchat/contract/fixtures.ts";
+import { answerSettings } from "./src/webchat/contract/fixtures.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
 
@@ -47,10 +47,10 @@ const mockWebchatApi = (): Plugin => ({
       }
     });
     server.middlewares.use("/api/v1/webchat/settings", (req, res) => {
-      const payload = (wireFixtures as Record<string, unknown>)[String(req.headers["x-widget-key"])];
+      const answer = answerSettings(String(req.headers["x-widget-key"]));
       res.setHeader("Content-Type", "application/json");
-      res.statusCode = payload ? 200 : 404;
-      res.end(JSON.stringify({ status: res.statusCode, success: Boolean(payload), message: "", payload }));
+      res.statusCode = answer.status;
+      res.end(JSON.stringify(answer));
     });
   },
 });

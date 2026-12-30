@@ -1,11 +1,10 @@
 /** Script of /webchat.html (dev server only): Web chat from source or built, against sample settings. */
-import type { WireFixtureName } from "../contract/fixtures";
 import { wireFixtureNames, wireFixtures } from "../contract/fixtures";
 import { fixtureSettingsSource } from "../loader/settings-source";
 import { startWebChat } from "../loader/start";
 
 const query = new URLSearchParams(location.search);
-const settings = (query.get("settings") ?? "default") as WireFixtureName;
+const settings = query.get("settings") ?? "default";
 const has = (name: string) => query.get(name) === "1";
 
 const embed = (src: string, data: Record<string, string> = {}) => {
@@ -45,7 +44,8 @@ const links = (target: string, entries: [label: string, href: string, current: b
 };
 links(
   "settings",
-  wireFixtureNames.map((name) => [name, toggle("settings", name), name === settings]),
+  // No sample has the last name: that key is refused, as for a business that has Web chat off
+  [...wireFixtureNames, "disabled"].map((name) => [name, toggle("settings", name), name === settings]),
 );
 links(
   "options",

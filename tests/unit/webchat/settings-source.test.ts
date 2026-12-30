@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import errors from "../../../contract/webchat/v1/fixtures/visitor/errors.json";
+import oldApi from "../../../contract/webchat/v1/fixtures/visitor/old_api.json";
 import {
   fixtureSettingsSource,
   httpSettingsSource,
@@ -74,6 +76,27 @@ describe("loadWithRetry", () => {
     const source = failing(99, new SettingsError("403", false));
     await expect(loadWithRetry(source, "k")).rejects.toThrow("403");
     expect(source.load).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("settings answers of the pinned contract", () => {
+  const calls = async (answer: { status: number }) => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify(answer), { status: answer.status }));
+    const source = httpSettingsSource("https://api.test", fetchImpl);
+    await expect(loadWithRetry(source, "k", { wait: async () => {} })).rejects.toBeInstanceOf(SettingsError);
+    return fetchImpl.mock.calls.length;
+  };
+
+  it.each([
+    ["old API", oldApi.route_not_deployed],
+    ["INVALID_REQUEST", errors.INVALID_REQUEST],
+    ["ORIGIN_NOT_ALLOWED", errors.ORIGIN_NOT_ALLOWED],
+    ["CHANNEL_DISABLED", errors.CHANNEL_DISABLED],
+    ["WIDGET_UPDATE_REQUIRED", errors.WIDGET_UPDATE_REQUIRED],
+  ])("%s: asked once, never again", async (_, answer) => expect(await calls(answer)).toBe(1));
+
+  it("SERVICE_UNAVAILABLE: asked again five times", async () => {
+    expect(await calls(errors.SERVICE_UNAVAILABLE)).toBe(6);
   });
 });
 

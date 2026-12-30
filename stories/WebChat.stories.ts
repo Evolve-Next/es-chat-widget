@@ -68,14 +68,21 @@ export const Closed: Story = { args: { state: "closed" } };
 export const Menu: Story = { args: { state: "menu" } };
 export const Unavailable: Story = { args: { state: "unavailable" } };
 export const AppFailsToLoad: Story = { args: { state: "app fails to load" } };
-export const Left: Story = { args: { settings: "left" } };
+export const Left: Story = { args: { settings: "full" } };
 export const RightToLeft: Story = { args: { settings: "arabic", direction: "rtl" } };
 export const Minimal: Story = { name: "No starters, links or WhatsApp", args: { settings: "minimal" } };
 export const Formatted: Story = { name: "Formatted welcome", args: { settings: "formatted" } };
 export const LightColour: Story = { name: "Light brand colour", args: { settings: "light-colour" } };
-export const WhiteLabel: Story = { name: "White-label brand", args: { settings: "white-label" } };
-export const NoBrand: Story = { name: "White-label without a brand name", args: { settings: "no-brand" } };
+export const WhiteLabel: Story = { name: "White-label brand", args: { settings: "white_label" } };
+export const NoBrand: Story = {
+  name: "White-label without a brand name",
+  args: { settings: "white_label_without_brand" },
+};
 export const HtmlInText: Story = { name: "HTML in text (shown as text)", args: { settings: "html-in-text" } };
 export const LongText: Story = { args: { settings: "long-text" } };
+export const LongestEmoji: Story = {
+  name: "Emoji and scripts at the length limit",
+  args: { settings: "unicode_at_limit" },
+};
 export const Phone: Story = { args: { settings: "long-text" }, globals: phone };
 export const PhoneUnavailable: Story = { args: { state: "unavailable" }, globals: phone };

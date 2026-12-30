@@ -50,7 +50,7 @@ export const httpSettingsSource = (apiBase: string, fetchImpl: typeof fetch = fe
 /** Serves settings from memory. An unknown key fails like a key that the API does not know. */
 export const fixtureSettingsSource = (fixtures: Record<string, unknown>): SettingsSource => ({
   async load(widgetKey) {
-    if (!(widgetKey in fixtures)) throw new SettingsError("404", false);
+    if (!(widgetKey in fixtures)) throw new SettingsError("403 CHANNEL_DISABLED", false);
     return fixtures[widgetKey];
   },
 });

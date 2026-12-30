@@ -1,23 +1,24 @@
 /**
- * The ONLY place that knows the Web chat wire format: paths, headers, the response envelope and field names.
- *
- * PROVISIONAL. The v1 contract (API-1, Evolve-Next/easysocial-api#2847) is not published yet. This is typed from the
- * examples in the approved HTTP decision (easysocial-api#2817, comment 8180749487). Pinning the contract must change
- * nothing outside this folder.
+ * Settings and the response envelope of the Web chat API. This folder is the ONLY place that knows the wire format:
+ * paths, headers and field names. It follows the pinned contract in `contract/webchat/v1/`.
  */
 import type { WebChatSettings } from "../settings";
 import { DEFAULT_SETTINGS } from "../settings";
 
-/** `payload` of GET /settings. Every field is optional here: the API may add, omit or null any of them. */
+/**
+ * `payload` of `VisitorSettingsResponse`. The contract requires most fields. All are optional here, so that a wrong
+ * answer costs one field and not the chat.
+ */
 export interface WireSettings {
   enabled?: boolean;
   appearance?: {
     name?: string | null;
     avatar_url?: string | null;
     primary_color?: string | null;
-    /** Not in the decision's example; the settings decision (#2820, item 9) asks for it. Name to be confirmed. */
-    business_bubble_color?: string | null;
     position?: string | null;
+    /** Null or absent: the widget's default. Same for the next one. */
+    visitor_bubble_color?: string | null;
+    business_bubble_color?: string | null;
   } | null;
   welcome?: { message?: string | null; starters?: string[] | null } | null;
   features?: { file_uploads?: boolean; voice_notes?: boolean; location?: boolean } | null;
@@ -70,7 +71,8 @@ const httpsUrl = (value: unknown): string | null => {
 };
 
 /**
- * Turns the wire settings into what the chat shows. Tolerates missing, null and unknown fields.
+ * Turns the wire settings into what the chat shows. Tolerates missing, null and unknown fields. Cuts no text: the API
+ * keeps the lengths of `limits.json`, which count characters and not the UTF-16 units of a JavaScript string.
  *
  * @returns null when Web chat must stay hidden: not enabled, or not settings at all
  */
@@ -78,10 +80,12 @@ export const readSettings = (payload: unknown): WebChatSettings | null => {
   if (!isObject(payload) || payload.enabled !== true) return null;
   const wire = payload as WireSettings;
   const starters = Array.isArray(wire.welcome?.starters) ? wire.welcome.starters : [];
+  const primaryColor = text(wire.appearance?.primary_color) || DEFAULT_SETTINGS.primaryColor;
   return {
     name: text(wire.appearance?.name) || DEFAULT_SETTINGS.name,
     avatarUrl: httpsUrl(wire.appearance?.avatar_url),
-    primaryColor: text(wire.appearance?.primary_color) || DEFAULT_SETTINGS.primaryColor,
+    primaryColor,
+    visitorBubbleColor: text(wire.appearance?.visitor_bubble_color) || primaryColor,
     businessBubbleColor: text(wire.appearance?.business_bubble_color) || DEFAULT_SETTINGS.businessBubbleColor,
     side: wire.appearance?.position === "left" ? "left" : "right",
     welcomeMessage: text(wire.welcome?.message) || DEFAULT_SETTINGS.welcomeMessage,

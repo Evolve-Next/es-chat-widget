@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import errors from "../../../contract/webchat/v1/fixtures/visitor/errors.json";
+import oldApi from "../../../contract/webchat/v1/fixtures/visitor/old_api.json";
+import examples from "../../../contract/webchat/v1/fixtures/visitor/settings.json";
+import limits from "../../../contract/webchat/v1/limits.json";
 import { readResponse, readSettings, settingsRequest } from "../../../src/webchat/contract";
-import { wireFixtures } from "../../../src/webchat/contract/fixtures";
 import { DEFAULT_SETTINGS } from "../../../src/webchat/settings";
 
 describe("settingsRequest", () => {
@@ -38,6 +41,39 @@ describe("readResponse", () => {
     expect(readResponse(status, null)).toMatchObject({ ok: false, retryable });
   });
 
+  it.each(Object.entries(examples))("pinned settings answer %s: gives the payload", (_, answer) => {
+    expect(readResponse(answer.status, answer)).toEqual({ ok: true, payload: answer.payload });
+  });
+
+  // Written out, so that a new code in the contract is looked at before it is retried or not
+  const RETRIED = [
+    "MESSAGE_RATE_LIMITED",
+    "UPLOAD_RATE_LIMITED",
+    "CHAT_UNAVAILABLE",
+    "UPLOAD_UNAVAILABLE",
+    "SERVICE_UNAVAILABLE",
+    "SERVICE_UNAVAILABLE_with_retry_after",
+  ];
+  it.each(Object.entries(errors))("pinned error %s", (name, answer) => {
+    const seconds = "retry_after" in answer.payload ? answer.payload.retry_after : 0;
+    expect(readResponse(answer.status, answer)).toEqual({
+      ok: false,
+      retryable: RETRIED.includes(name),
+      retryAfterMs: seconds * 1000,
+      reason: `${answer.status} ${answer.payload.code}`,
+    });
+  });
+
+  it("an API without Web chat is a permanent failure", () => {
+    const answer = oldApi.route_not_deployed;
+    expect(readResponse(answer.status, answer)).toEqual({
+      ok: false,
+      retryable: false,
+      retryAfterMs: 0,
+      reason: "404",
+    });
+  });
+
   it("reads the stable code and the server's retry delay", () => {
     expect(readResponse(429, envelope({ code: "MESSAGE_RATE_LIMITED", retry_after: 12 }, false))).toEqual({
       ok: false,
@@ -49,25 +85,60 @@ describe("readResponse", () => {
 });
 
 describe("readSettings", () => {
-  it("reads every field of the decision's example", () => {
-    expect(readSettings(wireFixtures.avatar)).toEqual({
-      name: "Acme Support",
-      avatarUrl: "https://cdn.example.com/support.png",
-      primaryColor: "#2563EB",
-      businessBubbleColor: DEFAULT_SETTINGS.businessBubbleColor,
-      side: "right",
-      welcomeMessage: "Hello! How can we help you?",
-      starters: ["View pricing", "Book a demo", "Talk to sales", "Get support"],
-      whatsappUrl: "https://wa.me/919876543210",
-      brandName: "EasySocial",
-      privacyUrl: "https://example.com/privacy",
-      unavailableMessage: "We're currently unavailable. Please try again later.",
+  it.each(Object.entries(examples))("reads every field of the pinned example %s", (_, { payload }) => {
+    const { appearance, welcome, whatsapp } = payload;
+    const { visitor_bubble_color = null, business_bubble_color = null } = appearance as Record<string, string | null>;
+    expect(readSettings(payload)).toEqual({
+      name: appearance.name,
+      avatarUrl: appearance.avatar_url,
+      primaryColor: appearance.primary_color,
+      visitorBubbleColor: visitor_bubble_color ?? appearance.primary_color,
+      businessBubbleColor: business_bubble_color ?? DEFAULT_SETTINGS.businessBubbleColor,
+      side: appearance.position,
+      welcomeMessage: welcome.message,
+      starters: welcome.starters,
+      whatsappUrl: whatsapp.url,
+      brandName: payload.branding?.name ?? null,
+      privacyUrl: payload.privacy_url,
+      unavailableMessage: payload.unavailable_message,
     });
+  });
+
+  it("reads the bubble colours, and takes null or nothing as the default", () => {
+    expect(readSettings(examples.full.payload)).toMatchObject({
+      visitorBubbleColor: "#1D4ED8",
+      businessBubbleColor: "#F3F4F6",
+    });
+    const defaults = { visitorBubbleColor: "#2563EB", businessBubbleColor: DEFAULT_SETTINGS.businessBubbleColor };
+    expect(readSettings(examples.minimal.payload)).toMatchObject(defaults);
+    expect(readSettings(examples.decision_example.payload)).toMatchObject(defaults);
+    const branded = { enabled: true, appearance: { primary_color: "#0F766E", visitor_bubble_color: null } };
+    expect(readSettings(branded)?.visitorBubbleColor).toBe("#0F766E");
+  });
+
+  it("keeps texts whole at the contract's limits, which count an emoji as one character", () => {
+    const emoji = (characters: number) => "😀".repeat(characters);
+    const starters = Array.from({ length: limits.starters }, (_, index) => index + emoji(limits.starter - 1));
+    const payload = {
+      enabled: true,
+      appearance: { name: emoji(limits.display_name) },
+      welcome: { message: emoji(limits.welcome_message), starters },
+      unavailable_message: emoji(limits.unavailable_message),
+    };
+    expect(readSettings(payload)).toMatchObject({
+      name: payload.appearance.name,
+      welcomeMessage: payload.welcome.message,
+      starters,
+      unavailableMessage: payload.unavailable_message,
+    });
+    const tooMany = { ...payload, welcome: { starters: [...starters, "one more"] } };
+    expect(readSettings(tooMany)?.starters).toEqual(starters);
   });
 
   it("falls back to the agreed defaults when the API sends nothing but enabled", () => {
     expect(readSettings({ enabled: true, something_new: 1 })).toEqual({
       ...DEFAULT_SETTINGS,
+      visitorBubbleColor: DEFAULT_SETTINGS.primaryColor,
       avatarUrl: null,
       side: "right",
       starters: [],
