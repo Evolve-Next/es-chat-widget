@@ -170,6 +170,9 @@ test("follows the direction of the page, and of each text", async ({ page }) => 
   expect(panel!.x).toBe(20);
   expect(closing!.x - panel!.x).toBeLessThan(20);
   expect(sending!.x).toBeLessThan(typing!.x);
+  expect(await host.locator(".header").evaluate((e) => getComputedStyle(e).padding)).toBe("12px 16px 12px 8px");
+  await expect(host.locator(".bubble")).toHaveCSS("border-bottom-right-radius", "4px");
+  await expect(host.locator(".attribution")).toHaveCSS("direction", "ltr");
   const direction = (selector: string) => host.locator(selector).evaluate((e) => getComputedStyle(e).direction);
   expect(await direction(".bubble")).toBe("rtl");
   expect(await direction(".starter:nth-child(3)")).toBe("ltr");

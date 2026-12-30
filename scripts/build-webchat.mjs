@@ -31,6 +31,8 @@ const run = (entry, fileName, format, define = {}) =>
       emptyOutDir: false,
       sourcemap: false,
       minify: true,
+      // Native logical properties: for older targets they are turned into left and right, which breaks right-to-left
+      cssTarget: ["chrome89", "firefox89", "safari15"],
       copyPublicDir: false,
       reportCompressedSize: false,
       lib: { entry: `${root}/${entry}`, name: "ESWebChatLoader", formats: [format], fileName: () => fileName },

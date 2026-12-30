@@ -204,7 +204,9 @@ test("says so when app.js cannot be loaded, and works on the next try", async ({
   await expect(launcher).toBeEnabled();
   await launcher.click();
   await expect(dialog).toBeVisible();
-  await expect(notice).toBeHidden();
+  // The live region stays, with nothing in it and nothing to see
+  await expect(notice).toHaveText("");
+  await expect(notice).toHaveCSS("clip-path", "inset(50%)");
   expect(errors).toEqual([]);
 });
 

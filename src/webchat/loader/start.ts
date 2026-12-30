@@ -120,11 +120,14 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
     if (!panel) {
       isLoading = true;
       launcher.classList.add("loading");
+      // Heard, not seen: the launcher itself shows that it is busy
+      notice.classList.add("heard");
       notice.textContent = LOADER_TEXT.loading;
       try {
         panel = await mountApp();
         notice.textContent = "";
       } catch {
+        notice.classList.remove("heard");
         notice.textContent = LOADER_TEXT.loadFailed;
         log("The chat could not be loaded.");
         return;

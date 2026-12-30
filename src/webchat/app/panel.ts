@@ -135,7 +135,7 @@ export const mountPanel = (frame: WebChatFrame, settings: WebChatSettings, actio
       conversation,
       composer.element,
       settings.brandName
-        ? h("p", { className: "attribution" }, [
+        ? h("p", { className: "attribution", attrs: { dir: "ltr" } }, [
             document.createTextNode(`${APP_TEXT.poweredBy} `),
             h("bdi", { text: settings.brandName }),
           ])

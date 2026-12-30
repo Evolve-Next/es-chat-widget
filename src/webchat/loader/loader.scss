@@ -120,9 +120,14 @@
   background: #fff;
   box-shadow: 0 6px 20px rgb(0 0 0 / 16%);
 
-  &:empty {
+  &:empty,
+  &.heard {
+    width: 1px;
+    height: 1px;
     padding: 0;
+    overflow: hidden;
     border: 0;
+    clip-path: inset(50%);
   }
 }
 
