@@ -490,7 +490,12 @@ describe("what the Visitor can send", () => {
     expect(find(".recorder")!.textContent).toContain("longest length");
     // Not on "Send": Enter held down on "Stop" would send it
     expect(focus()!.getAttribute("aria-label")).toBe("Play: Voice message");
+    const send = vi.spyOn(media.voice, "send").mockReturnValueOnce(null);
     button("Send")!.click();
+    expect(find(".sheet-problem")!.textContent).toBe("Voice notes are not available now. You can type your message.");
+    expect(find(".recorder")).not.toBeNull();
+    button("Send")!.click();
+    expect(send).toHaveBeenCalledTimes(2);
     expect(media.calls).toEqual(["record", "stop", "send voice"]);
     expect(find(".composer")).not.toBeNull();
     media.setVoice({ phase: "refused", reason: "denied" });

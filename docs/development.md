@@ -146,13 +146,13 @@ element in JavaScript. Not tried in a real container yet:
 src/webchat/
   contract/           the ONLY place that knows the API's paths, headers, envelope and field names
   loader/             → chat.js: embed tag, settings source and retries, host element, keeping it on the page, launcher, place beside the widget
-  app/                → app.js: panel, messages, notices, composer, menu, scrolling, sound, phone keyboard
+  app/                → app.js: panel, messages, files, choices, notices, composer, menu, scrolling, sound, phone keyboard
   conversation/       the conversation engine, without a screen: identity, sending, tabs, history, live delivery
   media/              files and voice notes, without a screen: uploads, recorder, files as blob: addresses
   actions/            answers to prompts, reactions, calendar, location and links, without a screen
   app-interface.ts    what the two files know about each other
   settings.ts         settings as the chat uses them, and their defaults
-  dev/                script of /webchat.html, and a conversation that stands still for Storybook and tests (never shipped)
+  dev/                script of /webchat.html, and a conversation and files that stand still for Storybook and tests (never shipped)
 ```
 
 - **Contract**: `contract/webchat/v1/` is an unedited copy from easysocial-api ([SOURCE.md](../contract/webchat/SOURCE.md)):
@@ -167,6 +167,15 @@ src/webchat/
 - **The screen** (`app/panel.ts`) draws a `ConversationState` and calls the actions of `Conversation`; it keeps no state of
   the conversation itself. Changes that come together are drawn once. `content.ts` is the only place that turns a message
   into elements: one entry of `RENDERERS` per type. `scroller.ts` decides what is in view and calls `markViewed`.
+- **Kinds of messages**: a renderer gives a `Shown`: its elements, what is heard, and what to do when something changes or
+  the message goes. `attachment.ts` has the files, `prompt.ts` the questions with `calendar-view.ts`, `place.ts` the
+  locations (a drawn map: nobody is asked for a real one), `player.ts` every sound. A picture loads when it comes into
+  view, by its small image if it has one; a video, a sound and a document load when the Visitor asks for them.
+- **Sending files, voice notes and locations** (`tools.ts`): the buttons before the message field, shown only when the
+  settings and the API allow it, and the sheet that takes the place of the field: `tray.ts`, `recorder.ts` and
+  `location-sheet.ts`. The draft stays in the field. `upload-list.ts` shows files on their way below the messages.
+- **In front of the chat** (`overlay.ts`): a list, a calendar or a picture. Escape closes that and not the chat, Tab stays
+  inside, and focus goes back. Keys reach the panel only through `handleKey`: the loader keeps them from every listener.
 - **Speaking up**: only `announcer.ts` is a live region of the open chat. The message list is not one, or a screen reader
   would read out the history. `news.ts` says each new message once. While minimised the loader's status line says the count.
 - **Loader and app of two releases** (`app-interface.ts`): what was added after the first release is optional on both sides.
@@ -216,6 +225,8 @@ src/webchat/
 
 ### Browser tests
 
+`files.spec.ts` and `actions.spec.ts` have what a Visitor does with files and choices, `extras-look.spec.ts` checks axe,
+small screens, zoom and right to left in each of these states. `samples/` are small files made with ffmpeg.
 `npm run build`, `npx playwright install chromium firefox` once, then `npm run test:browser`. `tests/browser/harness.ts`
 answers every request, so pages run as `https://shop.example.com` with the real CDN and API addresses and nothing touches
 the network. `network.ts` puts HTTP, Socket.IO and Turnstile in front of the API in memory; a test can cut the connection,

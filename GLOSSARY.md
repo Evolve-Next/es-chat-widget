@@ -99,6 +99,8 @@ message and leaves the list. A **selection** is what the Visitor picked at once,
 **Grant**: the API's permission to write one file into the storage, for ten minutes. The space it keeps for that file is the
 **reservation**.
 
+**Tray**: the files that a Visitor picked, with their captions, before they are sent. At most five.
+
 **Voice note**: a recording made in the chat. Any other sound is an audio file.
 
 **Prompt**: a message of the business that asks for one answer: reply buttons, a list, a date or a rating (CSAT). **Open**

@@ -94,7 +94,9 @@ export const createTools = (options: ToolsOptions): Tools => {
     if (text) say(text);
   };
 
-  const sheet = h("div", { className: "sheet-place" });
+  /** Why what is in the sheet cannot go now. */
+  const sheetProblem = h("p", { className: "sheet-problem" });
+  const sheet = h("div", { className: "sheet-place" }, [sheetProblem]);
   sheet.hidden = true;
   let isReady = false;
   /** One of the three, or none. */
@@ -113,21 +115,29 @@ export const createTools = (options: ToolsOptions): Tools => {
     if (next) note = "";
     for (const part of parts) part.element.hidden = part !== next;
     sheet.hidden = !next;
+    sheetProblem.hidden = true;
     drawProblem();
     options.onChange();
     if (!hadFocus || !(wasOpen || next)) return;
     if (next) next.focus();
     else options.focusHome();
   };
-  const stuck = () => {
-    say(uploadProblem("UPLOADS_DISABLED"));
+  const stuck = (text: string) => () => {
+    sheetProblem.textContent = text;
+    sheetProblem.hidden = false;
+    say(text);
     // It may be on again, or the chat may have ended
     conversation.checkAvailability();
   };
 
   const tray = createTray({ uploads, onSent: options.onSent, onToggle: change, say });
-  const recorder = createRecorder({ voice, onChange: change, onStuck: stuck, say });
-  const locationSheet = createLocationSheet({ location, onChange: change, onStuck: stuck, say });
+  const recorder = createRecorder({ voice, onChange: change, onStuck: stuck(voiceProblem("disabled")), say });
+  const locationSheet = createLocationSheet({
+    location,
+    onChange: change,
+    onStuck: stuck(locationProblem("disabled")),
+    say,
+  });
   sheet.append(tray.element, recorder.element, locationSheet.element);
   isReady = true;
   for (const part of [tray, recorder, locationSheet]) part.element.hidden = true;

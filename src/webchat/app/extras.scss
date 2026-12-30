@@ -1,7 +1,7 @@
 // Files, voice notes, choices, dates, locations and reactions. Beside app.scss, with the same rules.
 @use "look" as *;
 
-$own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .zone, .choice-notice, .month, .problem span, .unsent p, .caption-label";
+$own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem, .zone, .choice-notice, .month, .problem span, .unsent p, .caption-label";
 
 #{$own-text} {
   unicode-bidi: plaintext;
@@ -526,6 +526,15 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .zone, .choice-
   display: flex;
   flex-direction: column;
   border-top: 1px solid #e5e7eb;
+}
+
+.sheet-problem {
+  flex: none;
+  margin: 0;
+  padding: 10px 16px 0;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .sheet {
