@@ -9,7 +9,8 @@ with no internals, commands or API details.
 - **Public contract is fixed** (ADR 0001): `dist/` holds exactly `es.chat.js`, `es.chat.min.js`, `es.chat.css`,
   `es.chat.min.css`, no source maps; `.es-*` class names and DOM shape stay. `npm run test:dist` enforces it.
 - **Web chat is a separate product** (ADR 0002): `src/webchat/` → `dist-webchat/`, script `/webchat/v1/chat.js`. It never
-  changes the WhatsApp widget's code, files or tests. API field names and paths stay in `src/webchat/contract/`.
+  changes the WhatsApp widget's code, files or tests. API field names and paths stay in `src/webchat/contract/`, typed from
+  the pinned copy in `contract/webchat/v1/`, which is never edited here.
 - **Business text is text**: every string from `WidgetConfig` goes through `textContent` (`core/dom.ts` `h()`), never
   `innerHTML`.
 - **No network in `mount`**: config arrives as an argument. Anything that fetches goes behind `ConfigSource`.

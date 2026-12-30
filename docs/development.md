@@ -38,8 +38,8 @@ Dev pages (with `npm run dev` running):
 - `/` playground: switch config source, override any field, toggle nudge, open/close.
 - `/embed.html` loads the **built** `dist/es.chat.min.js` exactly like a customer page, against the dev server's mock
   API (`?fixture=left`, `?min=0`, `?nudge=3`).
-- `/webchat.html` runs Web chat from source with any sample settings; `?built=1` uses the built files, `?rtl=1` a
-  right-to-left page, `?whatsapp=1` puts the WhatsApp widget beside it.
+- `/webchat.html` runs Web chat from source with any sample settings (`?settings=full`); `?built=1` uses the built
+  files, `?rtl=1` a right-to-left page, `?whatsapp=1` puts the WhatsApp widget beside it.
 - `/compare.html` puts the pre-Vite widget (`reference/v0`) next to the new build for the same token.
 
 ## Layout
@@ -128,7 +128,7 @@ nothing unless the API says `enabled`.
 
 ```
 src/webchat/
-  contract/           the ONLY place that knows the API's paths, headers, envelope and field names; sample payloads
+  contract/           the ONLY place that knows the API's paths, headers, envelope and field names
   loader/             → chat.js: embed tag, settings source and retries, host element, launcher, place beside the widget
   app/                → app.js: panel, menu, composer, text formatting, phone keyboard
   app-interface.ts    what the two files know about each other
@@ -136,6 +136,10 @@ src/webchat/
   dev/                script of /webchat.html (never shipped)
 ```
 
+- **Contract**: `contract/webchat/v1/` is an unedited copy from easysocial-api ([SOURCE.md](../contract/webchat/SOURCE.md)):
+  never edit it. `src/webchat/contract/` is typed from it. `tests/unit/webchat/pinned-contract.test.ts` checks its
+  checksums and every example against its schema. A new copy with a new invalid example needs its reason in that test.
+  Sample settings (`contract/fixtures.ts`) are the copy's examples plus a few variations, which must pass the schema too.
 - **Order of events**: the loader asks for the settings (404, 403 and other 4xx: hidden at once; network errors, 408, 429
   and 5xx: five quiet retries, then hidden), draws the launcher, and imports `app.js` on the first click. The app gets
   the settings exactly as the API sent them and reads them with its own contract code.
