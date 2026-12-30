@@ -261,6 +261,21 @@ describe("cancelling", () => {
     settled();
   });
 
+  it.each(["UPLOAD_UNAVAILABLE", "UPLOADS_DISABLED"])(
+    "frees the space of a lost answer although the repeated request was refused with %s",
+    async (code) => {
+      await me.start();
+      world.lose("response", "POST /uploads");
+      add("a.pdf");
+      await world.advance(100);
+      world.api.refuseNext("POST /uploads", code);
+      await world.advance(10_000);
+      expect(shown()).toEqual([`a.pdf ${code}`]);
+      expect(files().uploads).toMatchObject([{ state: "cancelled" }]);
+      settled();
+    },
+  );
+
   it("during a long outage: comes through afterwards, and holds up nobody", async () => {
     await me.start();
     add("1.pdf", "2.pdf");

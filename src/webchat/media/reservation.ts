@@ -22,6 +22,8 @@ export class Reservation {
   private _request: UploadRequest;
   private _now: () => number;
   private _askedAt: number | null = null;
+  /** A request got no answer, so the API may have reserved without our knowledge. A later refusal does not undo that. */
+  private _isUnsure = false;
   private _asking: Promise<Answer<Grant>> | null = null;
   private _released: Promise<void> | null = null;
 
@@ -40,6 +42,11 @@ export class Reservation {
       if (answer.ok) {
         this.grant = answer.value;
         this.expiresAt = askedAt + answer.value.lifetimeMs;
+      } else if (answer.code === "UPLOAD_RATE_LIMITED") {
+        // What is reserved already is answered before any limit
+        this._isUnsure = false;
+      } else if (answer.verdict === "transient") {
+        this._isUnsure = true;
       }
       return answer;
     });
@@ -68,10 +75,8 @@ export class Reservation {
   private async _release(repeat: Repeat): Promise<void> {
     if (!this._asking) return;
     let answer: Answer<Grant> | Failure = await this._asking;
-    // Perhaps it was reserved, by this request or one before it: the same request tells. A limit is an answer: what is
-    // reserved already is never refused
-    if (!answer.ok && answer.verdict === "transient" && answer.code !== "UPLOAD_RATE_LIMITED")
-      answer = await repeat(() => this.ask());
+    // The same request tells
+    if (!answer.ok && this._isUnsure) answer = await repeat(() => this.ask());
     if (!answer.ok) return;
     const { uploadId } = answer.value;
     await repeat(() => this._api.cancel(this._secret, uploadId));

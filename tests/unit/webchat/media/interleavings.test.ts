@@ -221,7 +221,7 @@ describe("files in any order of events", () => {
       if (WEBCHAT_SEED && result.problems.length) failures.push(...result.trace);
     }
     expect(failures).toEqual([]);
-    // The scenarios are about something
-    expect(delivered).toBeGreaterThan(SEEDS.length * 3);
+    // The scenarios are about something, on average
+    if (!WEBCHAT_SEED) expect(delivered).toBeGreaterThan(SEEDS.length * 3);
   });
 });
