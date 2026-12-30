@@ -10,7 +10,7 @@ import { startWebChat } from "./start";
 
 declare global {
   interface Window {
-    /** Present once the Web chat loader has run; guards against double embeds. */
+    /** Present once Web chat has started; guards against double embeds. */
     ESWebChat?: { version: string };
   }
 }
@@ -18,12 +18,13 @@ declare global {
 // Nothing here may ever break the page that embeds it, so no error leaves this file
 try {
   if (!window.ESWebChat) {
-    window.ESWebChat = { version: __ES_CHAT_VERSION__ };
     const script = findLoaderScript();
     const embed = script && readEmbed(script, __WEBCHAT_APP_VERSION__);
     if (!embed) {
       console.info("[Web chat] Hidden: the script tag has no data-widget-key.");
     } else {
+      // Only now: a tag without a key must not stop a later one that has it
+      window.ESWebChat = { version: __ES_CHAT_VERSION__ };
       startWebChat({
         widgetKey: embed.widgetKey,
         source: httpSettingsSource(embed.apiBase ?? import.meta.env.VITE_API_BASE),

@@ -213,3 +213,10 @@ test("says so when app.js cannot be loaded, and works on the next try", async ({
   await expect(notice).toHaveCSS("clip-path", "inset(50%)");
   expect(errors).toEqual([]);
 });
+
+test("a tag without a key does not stop the next one, which has it", async ({ page }) => {
+  await visit(page, {
+    html: { body: `<main>Shop</main><script src="${CDN.easysocial}/webchat/v1/chat.js"></script>` },
+  });
+  await expect(chat(page).launcher).toBeVisible({ timeout: 5000 });
+});
