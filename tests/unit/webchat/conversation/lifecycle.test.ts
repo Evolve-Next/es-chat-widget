@@ -427,6 +427,24 @@ describe("start new chat", () => {
     expect([...shownTexts(tab, a), ...shownTexts(late, b)]).toEqual([]);
   });
 
+  it("a late answer to the trial of another key does not bring back a reset that the API has confirmed", async () => {
+    (await talking()).close();
+    world.api.business.keys = [KEY, "wc_new"];
+    const late = open({ widgetKey: "wc_new" });
+    await world.advance(15);
+    late.suspend();
+    const tab = open({ widgetKey: "wc_new" });
+    await world.advance(1000);
+    tab.chat.reset();
+    await world.advance(1000);
+    expect(world.storage.size).toBe(0);
+    const [a, b] = [tab.states.length, late.states.length];
+    late.resume();
+    await world.advance(3000);
+    expect([...tab.states.slice(a), ...late.states.slice(b)].filter(({ phase }) => phase !== "welcome")).toEqual([]);
+    expect(world.storage.size).toBe(0);
+  });
+
   it("a reset with full storage keeps the secret for the revocation (H29)", async () => {
     const tab = await talking();
     // The website filled what was left: only what is no longer than before can be written

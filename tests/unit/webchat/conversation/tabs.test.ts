@@ -89,6 +89,20 @@ describe("first messages at the same moment", () => {
 });
 
 describe("a tab beside the one that writes", () => {
+  it("a failed text in a conversation that expired is offered once, by the tab that it belongs to", async () => {
+    world = new World({ storageLag: 30 });
+    const [one, other] = await two();
+    world.api.refuseNext("POST /messages", "CHAT_UNAVAILABLE");
+    one.chat.send("Failed");
+    await world.advance(1000);
+    expect(other.texts).toEqual(["Hello", "Failed (failed)"]);
+    world.api.lead.over = "CONVERSATION_EXPIRED";
+    other.chat.send("Anybody?");
+    await world.advance(5000);
+    expect(one.state.ended?.drafts).toEqual(["Failed"]);
+    expect(other.state.ended?.drafts).toEqual(["Anybody?"]);
+  });
+
   it("a text of a tab that crashed, in a conversation that expired: one of the others offers it", async () => {
     world = new World({ storageLag: 20 });
     const tabs = [...(await two()), open()];
@@ -126,6 +140,8 @@ describe("a tab beside the one that writes", () => {
   });
 
   it("two tabs find a text of a third one that crashed at the same moment: one of them sends it", async () => {
+    // Neither reads at once what the other one writes
+    world = new World({ storageLag: 20 });
     const [one, other] = await two();
     const third = open();
     await world.advance(1000);
@@ -133,6 +149,8 @@ describe("a tab beside the one that writes", () => {
     third.chat.send("Left behind");
     await world.advance(100);
     third.close(true);
+    // Slow enough for the other tab to get the lock before the answer is here
+    world.latency = () => 200;
     await world.advance(60_000);
     expect(sendsPerMessage()).toEqual([1, 2]);
     for (const tab of [one, other]) expect(tab.texts).toEqual(["Hello", "Left behind"]);
@@ -274,27 +292,45 @@ describe("a reset in one tab", () => {
   it("wins over a first answer that the other tab hears before it hears of the reset", async () => {
     world = new World({ storageLag: 30 });
     const [one, other] = [open(), open()];
+    // The answer comes back faster than the news of the reset
+    world.latency = () => (world.api.leads.length ? 5 : 40);
+    world.api.refuseNext("DELETE /conversation", "SERVICE_UNAVAILABLE");
     one.chat.send("Hello");
-    await world.advance(100);
     while (!world.api.leads.length) await world.advance(1);
     // The answer is on its way to the one tab, and the reset in the other one
+    const before = other.states.length;
     other.chat.reset();
+    await world.advance(70);
+    for (const { state } of [one, other]) expect(state).toMatchObject({ phase: "welcome", items: [] });
     await world.advance(5000);
-    // The one that had it on the screen may say that it ended
     for (const { state } of [one, other]) {
       expect(state).toMatchObject({ phase: "welcome", items: [] });
       expect(state.ended?.drafts ?? []).toEqual([]);
     }
+    for (const { phase } of other.states.slice(before)) expect(phase).toBe("welcome");
     expect([...world.storage]).toEqual([]);
     expect(world.api.lead.over).toBe("CONVERSATION_REVOKED");
   });
 
   it("leaves nothing behind when its changes reach the other tab one after the other", async () => {
-    world = new World({ storageLag: 5 });
+    // The API confirms the reset before the other tab hears of it
+    world = new World({ storageLag: 30, latency: () => 5 });
+    // And no socket tells it
+    world.socketsWork = false;
     const [one, other] = await two();
     one.chat.reset();
     await world.advance(5000);
     expect(other.state).toMatchObject({ phase: "welcome", items: [], ended: null });
+    expect([...world.storage]).toEqual([]);
+  });
+
+  it("or an expiry that one tab finds leaves nothing behind either", async () => {
+    world = new World({ storageLag: 5 });
+    const [one, other] = await two();
+    world.api.lead.over = "CONVERSATION_EXPIRED";
+    one.chat.send("Anybody?");
+    await world.advance(5000);
+    expect(other.state).toMatchObject({ phase: "welcome", items: [] });
     expect([...world.storage]).toEqual([]);
   });
 
