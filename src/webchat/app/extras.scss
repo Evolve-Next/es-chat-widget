@@ -385,15 +385,17 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   background: none;
   color: #6b7280;
 
-  // A face
+  // A face. Drawn like this, as a clip path would make a layer for each message
   &::before {
     content: "";
     width: 20px;
     height: 20px;
-    background: currentcolor;
-    clip-path: path(
-      "M10 1a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 16a7 7 0 1 1 0-14 7 7 0 0 1 0 14ZM6 7h2v2H6ZM12 7h2v2h-2ZM6 12h8a4 3 0 0 1-8 0Z"
-    );
+    border: 2px solid;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 5px 5px, currentcolor 1.2px, transparent 1.7px),
+      radial-gradient(circle at 11px 5px, currentcolor 1.2px, transparent 1.7px),
+      radial-gradient(circle at 5px 0, currentcolor 4px, transparent 4.5px) 3px 9px / 10px 5px no-repeat;
   }
 
   &:hover,
@@ -894,7 +896,7 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
 @media (forced-colors: active) {
   .react::before {
     forced-color-adjust: none;
-    background: ButtonText;
+    color: ButtonText;
   }
 
   .option.option.chosen,
