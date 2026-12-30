@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import type { Chat, PageOptions, Visit } from "./harness.ts";
-import { chat, findings, newNetwork, startChat, visit } from "./harness.ts";
+import { chat, findings, newNetwork, readAll, startChat, visit } from "./harness.ts";
 
 const DAY = 86_400_000;
 
@@ -35,6 +35,7 @@ const STATES: Record<string, State> = {
       await startChat(page, network);
       for (let index = 0; index < 50; index++) api.say(api.lead, `Message ${index}`);
       await expect(parts.received).toHaveCount(50);
+      await readAll(parts, network);
       await page.reload();
       await parts.launcher.click();
       await expect(parts.received).toHaveCount(30);

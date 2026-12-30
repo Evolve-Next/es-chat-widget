@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 import messages from "../../contract/webchat/v1/fixtures/visitor/messages.json" with { type: "json" };
 import { without } from "../webchat/fake-api.ts";
-import { CDN, chat, expectBox, focused, startChat, visit } from "./harness.ts";
+import { CDN, chat, expectBox, focused, readAll, startChat, visit } from "./harness.ts";
 
 const pad = (index: number) => `Message ${String(index).padStart(2, "0")}`;
 
@@ -120,6 +120,7 @@ test("long history: older pages without a jump, at the end only if the Visitor i
   const { message, received, host, jump, field, dialog } = await startChat(page, network);
   for (let index = 1; index <= 70; index++) api.say(api.lead, pad(index));
   await expect(received.last()).toHaveText(pad(70));
+  await readAll(chat(page), network);
   await page.reload();
   await chat(page).launcher.click();
   await expect(received).toHaveCount(30);
@@ -464,7 +465,8 @@ test("2,000 messages: a new one touches its own row and nothing else, and an idl
   for (let index = 1; index < 2000; index++) api.say(api.lead, `Message ${index}, *with* some text`);
   await page.reload();
   await launcher.click();
-  await expect(received).toHaveCount(30);
+  // All of them are new, so the chat opens at the first one it has, and may be loading those before it
+  await expect.poll(() => received.count()).toBeGreaterThanOrEqual(30);
   const older = host.getByRole("button", { name: "Show earlier messages", includeHidden: true });
   await older.evaluate(async (button: HTMLElement) => {
     while (!button.hidden) {
