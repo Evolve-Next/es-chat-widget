@@ -687,6 +687,21 @@ exports[`pinned contract > fixtures/invalid/team.platform_details.json: every ca
 }
 `;
 
+exports[`pinned contract > fixtures/invalid/team.segment_conditions.json: every case fails for its own reason 1`] = `
+{
+  "no_channel": [
+    "/platforms minItems 1",
+  ],
+  "unknown_channel": [
+    "/platforms/0 enum",
+  ],
+  "value_instead_of_platforms": [
+    " required platforms",
+    " additionalProperties",
+  ],
+}
+`;
+
 exports[`pinned contract > fixtures/invalid/team.settings.json: every case fails for its own reason 1`] = `
 {
   "color_name": [

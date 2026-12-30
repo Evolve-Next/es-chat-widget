@@ -1,0 +1,17 @@
+{
+  "web_chat_only": {
+    "type": "platform",
+    "evaluation": "include",
+    "platforms": ["WEBCHAT"]
+  },
+  "without_web_chat": {
+    "type": "platform",
+    "evaluation": "exclude",
+    "platforms": ["WEBCHAT"]
+  },
+  "two_channels": {
+    "type": "platform",
+    "evaluation": "include",
+    "platforms": ["WHATSAPP", "WEBCHAT"]
+  }
+}

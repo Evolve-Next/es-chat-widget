@@ -140,5 +140,19 @@
       "leadId": 72,
       "typing": false
     }
+  },
+  "status_sent_with_client_id": {
+    "event": "message-event",
+    "data": {
+      "type": "status",
+      "leadId": 72,
+      "lastId": 172,
+      "data": {
+        "id": 9002,
+        "message_id": "msg_t9002",
+        "status": "sent",
+        "client_message_id": "cmsg_t92ab"
+      }
+    }
   }
 }
