@@ -8,6 +8,7 @@ import { wireFixtures } from "../../../src/webchat/contract/fixtures";
 import type { Conversation, ConversationState } from "../../../src/webchat/conversation";
 import type { Content } from "../../../src/webchat/conversation/message";
 import { sampleConversation, sampleItem } from "../../../src/webchat/dev/sample-conversation";
+import { ALL_FEATURES, sampleMedia } from "../../../src/webchat/dev/sample-media";
 import type { WebChatSettings } from "../../../src/webchat/settings";
 import { World } from "../../webchat/world";
 
@@ -32,7 +33,10 @@ const setup = <C extends Conversation>(conversation: C, wire: unknown = wireFixt
     isMuted: () => isMuted,
     setMuted: vi.fn((muted: boolean) => (isMuted = muted)),
   };
-  const panel = mountPanel(frame, readSettings(wire) as WebChatSettings, conversation, sound);
+  const panel = mountPanel(frame, readSettings(wire) as WebChatSettings, conversation, sound, {
+    media: sampleMedia(),
+    features: ALL_FEATURES,
+  });
   panel.open(true);
   const find = <T extends HTMLElement>(selector: string) => container.querySelector<T>(selector);
   const all = (selector: string) => [...container.querySelectorAll<HTMLElement>(selector)];
@@ -225,14 +229,18 @@ describe("messages", () => {
   };
   const words = { header: null, body: "Choose a plan", footer: null };
   const types: [string, Content, string][] = [
-    ["a photo", { type: "image", media: { ...media, caption: "Front view" } }, "PhotoFront view"],
-    ["a removed file", { type: "video", media: { ...media, available: false } }, "Video (no longer available)"],
-    ["a voice note", { type: "audio", media: { ...media, voice: true } }, "Voice message"],
-    ["a document", { type: "document", media: { ...media, filename: "brief.pdf" } }, "Document: brief.pdf"],
+    ["a photo", { type: "image", media: { ...media, caption: "Front view" } }, "Loading…Front view"],
+    [
+      "a removed file",
+      { type: "video", media: { ...media, available: false } },
+      "This attachment is no longer available",
+    ],
+    ["a voice note", { type: "audio", media: { ...media, voice: true } }, "Voice message0:00"],
+    ["a document", { type: "document", media: { ...media, filename: "brief.pdf" } }, "Document: brief.pdfPDF"],
     [
       "a location",
       { type: "location", latitude: 1, longitude: 2, name: "India Gate", address: null },
-      "Location: India Gate1, 2",
+      "Location: India Gate1, 2Open in Maps (opens in a new tab)",
     ],
     [
       "a question",
@@ -546,7 +554,7 @@ describe("the menu", () => {
     expect(find(".menu")).toBeNull();
     conversation.set({ phase: "active", items: [sampleItem("visitor", "Hello")] });
     await settle();
-    const items = all(".menu-item:not([hidden])");
+    const items = all("#menu .menu-item:not([hidden])");
     expect(items.map((item) => item.textContent)).toEqual(["Start new chat", "Sound for new messages"]);
     expect(items[1]!.getAttribute("aria-checked")).toBe("true");
     items[1]!.click();

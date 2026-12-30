@@ -14,8 +14,11 @@ export interface Menu {
 }
 
 /** The header's menu: a button that opens a list of links and actions, by mouse or by keyboard (ARIA menu button pattern). */
-export const createMenu = (items: HTMLElement[]): Menu => {
-  const list = h("div", { className: "menu", attrs: { id: "menu", role: "menu", "aria-label": APP_TEXT.menu } }, items);
+export const createMenu = (
+  items: HTMLElement[],
+  { id, label, path } = { id: "menu", label: APP_TEXT.menu, path: MENU_PATH },
+): Menu => {
+  const list = h("div", { className: "menu", attrs: { id, role: "menu", "aria-label": label } }, items);
   list.hidden = true;
   const button = h(
     "button",
@@ -23,13 +26,13 @@ export const createMenu = (items: HTMLElement[]): Menu => {
       className: "icon-button",
       attrs: {
         type: "button",
-        "aria-label": APP_TEXT.menu,
+        "aria-label": label,
         "aria-haspopup": "menu",
         "aria-expanded": "false",
-        "aria-controls": "menu",
+        "aria-controls": id,
       },
     },
-    [icon(MENU_PATH, "0 0 24 24", "currentColor")],
+    [icon(path, "0 0 24 24", "currentColor")],
   );
   const visible = () => items.filter((item) => !item.hidden);
   for (const item of items) {

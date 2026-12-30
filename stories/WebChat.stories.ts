@@ -6,21 +6,36 @@ import { readSettings } from "../src/webchat/contract";
 import type { WireFixtureName } from "../src/webchat/contract/fixtures";
 import { wireFixtureNames, wireFixtures } from "../src/webchat/contract/fixtures";
 import type { ConversationState } from "../src/webchat/conversation";
-import type { Option } from "../src/webchat/conversation/message";
+import type { Media, Option, Question } from "../src/webchat/conversation/message";
 import { sampleConversation, sampleItem } from "../src/webchat/dev/sample-conversation";
+import { ALL_FEATURES, sampleMedia, sampleUpload } from "../src/webchat/dev/sample-media";
 import { fixtureSettingsSource, SettingsError } from "../src/webchat/loader/settings-source";
 import { startWebChat } from "../src/webchat/loader/start";
+import type { FileView, VoiceState } from "../src/webchat/media";
 
 interface WebChatArgs {
   settings: WireFixtureName;
   state: "closed" | "open" | "menu" | "app fails to load";
   /** What the conversation holds, and what goes on with it. */
   conversation: Partial<ConversationState>;
+  /** What is on its way, or in the recorder. */
+  media: Parameters<typeof sampleMedia>[1];
   direction: "ltr" | "rtl";
 }
 
+const drawing = (hue: number, sign: string) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><rect width="640" height="480" fill="hsl(${hue} 60% 70%)"/><circle cx="320" cy="240" r="140" fill="hsl(${hue} 60% 40%)"/><text x="320" y="270" font-size="90" text-anchor="middle" fill="#fff">${sign}</text></svg>`,
+  )}`;
+/** What the files of the stories show, by their ID. */
+const sampleFiles = (): Record<string, FileView> => ({
+  photo: { state: "ready", url: drawing(200, "Photo"), inline: "image", size: 184_320 },
+  poster: { state: "ready", url: drawing(20, "Video"), inline: "image", size: 20_480 },
+  broken: { state: "failed" },
+});
+
 /** Starts Web chat as on a customer's page, then brings it to the wanted state the way a Visitor would. */
-const start = async ({ settings, state, conversation }: WebChatArgs) => {
+const start = async ({ settings, state, conversation, media }: WebChatArgs) => {
   const host = await startWebChat({
     widgetKey: settings,
     apiBase: "https://api.example.com",
@@ -29,7 +44,10 @@ const start = async ({ settings, state, conversation }: WebChatArgs) => {
       if (state === "app fails to load") throw new SettingsError("offline", true);
       return {
         mountV1: (frame) =>
-          mountPanel(frame, readSettings(frame.settings)!, sampleConversation(conversation), createSound()),
+          mountPanel(frame, readSettings(frame.settings)!, sampleConversation(conversation), createSound(), {
+            media: sampleMedia(sampleFiles(), media),
+            features: ALL_FEATURES,
+          }),
       };
     },
   });
@@ -66,9 +84,10 @@ const meta = {
     settings: { control: "select", options: wireFixtureNames },
     state: { control: "inline-radio", options: ["closed", "open", "menu", "app fails to load"] },
     conversation: { control: "object" },
+    media: { control: "object" },
     direction: { control: "inline-radio", options: ["ltr", "rtl"], description: "Direction of the page" },
   },
-  args: { settings: "default", state: "open", conversation: {}, direction: "ltr" },
+  args: { settings: "default", state: "open", conversation: {}, media: {}, direction: "ltr" },
 } satisfies Meta<WebChatArgs>;
 
 export default meta;
@@ -143,44 +162,147 @@ export const NotSent: Story = {
   }),
   name: "Messages that were not sent",
 };
-export const OtherTypes: Story = {
-  ...chat({
-    items: [
-      sampleItem("business", {
-        type: "prompt",
-        question: { kind: "button", options: options("Pro", "Basic") },
-        state: "open",
-        selectedOptionId: null,
-        header: null,
-        body: "Choose a plan",
-        footer: null,
-      }),
-      sampleItem("visitor", { type: "reply", kind: "button_reply", optionId: "Pro", title: "Pro" }),
-      sampleItem("business", {
-        type: "link",
-        label: "View plans",
-        url: "https://example.com/plans",
-        header: null,
-        body: "Explore plans",
-        footer: null,
-      }),
-      sampleItem("business", {
-        type: "document",
-        media: { ...media, filename: "brief.pdf", caption: "Project brief" },
-      }),
-      sampleItem("business", { type: "image", media: { ...media, filename: null, caption: null, available: false } }),
-      sampleItem("visitor", {
-        type: "location",
-        latitude: 28.6129,
-        longitude: 77.2295,
-        name: "India Gate",
-        address: "New Delhi",
-      }),
-      sampleItem("business", { type: "unknown" }),
-    ],
+const words = { header: null, body: "", footer: null };
+const file = (id: string, more: Partial<Media> = {}): Media => ({
+  ...media,
+  id,
+  filename: null,
+  caption: null,
+  ...more,
+});
+const ask = (body: string, question: Question, selectedOptionId: string | null = null) =>
+  sampleItem("business", {
+    type: "prompt",
+    question,
+    state: selectedOptionId ? "answered" : "open",
+    selectedOptionId,
+    ...words,
+    body,
+  });
+/** A chat in which the Visitor may do everything. */
+const able = { canStart: true, canSend: true, canUpload: true, canReact: true, canSubmitCsat: true };
+const types = (...items: ConversationState["items"]) => chat({ items, capabilities: able });
+
+export const Photos: Story = types(
+  sampleItem("business", {
+    type: "image",
+    media: file("photo", { filename: "front.jpg", width: 1280, height: 960, caption: "*Front* view" }),
   }),
-  name: "Other message types, before W3",
+  sampleItem("visitor", { type: "image", media: file("photo", { width: 600, height: 900 }) }),
+  sampleItem("business", { type: "image", media: file("slow", { caption: "Still loading" }) }),
+  sampleItem("business", { type: "image", media: file("broken") }),
+  sampleItem("business", { type: "image", media: file("gone", { available: false, caption: "Removed" }) }),
+);
+export const VideoAndSound: Story = {
+  ...types(
+    sampleItem("business", {
+      type: "video",
+      media: file("video", { previewId: "poster", durationSeconds: 32.5, width: 1280, height: 720, caption: "Demo" }),
+    }),
+    sampleItem("business", { type: "audio", media: file("song", { filename: "jingle.mp3", durationSeconds: 61 }) }),
+    sampleItem("visitor", { type: "audio", media: file("voice", { voice: true, durationSeconds: 7.2 }) }),
+  ),
+  name: "Video, audio and voice notes",
 };
+export const Documents: Story = types(
+  sampleItem("business", {
+    type: "document",
+    media: file("brief", {
+      filename: "brief.pdf",
+      mimeType: "application/pdf",
+      size: 245_760,
+      caption: "Project brief",
+    }),
+  }),
+  sampleItem("visitor", {
+    type: "document",
+    media: file("sheet", {
+      filename: "a-very-long-name-that-does-not-fit-on-one-line-of-the-chat.xlsx",
+      size: 4_245_760,
+    }),
+  }),
+);
+export const Locations: Story = types(
+  sampleItem("business", {
+    type: "location",
+    latitude: 28.6129,
+    longitude: 77.2295,
+    name: "India Gate",
+    address: "New Delhi",
+  }),
+  sampleItem("visitor", { type: "location", latitude: 28.6, longitude: 77.2, name: null, address: null }),
+);
+const departments: Question = {
+  kind: "list",
+  button: "Departments",
+  sections: [
+    { title: "Before you buy", options: [{ id: "sales", title: "Sales", description: "Plans and pricing" }] },
+    { title: "After you bought", options: options("Support", "Returns") },
+  ],
+};
+const dates: Question = {
+  kind: "date_picker",
+  timeZone: "Asia/Kolkata",
+  dates: ["2027-01-07", "2027-01-08", "2027-02-01"].map((date) => ({ id: date, title: `Date ${date}`, date })),
+};
+export const Choices: Story = types(
+  ask("Choose a plan", { kind: "button", options: options("Pro", "Basic", "Talk to a person") }),
+  ask("Which department?", departments),
+  ask("When may we call you?", dates),
+  ask("How was your experience?", { kind: "csat", options: options("Bad", "Poor", "Fair", "Good", "Excellent") }),
+);
+export const ChoicesMade: Story = types(
+  ask("Choose a plan", { kind: "button", options: options("Pro", "Basic") }, "Pro"),
+  sampleItem("visitor", { type: "reply", kind: "button_reply", optionId: "Pro", title: "Pro" }),
+  ask("Which department?", departments, "sales"),
+  ask("When may we call you?", dates, "2027-01-08"),
+  ask("How was your experience?", { kind: "csat", options: options("Poor", "Good", "Excellent") }, "Good"),
+);
+export const LinksAndUnknown: Story = {
+  ...types(
+    sampleItem("business", {
+      type: "link",
+      label: "View plans",
+      url: "https://example.com/plans",
+      header: null,
+      body: "Explore plans",
+      footer: "Prices without tax",
+    }),
+    sampleItem("business", { type: "unknown" }),
+  ),
+  name: "A link button, and an unknown type",
+};
+export const PhoneChoices: Story = { ...Choices, globals: phone };
+export const RightToLeftFiles: Story = {
+  args: { ...Documents.args, settings: "arabic", direction: "rtl" },
+};
+export const Uploads: Story = {
+  args: {
+    ...chat({ capabilities: able }).args,
+    media: {
+      uploads: {
+        items: [
+          sampleUpload({ state: "uploading", progress: 0.4, caption: "Project brief" }),
+          sampleUpload({ name: "photo.jpg", kind: "image", state: "checking", progress: 1 }),
+          sampleUpload({ name: "clip.mp4", kind: "video" }),
+          sampleUpload({ name: "plan.docx", state: "failed", failure: "NETWORK", canRetry: true }),
+          sampleUpload({ name: "secret.pdf", state: "failed", failure: "FILE_ENCRYPTED" }),
+        ],
+        unsent: 2,
+      },
+    },
+  },
+};
+const recorder = (voice: VoiceState): Story => ({
+  args: { ...chat({ capabilities: able }).args, media: { voice } },
+});
+export const Recording: Story = recorder({ phase: "recording", startedAt: Date.now(), endsAt: Date.now() + 300_000 });
+export const RecordingToSend: Story = recorder({
+  phase: "preview",
+  url: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=",
+  durationMs: 7200,
+  stoppedBy: "visitor",
+});
 export const Unread: Story = {
   args: { state: "closed", conversation: { phase: "active", items: talk, unreadCount: 120 } },
 };

@@ -10,12 +10,13 @@ import { FakeApi } from "../webchat/fake-api.ts";
 export const API = "https://api.easysocial.in";
 export const WIDGET_KEY = "wc_test";
 export const TURNSTILE = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+const STORAGE = "https://storage.example.com";
 const PROOF = "https://challenges.cloudflare.com/proof";
 const HEADERS = ["authorization", "x-widget-key", "content-type"];
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-headers": "Authorization, X-Widget-Key, Content-Type",
-  "access-control-allow-methods": "GET, POST, DELETE",
+  "access-control-allow-headers": "Authorization, X-Widget-Key, Content-Type, x-goog-content-length-range",
+  "access-control-allow-methods": "GET, POST, PUT, DELETE",
 };
 
 export class Network {
@@ -26,6 +27,8 @@ export class Network {
   socketsWork = true;
   /** What Turnstile says: a proof, or an error. */
   verification: "passes" | "fails" | "is slow" = "passes";
+  /** The storage answers once this is settled. */
+  storage: Promise<unknown> = Promise.resolve();
   #lost: { route: string; what: "request" | "response" }[] = [];
   #sockets = new Set<() => void>();
 
@@ -59,13 +62,14 @@ export class Network {
       return route.fulfill({ headers: CORS, json: this.#prove() });
     }
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    if (url.origin === STORAGE && this.isUp) return this.#store(route);
     if (!url.pathname.startsWith("/api/v1/webchat/") || !this.isUp) return route.abort("connectionrefused");
     const name = `${method} ${url.pathname.replace("/api/v1/webchat", "")}`;
     const index = this.#lost.findIndex((lost) => lost.route === name);
     const lost = index === -1 ? null : this.#lost.splice(index, 1)[0]!.what;
     if (lost === "request") return route.abort("connectionreset");
     const headers = await request.allHeaders();
-    const { status, body } = this.api.handle({
+    const { status, body, file } = this.api.handle({
       method,
       path: url.pathname + url.search,
       headers: Object.fromEntries(HEADERS.flatMap((header) => (headers[header] ? [[header, headers[header]]] : []))),
@@ -73,8 +77,23 @@ export class Network {
       ...(request.postData() ? { body: request.postDataJSON() as unknown } : {}),
     });
     if (lost === "response") return route.abort("connectionreset");
+    if (file) {
+      const answer = { headers: { ...CORS, "content-type": file.type }, body: Buffer.from(file.content, "latin1") };
+      return route.fulfill(answer).catch(() => {});
+    }
     // The page may have gone meanwhile
     return route.fulfill({ status, headers: CORS, json: body }).catch(() => {});
+  }
+
+  /** The direct transfer of a file. transfer.spec.ts does it with a real server. */
+  async #store(route: Route): Promise<unknown> {
+    const { files } = this.api;
+    const url = route.request().url();
+    const headers = files.uploads.find((upload) => upload.url === url)?.headers ?? {};
+    const body = route.request().postDataBuffer() ?? Buffer.alloc(0);
+    await this.storage;
+    const status = files.put(url, headers, body.length, body.toString("latin1"));
+    return route.fulfill({ status, headers: CORS }).catch(() => {});
   }
 
   /** Socket.IO over a web socket: packets of Engine.IO 4 (first digit) and Socket.IO 5 (second digit). */

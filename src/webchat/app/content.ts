@@ -1,90 +1,117 @@
 /**
- * How each kind of message looks inside its bubble: one entry of `RENDERERS` per type of `Content`. This is the only
+ * How each kind of message looks inside its bubble: one entry of the renderers per type of `Content`. This is the only
  * place that turns message content into elements.
  */
 import { h } from "../../core/dom";
-import type { ChatItem } from "../conversation";
-import type { Media } from "../conversation/message";
+import type { Actions } from "../actions";
+import { choiceTitle, safeLink } from "../actions";
+import type { ChatItem, ConversationState } from "../conversation";
+import { FILE_PATH, MIC_PATH, PHOTO_PATH, PLAY_PATH } from "../icons";
+import type { Files } from "../media";
 import { APP_TEXT } from "../strings";
-import { formatted, link } from "./format";
+import { captionOf, createAttachments } from "./attachment";
+import { formatted } from "./format";
+import type { Overlay } from "./overlay";
+import { locationCard } from "./place";
+import { createPrompt } from "./prompt";
+import type { Shown } from "./shown";
+import { glyph, newTabNote } from "./ui";
 
-export type ShownContent = ChatItem["content"];
+type ShownContent = ChatItem["content"];
 type Type = ShownContent["type"];
 /** The content of one type. Some of them share a shape, which `Extract` does not take apart. */
 type Of<T extends Type, C = ShownContent> = C extends { type: Type } ? (T extends C["type"] ? C : never) : never;
-type Renderer<T extends Type> = (content: Of<T>) => Node[];
+type Renderer<T extends Type> = (content: Of<T>, item: ChatItem) => Shown;
 
-const line = (text: string | null | undefined): Node[] => (text ? [h("p", {}, formatted(text))] : []);
+export interface ContentOptions {
+  files: Files;
+  actions: Pick<Actions, "choice" | "choose">;
+  /** For a picture on the whole screen. */
+  viewer: Overlay;
+  /** For a list or a calendar, over the chat. */
+  sheet: Overlay;
+  getState(): Pick<ConversationState, "items">;
+  say(text: string): void;
+}
 
-/** Names a file. #2858 (W3) shows the file itself. */
-const file = (label: string, { caption, available, filename }: Media): Node[] => [
-  h("p", {
-    className: "kind",
-    text: `${label}${filename ? `: ${filename}` : ""}${available ? "" : ` (${APP_TEXT.removed})`}`,
-  }),
-  ...line(caption),
-];
+const line = (text: string | null | undefined, className = ""): Node[] =>
+  text ? [h("p", { className, attrs: { dir: "auto" } }, formatted(text))] : [];
+const words = (text: string): Shown => ({ nodes: [document.createTextNode(text)] });
 
-/** The question and its answers as a list to read. #2858 (W3) makes them a choice; typing an answer works already. */
-const prompt = ({ header, body, footer, question }: Of<"prompt">): Node[] => {
-  const options =
-    question.kind === "list"
-      ? question.sections.flatMap((section) => section.options)
-      : question.kind === "date_picker"
-        ? question.dates
-        : question.options;
-  return [
-    ...line(header),
-    ...line(body),
-    h(
-      "ul",
-      {},
-      options.map(({ title }) => h("li", { text: title, attrs: { dir: "auto" } })),
-    ),
-    ...line(footer),
-  ];
-};
-
-const outgoingLabel = ({ submission }: Of<"outgoing">): string => {
-  switch (submission.type) {
-    case "text":
-      return submission.text.body;
-    case "reaction":
-      return submission.reaction.emoji;
-    case "interactive":
-      return "…";
-    case "audio":
-      return submission.audio.voice ? APP_TEXT.voice : APP_TEXT.audio;
-    default:
-      return APP_TEXT[submission.type];
-  }
-};
-
-const RENDERERS: { [T in Type]: Renderer<T> } = {
-  text: ({ text }) => formatted(text),
-  image: ({ media }) => file(APP_TEXT.image, media),
-  video: ({ media }) => file(APP_TEXT.video, media),
-  audio: ({ media }) => file(media.voice ? APP_TEXT.voice : APP_TEXT.audio, media),
-  document: ({ media }) => file(APP_TEXT.document, media),
-  location: ({ latitude, longitude, name, address }) => [
-    h("p", { className: "kind", text: name ? `${APP_TEXT.location}: ${name}` : APP_TEXT.location }),
-    h("p", { text: address ?? `${latitude}, ${longitude}` }),
+/** A file whose message is on its way. The file itself comes with the accepted message. */
+const sentFile = (label: string, path: string, caption?: string, name?: string): Shown => ({
+  nodes: [
+    h("div", { className: "file", attrs: { lang: "en" } }, [
+      h("span", { className: "file-icon" }, [glyph(path)]),
+      h("span", { className: "file-name", attrs: { dir: "auto" }, text: name ?? label }),
+    ]),
+    ...captionOf(caption),
   ],
-  prompt,
-  link: ({ header, body, footer, label, url }) => [
-    ...line(header),
-    ...line(body),
-    h("p", {}, [link(url, label) ?? document.createTextNode(label)]),
-    ...line(footer),
-  ],
-  reply: ({ title }) => [document.createTextNode(title)],
-  /** Something else than a text on its way. */
-  outgoing: (content) => [document.createTextNode(outgoingLabel(content))],
-  unknown: () => {
-    console.warn("[Web chat] A message has a type that this version cannot show.");
-    return [document.createTextNode(APP_TEXT.unknown)];
-  },
-};
+});
 
-export const renderContent = (content: ShownContent): Node[] =>
-  (RENDERERS[content.type] as (content: ShownContent) => Node[])(content);
+/** @returns draws a message, whatever its type */
+export const createContent = (options: ContentOptions): ((item: ChatItem) => Shown) => {
+  const attachments = createAttachments(options);
+
+  const outgoing: Renderer<"outgoing"> = ({ submission }, item) => {
+    switch (submission.type) {
+      case "text":
+        return { nodes: formatted(submission.text.body) };
+      case "reaction":
+        return words(submission.reaction.emoji);
+      case "interactive":
+        return words(choiceTitle(options.getState() as ConversationState, item) ?? APP_TEXT.answer);
+      case "image":
+        return sentFile(APP_TEXT.image, PHOTO_PATH, submission.image.caption);
+      case "video":
+        return sentFile(APP_TEXT.video, PLAY_PATH, submission.video.caption);
+      case "audio":
+        return submission.audio.voice ? sentFile(APP_TEXT.voice, MIC_PATH) : sentFile(APP_TEXT.audio, PLAY_PATH);
+      case "document":
+        return sentFile(APP_TEXT.document, FILE_PATH, submission.document.caption, submission.document.filename);
+      case "location":
+        return { nodes: locationCard(submission.location) };
+    }
+  };
+
+  const renderers: { [T in Type]: Renderer<T> } = {
+    text: ({ text }) => ({ nodes: formatted(text) }),
+    image: ({ media }) => attachments.image(media),
+    video: ({ media }) => attachments.video(media),
+    audio: ({ media }) => attachments.audio(media),
+    document: ({ media }) => attachments.document(media),
+    location: (place) => ({
+      nodes: locationCard(place),
+      heard: [APP_TEXT.location, place.name, place.address].filter(Boolean).join(": "),
+    }),
+    prompt: (content, item) => createPrompt(item, content, options),
+    link({ header, body, footer, label, url }) {
+      const href = safeLink(url);
+      const attrs = { dir: "auto" };
+      const text = h("span", { attrs, text: label });
+      const link = href
+        ? h("a", { className: "option", attrs: { href, target: "_blank", rel: "noopener noreferrer" } }, [
+            text,
+            newTabNote(),
+          ])
+        : h("p", {}, [text]);
+      return { nodes: [...line(header, "prompt-header"), ...line(body), link, ...line(footer, "prompt-footer")] };
+    },
+    reply: ({ title }) => words(title),
+    outgoing,
+    unknown() {
+      console.warn("[Web chat] A message has a type that this version cannot show.");
+      return words(APP_TEXT.unknown);
+    },
+  };
+
+  return (item) => {
+    try {
+      return (renderers[item.content.type] as Renderer<Type>)(item.content as never, item);
+    } catch (error) {
+      // One message that cannot be drawn must not take the others with it
+      console.error("[Web chat]", error);
+      return words(APP_TEXT.unknown);
+    }
+  };
+};

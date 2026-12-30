@@ -1,10 +1,13 @@
 /** Web chat app: built to webchat/v1/app.js, an ES module that the loader imports when the Visitor opens the chat. */
 import type { WebChatApp, WebChatFrame } from "../app-interface";
 import { readSettings } from "../contract";
+import { readFeatures } from "../contract/features";
 import { readScope } from "../contract/visitor";
 import { createConversation } from "../conversation";
 import { browserPorts } from "../conversation/browser";
 import { findLoaderScript, readEmbed } from "../loader/embed";
+import { createMedia } from "../media";
+import { browserMediaPorts } from "../media/browser";
 import { mountPanel } from "./panel";
 import { createSound } from "./sound";
 
@@ -22,11 +25,14 @@ export const mountV1: WebChatApp["mountV1"] = (frame) => {
   if (!settings) throw new Error("Web chat is not enabled");
   const embed = embedOf(frame);
   const sound = createSound();
+  const ports = browserPorts(embed);
   const conversation = createConversation({
     ...embed,
     scope: readScope(frame.settings),
-    ports: browserPorts(embed),
+    ports,
     onAlert: sound.play,
   });
-  return mountPanel(frame, settings, conversation, sound);
+  const features = readFeatures(frame.settings);
+  const media = createMedia({ ...embed, chat: conversation, features, ports: browserMediaPorts(ports) });
+  return mountPanel(frame, settings, conversation, sound, { media, features, geolocation: navigator.geolocation });
 };

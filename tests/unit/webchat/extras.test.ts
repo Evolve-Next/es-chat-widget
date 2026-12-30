@@ -1,0 +1,545 @@
+/** Files, voice notes, choices, dates, locations and reactions on the screen, with everything behind them standing still. */
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { mountPanel } from "../../../src/webchat/app/panel";
+import { readSettings } from "../../../src/webchat/contract";
+import type { Features } from "../../../src/webchat/contract/features";
+import { wireFixtures } from "../../../src/webchat/contract/fixtures";
+import type { ChatItem, Conversation, ConversationState } from "../../../src/webchat/conversation";
+import type { Content, Media, Question } from "../../../src/webchat/conversation/message";
+import type { SampleConversation } from "../../../src/webchat/dev/sample-conversation";
+import { sampleConversation, sampleItem } from "../../../src/webchat/dev/sample-conversation";
+import type { SampleMedia } from "../../../src/webchat/dev/sample-media";
+import { ALL_FEATURES, sampleMedia, sampleUpload } from "../../../src/webchat/dev/sample-media";
+import { World } from "../../webchat/world";
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+afterEach(() => {
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
+});
+
+const ALLOWED = { canStart: true, canSend: true, canUpload: true, canReact: true, canSubmitCsat: true };
+
+const mount = async <C extends Conversation>(
+  conversation: C,
+  media: SampleMedia = sampleMedia(),
+  {
+    features = {},
+    geolocation,
+  }: { features?: Partial<Features>; geolocation?: Pick<Geolocation, "getCurrentPosition"> } = {},
+) => {
+  const element = document.createElement("div");
+  document.body.append(element);
+  const container = document.createElement("div");
+  element.attachShadow({ mode: "open" }).append(container);
+  const frame = {
+    container,
+    addStyles: () => {},
+    settings: wireFixtures.default,
+    requestClose: vi.fn(),
+    remove: vi.fn(),
+  };
+  const sound = { allow() {}, play() {}, isMuted: () => false, setMuted() {} };
+  const panel = mountPanel(frame, readSettings(frame.settings)!, conversation, sound, {
+    media,
+    features: { ...ALL_FEATURES, ...features },
+    geolocation,
+  });
+  panel.open(true);
+  await settle();
+  const visible = (node: Element) => !node.closest("[hidden]");
+  const all = (selector: string) => [...container.querySelectorAll<HTMLElement>(selector)].filter(visible);
+  const find = (selector: string) => all(selector)[0] ?? null;
+  /** By its accessible name. */
+  const button = (name: string | RegExp) =>
+    all("button").find((each) => {
+      const label = each.getAttribute("aria-label") ?? each.textContent ?? "";
+      return typeof name === "string" ? label === name : name.test(label);
+    });
+  const press = (key: string) => {
+    const target = element.shadowRoot!.activeElement ?? container;
+    const event = new KeyboardEvent("keydown", { key, cancelable: true, bubbles: true, composed: true });
+    target.addEventListener("keydown", (dispatched) => panel.handleKey(dispatched as KeyboardEvent), { once: true });
+    target.dispatchEvent(event);
+  };
+  return {
+    container,
+    all,
+    find,
+    button,
+    press,
+    panel,
+    frame,
+    media,
+    conversation,
+    said: () => [...container.querySelectorAll("[aria-live=polite] p")].map((line) => line.textContent),
+    active: () => element.shadowRoot!.activeElement as HTMLElement | null,
+  };
+};
+
+const active = (items: ChatItem[], more: Partial<ConversationState> = {}): SampleConversation =>
+  sampleConversation({ phase: "active", connection: "live", capabilities: ALLOWED, items, ...more });
+
+const file = (more: Partial<Media> = {}): Media => ({
+  id: "file",
+  mimeType: null,
+  filename: null,
+  size: null,
+  available: true,
+  caption: null,
+  voice: false,
+  durationSeconds: null,
+  width: null,
+  height: null,
+  previewId: null,
+  ...more,
+});
+const received = (content: Content, more: Partial<ChatItem> = {}) => sampleItem("business", content, more);
+const words = { header: null, body: "Which one?", footer: null };
+const ask = (question: Question, more: Partial<Extract<Content, { type: "prompt" }>> = {}): Content => ({
+  type: "prompt",
+  question,
+  state: "open",
+  selectedOptionId: null,
+  ...words,
+  ...more,
+});
+const options = (...titles: string[]) => titles.map((title) => ({ id: title.toLowerCase(), title }));
+
+/** Everything counts as in view. */
+const inView = () =>
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      #run: (entries: { isIntersecting: boolean }[]) => void;
+      constructor(run: (entries: { isIntersecting: boolean }[]) => void) {
+        this.#run = run;
+      }
+      observe() {
+        this.#run([{ isIntersecting: true }]);
+      }
+      disconnect() {}
+    },
+  );
+
+describe("received files", () => {
+  it("asks for the small image only, and for the picture itself when it is opened", async () => {
+    inView();
+    const media = sampleMedia({
+      small: { state: "ready", url: "blob:small", inline: "image", size: 1 },
+      large: { state: "ready", url: "blob:large", inline: "image", size: 1 },
+    });
+    const view = vi.spyOn(media.files, "view");
+    const item = received({ type: "image", media: file({ id: "large", previewId: "small", caption: "*Front* view" }) });
+    const { find, button, press, active: focus, container } = await mount(active([item]), media);
+    expect(view.mock.calls.map(([{ id }]) => id)).toEqual(["small"]);
+    expect(find(".caption strong")!.textContent).toBe("Front");
+    const opener = button(/^View photo/)!;
+    opener.focus();
+    opener.click();
+    expect(find(".viewer img")!.getAttribute("src")).toBe("blob:large");
+    expect(container.querySelector(".panel")!.hasAttribute("inert")).toBe(true);
+    // Escape closes the picture and not the chat
+    press("Escape");
+    expect(find(".viewer")).toBeNull();
+    expect(focus()).toBe(opener);
+    expect(container.querySelector(".panel")!.hasAttribute("inert")).toBe(false);
+  });
+
+  it("offers a picture that is none, and one without a small image, in another way", async () => {
+    inView();
+    const media = sampleMedia({
+      page: { state: "ready", url: "blob:page", inline: null, size: 1 },
+      small: { state: "unavailable" },
+    });
+    const { all, button } = await mount(
+      active([
+        received({ type: "image", media: file({ id: "page", filename: "evil.svg", mimeType: "image/svg+xml" }) }),
+        received({ type: "image", media: file({ id: "large", previewId: "small" }) }),
+      ]),
+      media,
+    );
+    expect(all("img")).toHaveLength(0);
+    expect(button("Download evil.svg.bin")).toBeDefined();
+    expect(button("View photo")).toBeDefined();
+  });
+
+  it("says when a file is gone, and lets the Visitor try one again that did not load", async () => {
+    inView();
+    const media = sampleMedia({ broken: { state: "failed" } });
+    const { all, button, container } = await mount(
+      active([
+        received({ type: "video", media: file({ available: false, caption: "Demo" }) }),
+        received({ type: "image", media: file({ id: "broken" }) }),
+      ]),
+      media,
+    );
+    expect(all(".bubble").map((bubble) => bubble.textContent)).toContain("This attachment is no longer availableDemo");
+    expect(container.textContent).toContain("This attachment could not be loaded. Please try again.");
+    const again = button("Try again")!;
+    again.focus();
+    again.click();
+    expect(media.calls).toEqual(["retry file broken"]);
+    media.setFile("broken", { state: "unavailable" });
+    expect(all(".file-gone")).toHaveLength(2);
+  });
+
+  it("saves a document under a safe name, after one tap", async () => {
+    const clicks: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicks.push(`${this.download} ${this.getAttribute("href")}`);
+    });
+    const media = sampleMedia();
+    const document_ = file({ filename: "‮fdp.exe", mimeType: "application/pdf", size: 245_760 });
+    const { button, find } = await mount(active([received({ type: "document", media: document_ })]), media);
+    expect(find(".file-facts")!.textContent).toBe("PDF · 240 KB");
+    const download = button("Download fdp.exe.pdf")!;
+    download.click();
+    download.click();
+    expect(clicks).toEqual([]);
+    media.setFile("file", { state: "ready", url: "blob:brief", inline: null, size: 1 });
+    expect(clicks).toEqual(["fdp.exe.pdf blob:brief"]);
+    download.click();
+    expect(clicks).toHaveLength(2);
+  });
+
+  it("loads a sound only when somebody wants to hear it", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const media = sampleMedia();
+    const view = vi.spyOn(media.files, "view");
+    const { button, find } = await mount(
+      active([received({ type: "audio", media: file({ voice: true, durationSeconds: 7.2 }) })]),
+      media,
+    );
+    expect(view).not.toHaveBeenCalled();
+    expect(find(".time")!.textContent).toBe("0:07");
+    button("Play: Voice message")!.click();
+    expect(view).toHaveBeenCalledTimes(1);
+    expect(button("Pause: Voice message")).toBeDefined();
+    media.setFile("file", { state: "failed" });
+    expect(find(".file-problem")!.textContent).toContain("could not be loaded");
+    button("Play: Voice message")!.click();
+    expect(media.calls).toEqual(["retry file file"]);
+  });
+
+  it("shows a place on a drawn map, and asks nobody for a real one", async () => {
+    const place = { latitude: 28.6129, longitude: 77.2295, name: "India Gate", address: "New Delhi" };
+    const { find, container } = await mount(active([received({ type: "location", ...place })]));
+    expect(find(".bubble a")!.getAttribute("href")).toBe(
+      "https://www.google.com/maps/search/?api=1&query=28.6129%2C77.2295",
+    );
+    expect(container.querySelector(".map img, iframe")).toBeNull();
+  });
+
+  it("a message that cannot be drawn leaves the others usable", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = received({ type: "location" } as unknown as Content);
+    const strange = received({ type: "hologram" } as unknown as Content);
+    const { all } = await mount(active([broken, strange, received({ type: "text", text: "Still here" })]));
+    expect(all(".message .bubble").map((bubble) => bubble.textContent)).toEqual([
+      "This message cannot be displayed. Please refresh the chat.",
+      "This message cannot be displayed. Please refresh the chat.",
+      "Still here",
+    ]);
+  });
+});
+
+describe("choices", () => {
+  it.each(["button", "csat"] as const)("%s: one tap answers, and the prompt stays with its answer", async (kind) => {
+    const item = received(ask({ kind, options: options("Pro", "Basic") }));
+    const conversation = active([item]);
+    const send = vi.spyOn(conversation, "send").mockReturnValue("key");
+    const { button, all, find } = await mount(conversation);
+    button("Basic")!.focus();
+    button("Basic")!.click();
+    const type = kind === "csat" ? "csat_reply" : "button_reply";
+    expect(send.mock.calls).toEqual([
+      [{ type: "interactive", reply_to: item.id, interactive: { type, [type]: { id: "basic" } } }],
+    ]);
+    const element = find(".option");
+    conversation.set({
+      items: [{ ...item, content: { ...item.content, state: "answered", selectedOptionId: "basic" } as Content }],
+    });
+    await settle();
+    expect(all(".option").map((each) => [each.textContent, each.getAttribute("aria-disabled")])).toEqual([
+      ["Pro", "true"],
+      ["Basic (chosen)", "true"],
+    ]);
+    // The same elements, so that focus stays
+    expect(find(".option")).toBe(element);
+    button("Pro")!.click();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(find("textarea")).not.toBeNull();
+  });
+
+  it("a list opens over the chat, and closes when another tab has answered", async () => {
+    const question: Question = {
+      kind: "list",
+      button: "Departments",
+      sections: [
+        { title: "Shop", options: [{ id: "sales", title: "Sales", description: "Plans and pricing" }] },
+        { title: null, options: options("Support") },
+      ],
+    };
+    const item = received(ask(question));
+    const conversation = active([item]);
+    const { button, find, all, press, active: focus, said } = await mount(conversation);
+    button("Departments")!.click();
+    expect(all(".row").map((row) => row.textContent)).toEqual(["SalesPlans and pricing", "Support"]);
+    expect(focus()).toBe(all(".row")[0]);
+    press("Escape");
+    expect(find(".chooser")).toBeNull();
+    expect(focus()!.textContent).toBe("Departments");
+    button("Departments")!.click();
+    conversation.set({
+      items: [{ ...item, content: { ...item.content, state: "answered", selectedOptionId: "sales" } as Content }],
+    });
+    await settle();
+    expect(find(".chooser")).toBeNull();
+    expect(find(".option.chosen")!.textContent).toBe("Sales (chosen)");
+    expect(said()).toContain("Answered in another tab: Sales");
+  });
+
+  it("the calendar offers the offered days only, by mouse and by keyboard", async () => {
+    const dates = ["2027-01-07", "2027-01-15", "2027-02-01"].map((date) => ({ id: date, title: `Day ${date}`, date }));
+    const item = received(ask({ kind: "date_picker", timeZone: "Asia/Kolkata", dates }));
+    const conversation = active([item]);
+    const send = vi.spyOn(conversation, "send").mockReturnValue("key");
+    const { button, all, press, active: focus, find } = await mount(conversation);
+    button("Choose a date")!.click();
+    expect(find(".month")!.textContent).toBe("January 2027");
+    expect(all(".day").map((day) => day.textContent)).toEqual(["7", "15"]);
+    expect(find(".zone")!.textContent).toBe("Dates in the time zone Asia/Kolkata");
+    // January 1st, 2027 is a Friday
+    expect(all("tbody tr")[0]!.textContent).toBe("12");
+    expect(focus()!.textContent).toBe("7");
+    press("ArrowDown");
+    expect(focus()!.textContent).toBe("15");
+    press("ArrowRight");
+    expect(find(".month")!.textContent).toBe("February 2027");
+    expect(focus()!.getAttribute("aria-label")).toBe("1, Day 2027-02-01");
+    press("ArrowRight");
+    press("ArrowUp");
+    expect(focus()!.textContent).toBe("15");
+    focus()!.click();
+    expect(send).toHaveBeenCalledWith({
+      type: "interactive",
+      reply_to: item.id,
+      interactive: { type: "date_reply", date_reply: { id: "2027-01-15" } },
+    });
+    expect(find(".chooser")).toBeNull();
+  });
+});
+
+describe("reactions", () => {
+  it("adds, replaces and removes, on messages of the business only", async () => {
+    const theirs = sampleItem("business", "Hi!");
+    const conversation = active([sampleItem("visitor", "Hello"), theirs]);
+    const send = vi.spyOn(conversation, "send").mockReturnValue("key");
+    const { button, all, active: focus, press, find, frame } = await mount(conversation);
+    expect(all(".react")).toHaveLength(1);
+    const opener = button("React")!;
+    opener.click();
+    expect(focus()!.textContent).toBe("👍");
+    press("ArrowRight");
+    expect(focus()!.textContent).toBe("❤️");
+    press("Escape");
+    expect(find(".emojis")).toBeNull();
+    expect(focus()).toBe(opener);
+    expect(frame.requestClose).not.toHaveBeenCalled();
+    opener.click();
+    button("Thumbs up")!.click();
+    expect(send).toHaveBeenLastCalledWith({ type: "reaction", reaction: { message_id: theirs.id, emoji: "👍" } });
+    conversation.set({});
+    await settle();
+    // At once, before the API knows
+    expect(find(".reaction")!.textContent).toContain("👍");
+  });
+
+  it("a reaction on its way is no line of the chat", async () => {
+    const theirs = sampleItem("business", "Hi!");
+    const reaction = { message_id: theirs.id!, emoji: "👍" };
+    const { all } = await mount(
+      active([
+        theirs,
+        sampleItem("visitor", { type: "outgoing", submission: { type: "reaction", reaction } } as never),
+      ]),
+    );
+    expect(all(".message")).toHaveLength(1);
+  });
+});
+
+describe("what the Visitor can send", () => {
+  it.each<[string, Partial<ConversationState>, Partial<Features>, boolean, (string | null)[], boolean]>([
+    ["nothing before the first message", { phase: "welcome", items: [] }, {}, false, [], false],
+    ["everything after it", {}, {}, true, ["Photo, video or file", "Location"], true],
+    ["no location when it is off", {}, { location: false }, true, ["Photo, video or file"], true],
+    ["no voice note when it is off", {}, { voice: false }, true, ["Photo, video or file", "Location"], false],
+    ["only a location when files are off", {}, {}, false, ["Location"], false],
+    ["nothing after the end", { ended: { reason: "expired", drafts: [] } }, {}, true, [], false],
+  ])("%s", async (_, state, features, isAllowed, items, hasMicrophone) => {
+    const conversation = active([sampleItem("visitor", "Hello")], state);
+    const media = sampleMedia({}, { uploads: { isAllowed } });
+    const { button, all } = await mount(conversation, media, { features });
+    expect(Boolean(button("Record a voice message"))).toBe(hasMicrophone);
+    button("Attach")?.click();
+    expect(all("#attach [role=menuitem]").map((item) => item.textContent)).toEqual(items);
+  });
+
+  const choose = (container: HTMLElement, files: File[]) => {
+    const input = container.querySelector<HTMLInputElement>("input[type=file]")!;
+    Object.defineProperty(input, "files", { configurable: true, value: files });
+    input.dispatchEvent(new Event("change"));
+  };
+  const pdf = (name: string) => new File(["x"], name, { type: "application/pdf" });
+
+  it("five files with captions, and why another one does not go", async () => {
+    const conversation = active([sampleItem("visitor", "Hello")]);
+    const { container, find, all, button, media, said } = await mount(conversation);
+    const add = vi.spyOn(media.uploads, "add");
+    button("Attach")!.click();
+    button("Photo, video or file")!.click();
+    choose(container, [pdf("a.pdf"), pdf("page.html"), pdf("b.pdf")]);
+    expect(find(".composer")).toBeNull();
+    expect(all(".picked li")).toHaveLength(2);
+    expect(find(".refused")!.textContent).toMatch(/^page\.htmlThis file type is not supported\./);
+    choose(container, ["c.pdf", "d.pdf", "e.pdf", "f.pdf"].map(pdf));
+    expect(all(".picked li")).toHaveLength(5);
+    expect(find(".refused")!.textContent).toBe("f.pdfYou can send up to 5 files at a time.");
+    expect(button("Add more files")).toBeUndefined();
+    button("Remove b.pdf")!.click();
+    const caption = find(".picked textarea") as HTMLTextAreaElement;
+    caption.value = "x".repeat(1025);
+    caption.dispatchEvent(new Event("input"));
+    button("Send 4 files")!.click();
+    expect(add).not.toHaveBeenCalled();
+    expect(said()).toContain("1 character too long");
+    caption.value = " Brief ";
+    caption.dispatchEvent(new Event("input"));
+    button("Send 4 files")!.click();
+    expect(add.mock.calls[0]![0].map(({ file: { name }, caption: text }) => [name, text])).toEqual([
+      ["a.pdf", "Brief"],
+      ["c.pdf", ""],
+      ["d.pdf", ""],
+      ["e.pdf", ""],
+    ]);
+    await settle();
+    expect(find(".composer")).not.toBeNull();
+    expect(all(".upload")).toHaveLength(4);
+  });
+
+  it("files switched off while they are picked: the draft of the text stays, and the Visitor hears why", async () => {
+    const conversation = active([sampleItem("visitor", "Hello")]);
+    const { container, find, button, media, all } = await mount(conversation);
+    (find("textarea") as HTMLTextAreaElement).value = "My draft";
+    button("Attach")!.click();
+    button("Photo, video or file")!.click();
+    choose(container, [pdf("a.pdf")]);
+    media.setUploads({ isAllowed: false });
+    conversation.set({});
+    await settle();
+    expect(find(".tray")).toBeNull();
+    expect((find("textarea") as HTMLTextAreaElement).value).toBe("My draft");
+    expect(find(".problem")!.textContent).toBe("File sharing is off. You can still send text messages.");
+    button("Close this note")!.click();
+    expect(find(".problem")).toBeNull();
+    button("Attach")!.click();
+    expect(all("#attach [role=menuitem]").map((item) => item.textContent)).toEqual(["Location"]);
+  });
+
+  it("each file has its own progress, retry and cancel", async () => {
+    const waiting = sampleUpload({ name: "a.pdf" });
+    const failed = sampleUpload({ name: "b.pdf", state: "failed", failure: "NETWORK", canRetry: true });
+    const final = sampleUpload({ name: "c.pdf", state: "failed", failure: "FILE_ENCRYPTED" });
+    const media = sampleMedia({}, { uploads: { items: [waiting, failed, final] } });
+    const { all, button, find, said } = await mount(active([sampleItem("visitor", "Hello")]), media);
+    expect(all(".upload")).toHaveLength(3);
+    expect(all(".upload")[2]!.textContent).toContain("protected with a password");
+    expect(button("Try again: c.pdf")).toBeUndefined();
+    button("Try again: b.pdf")!.click();
+    button("Remove: c.pdf")!.click();
+    expect(media.calls).toEqual([`retry upload ${failed.key}`, `cancel ${final.key}`]);
+    media.setUploads({ items: [{ ...waiting, state: "uploading", progress: 0.4 }, failed] });
+    expect(find("[role=progressbar]")!.getAttribute("aria-valuenow")).toBe("40");
+    expect(find(".upload .status")!.textContent).toBe("Uploading 40%");
+    media.setUploads({ items: [{ ...waiting, state: "checking", progress: 1 }, failed] });
+    expect(find(".upload .status")!.textContent).toBe("Checking file…");
+    expect(said()).toContain("Checking file…");
+    media.setUploads({ items: [], unsent: 2 });
+    await settle();
+    expect(find(".unsent p")!.textContent).toBe("2 files were not sent.");
+    button("OK")!.click();
+    expect(find(".unsent")).toBeNull();
+  });
+
+  it("a voice note: record, stop, listen, and discard or send", async () => {
+    const media = sampleMedia();
+    const { button, find, active: focus } = await mount(active([sampleItem("visitor", "Hello")]), media);
+    button("Record a voice message")!.focus();
+    button("Record a voice message")!.click();
+    expect(media.calls).toEqual(["record"]);
+    media.setVoice({ phase: "asking" });
+    expect(find(".composer")).toBeNull();
+    expect(focus()!.textContent).toBe("Cancel");
+    media.setVoice({ phase: "recording", startedAt: Date.now(), endsAt: Date.now() + 300_000 });
+    expect(find(".recorder")!.textContent).toContain("0:00 / 5:00");
+    expect(focus()!.textContent).toBe("Stop");
+    focus()!.click();
+    media.setVoice({ phase: "preview", url: "blob:voice", durationMs: 7200, stoppedBy: "limit" });
+    expect(find(".recorder")!.textContent).toContain("longest length");
+    // Not on "Send": Enter held down on "Stop" would send it
+    expect(focus()!.getAttribute("aria-label")).toBe("Play: Voice message");
+    button("Send")!.click();
+    expect(media.calls).toEqual(["record", "stop", "send voice"]);
+    expect(find(".composer")).not.toBeNull();
+    media.setVoice({ phase: "refused", reason: "denied" });
+    expect(find(".problem")!.textContent).toContain("The microphone is blocked.");
+    expect(find("textarea")).not.toBeNull();
+  });
+
+  it("a location goes only after the Visitor has seen and confirmed it", async () => {
+    let answer: PositionCallback = () => {};
+    const geolocation = { getCurrentPosition: vi.fn((done: PositionCallback) => void (answer = done)) };
+    const world = new World();
+    const { chat } = world.tab();
+    const { button, find } = await mount(chat, sampleMedia(), { geolocation });
+    chat.send("Hello");
+    await world.advance(1000);
+    await settle();
+    expect(geolocation.getCurrentPosition).not.toHaveBeenCalled();
+    button("Attach")!.click();
+    button("Location")!.click();
+    answer({ coords: { latitude: 28.6129, longitude: 77.2295 } } as GeolocationPosition);
+    await world.advance(1000);
+    expect(find(".location-sheet")!.textContent).toContain("28.6129, 77.2295");
+    expect(world.api.lead.messages).toHaveLength(1);
+    const name = find(".location-sheet textarea") as HTMLTextAreaElement;
+    name.value = "India Gate";
+    button("Send location")!.click();
+    await world.advance(1000);
+    await settle();
+    expect(world.api.lead.messages[1]).toMatchObject({
+      location: { latitude: 28.6129, longitude: 77.2295, name: "India Gate" },
+    });
+    expect(find(".location-sheet")).toBeNull();
+    expect(world.api.violations).toEqual([]);
+  });
+
+  it("minimising closes what is in front, and ends nothing that was begun", async () => {
+    const media = sampleMedia(
+      {},
+      { voice: { phase: "preview", url: "blob:v", durationMs: 1000, stoppedBy: "visitor" } },
+    );
+    const item = received(ask({ kind: "list", button: "Pick", sections: [{ title: null, options: options("A") }] }));
+    const { panel, button, find } = await mount(active([item]), media);
+    button("Pick")!.click();
+    panel.hide();
+    panel.open(false);
+    await settle();
+    expect(find(".chooser")).toBeNull();
+    expect(media.voice.getState().phase).toBe("preview");
+    panel.unmount!();
+    expect(media.calls).toEqual(["destroy"]);
+  });
+});

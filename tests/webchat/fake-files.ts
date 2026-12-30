@@ -21,6 +21,8 @@ export interface FakeUpload {
   completedAt: number;
   mediaId: string;
   isAttached: boolean;
+  /** The bytes, for a test that looks at them. */
+  content?: string;
 }
 
 interface StoredFile {
@@ -90,7 +92,7 @@ export class FakeFiles {
   }
 
   /** A browser writes to `url`. @returns the HTTP status */
-  put(url: string, headers: Record<string, string>, size: number): number {
+  put(url: string, headers: Record<string, string>, size: number, content?: string): number {
     const upload = this.uploads.find((candidate) => candidate.url === url);
     if (!upload) {
       this.#violations.push(`PUT ${url}: unknown address`);
@@ -103,6 +105,7 @@ export class FakeFiles {
     if (size > upload.size) return 400;
     if (this.isWriteOnce && upload.isStored) return 412;
     upload.isStored = true;
+    if (content !== undefined) upload.content = content;
     return 200;
   }
 
@@ -112,7 +115,7 @@ export class FakeFiles {
     if (!lead.business.takesUploads) return "UPLOADS_DISABLED";
     if (upload?.state !== "ready" || upload.isAttached) return "FILE_NOT_FOUND";
     upload.isAttached = true;
-    this.#files.set(upload.mediaId, { lead, type: upload.type, content: upload.name });
+    this.#files.set(upload.mediaId, { lead, type: upload.type, content: upload.content ?? upload.name });
     return { ...content, mime_type: upload.type, filename: upload.name, size: upload.size };
   }
 

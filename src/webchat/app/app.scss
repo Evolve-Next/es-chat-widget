@@ -1,15 +1,7 @@
+@use "look" as *;
+
 // The open chat, inside the shadow root next to loader.scss. Units are px: the page decides what a rem is.
 // `content` twice: the second one, with what a screen reader says instead (nothing), is unknown to older browsers.
-$phone: "(max-width: 480px), (max-height: 480px)"; // same as PHONE_QUERY
-$line: #d1d5db;
-$muted: #4b5563;
-
-@mixin focus-ring($colour: #111827) {
-  &:focus-visible {
-    outline: 2px solid $colour;
-    outline-offset: 2px;
-  }
-}
 
 .panel {
   position: fixed;

@@ -1,0 +1,11 @@
+// What the style sheets of the open chat share.
+$phone: "(max-width: 480px), (max-height: 480px)"; // same as PHONE_QUERY
+$line: #d1d5db;
+$muted: #4b5563;
+
+@mixin focus-ring($colour: #111827) {
+  &:focus-visible {
+    outline: 2px solid $colour;
+    outline-offset: 2px;
+  }
+}

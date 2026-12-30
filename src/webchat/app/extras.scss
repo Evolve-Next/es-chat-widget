@@ -1,0 +1,930 @@
+// Files, voice notes, choices, dates, locations and reactions. Beside app.scss, with the same rules.
+@use "look" as *;
+
+$own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .zone, .choice-notice, .month, .problem span, .unsent p, .caption-label";
+
+#{$own-text} {
+  unicode-bidi: plaintext;
+}
+
+.line {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+
+  .business > & {
+    width: 100%;
+  }
+
+  .bubble {
+    min-width: 0;
+  }
+
+  // Room for the button beside it
+  .business > & .bubble {
+    max-width: min(85%, calc(100% - 44px));
+  }
+}
+
+.visitor > .line {
+  justify-content: flex-end;
+}
+
+// A file in a message or in the list of files to send: always dark on white, whatever colour the bubble has
+.file {
+  width: 236px;
+  max-width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 8px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: #fff;
+  color: #111827;
+
+  [dir="rtl"] & {
+    padding: 4px 8px 4px 4px;
+  }
+}
+
+.file-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #f1f3f6;
+  color: var(--accent);
+
+  svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.file-words {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.file-name {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.file-facts {
+  color: $muted;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.bubble .file-gone,
+.file-gone {
+  position: relative;
+  margin: 0;
+  font-style: italic;
+
+  p {
+    margin: 0;
+  }
+
+  .text-button {
+    min-height: 44px;
+    color: inherit;
+  }
+}
+
+.bubble .file-problem {
+  margin: 4px 0 0;
+  font-weight: 500;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.bubble .caption {
+  margin-top: 6px;
+}
+
+.busy {
+  opacity: 0.6;
+  animation: wait 1s ease-in-out infinite alternate;
+}
+
+// Pictures and videos. The space is there from the start, so nothing jumps when they come
+.picture {
+  position: relative;
+  width: 240px;
+  max-width: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #e5e7eb;
+  color: #111827;
+
+  .file-gone {
+    padding: 8px;
+    text-align: center;
+  }
+
+  &.busy {
+    opacity: 1;
+  }
+
+  video {
+    width: 100%;
+    height: 100%;
+    display: block;
+    background: #000;
+  }
+}
+
+.picture-open {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: $muted;
+
+  > svg {
+    width: 48px;
+    height: 48px;
+  }
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 9px;
+  }
+
+  // Inside, as the edge cuts what is outside: dark on light and light on dark
+  &:focus-visible {
+    outline: 3px solid #111827;
+    outline-offset: -4px;
+    box-shadow: inset 0 0 0 7px #fff;
+  }
+
+  &:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 3px solid #fff;
+    border-radius: 9px;
+    outline: 3px solid #111827;
+    outline-offset: -6px;
+  }
+}
+
+.play-sign {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #111827;
+  color: #fff;
+
+  svg {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+.length {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline-end: 8px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #111827;
+  color: #fff;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+// Sound
+
+.sound {
+  display: block;
+  padding: 4px 8px 4px 4px;
+
+  .file-name {
+    padding: 4px 4px 0 8px;
+  }
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  // The slider goes from left to right in every language, as a recording does
+  direction: ltr;
+
+  .time {
+    flex: none;
+    min-width: 32px;
+    color: $muted;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.play {
+  color: var(--accent);
+}
+
+.seek {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+
+  @include focus-ring;
+
+  &:focus-visible {
+    outline-offset: -4px;
+    border-radius: 8px;
+  }
+}
+
+// Places
+
+.map {
+  position: relative;
+  width: 236px;
+  max-width: 100%;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  border: 1px solid $line;
+  border-radius: 10px;
+  // Drawn: blocks of houses and streets
+  background:
+    linear-gradient(115deg, transparent 46%, #fff 46% 52%, transparent 52%),
+    repeating-linear-gradient(0deg, transparent 0 26px, #fff 26px 30px),
+    repeating-linear-gradient(90deg, transparent 0 40px, #fff 40px 44px), #dbe7dc;
+  color: #b91c1c;
+
+  svg {
+    width: 36px;
+    height: 36px;
+    translate: 0 -10px;
+  }
+}
+
+.bubble .map + p {
+  margin-top: 6px;
+}
+
+// Choices
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+
+  &.csat {
+    flex-flow: row wrap;
+  }
+}
+
+.option,
+.bubble a.option,
+.bubble p.option {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--accent);
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+
+  @include focus-ring;
+
+  &:focus-visible {
+    outline-color: currentcolor;
+  }
+
+  &[aria-disabled="true"] {
+    border-color: $line;
+    color: $muted;
+    cursor: default;
+  }
+
+  &.chosen {
+    border-color: transparent;
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+
+  &:not([aria-disabled="true"], .chosen):hover {
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+}
+
+// Its edge is seen on a bubble of the same colour too
+.bubble .option.chosen {
+  box-shadow: 0 0 0 1px #fff;
+}
+
+.bubble a.option {
+  display: flex;
+  margin-top: 8px;
+}
+
+.bubble .choice-notice {
+  margin-top: 8px;
+  font-weight: 500;
+}
+
+.bubble .prompt-header {
+  font-weight: 700;
+}
+
+.bubble .prompt-footer {
+  font-size: 13px;
+}
+
+// Reactions
+
+.react {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #6b7280;
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  &:hover,
+  &[aria-expanded="true"] {
+    color: #111827;
+  }
+
+  @include focus-ring;
+
+  &:focus-visible {
+    outline-offset: -6px;
+  }
+}
+
+.emojis {
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  margin-block: 4px;
+  padding: 2px;
+  border: 1px solid $line;
+  border-radius: 25px;
+  background: #fff;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 14%);
+}
+
+.emoji {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+
+  &:hover {
+    background: #f1f3f6;
+  }
+
+  &[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: #e5e7eb;
+  }
+
+  @include focus-ring;
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+// Files on their way
+
+.uploads {
+  display: grid;
+  gap: 10px;
+
+  .messages:empty {
+    display: none;
+  }
+}
+
+.progress {
+  height: 6px;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid currentcolor;
+  border-radius: 3px;
+
+  &::before {
+    content: "";
+    display: block;
+    width: var(--done, 0);
+    height: 100%;
+    background: currentcolor;
+  }
+}
+
+.meta .text-button {
+  min-height: 44px;
+  margin-block: -8px;
+}
+
+// What takes the place of the message field
+
+.composer .icon-button,
+.composer .menu-anchor {
+  flex: none;
+  color: $muted;
+}
+
+.composer .menu {
+  inset-block: auto calc(100% + 4px);
+  inset-inline: 0 auto;
+  z-index: 1;
+}
+
+.problem {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 500;
+
+  span {
+    flex: 1;
+  }
+}
+
+.sheet-place {
+  flex: none;
+  max-height: 65%;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid #e5e7eb;
+}
+
+.sheet {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 8px;
+
+  &[hidden] {
+    display: none;
+  }
+
+  > * {
+    flex: none;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .file {
+    width: 100%;
+  }
+
+  .text-button {
+    align-self: flex-start;
+    min-height: 44px;
+  }
+
+  .button svg {
+    width: 18px;
+    height: 18px;
+    margin-inline-end: 6px;
+    vertical-align: -4px;
+  }
+}
+
+.sheet > .sheet-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: grid;
+  gap: 10px;
+  // Room for the focus rings
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+
+  svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: $muted;
+  }
+
+  .time {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.recording-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  // An edge, as forced colours take the background away
+  border: 6px solid #b91c1c;
+  border-radius: 50%;
+  animation: wait 0.8s ease-in-out infinite alternate;
+}
+
+.place-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  .map {
+    width: 96px;
+    flex: none;
+  }
+
+  .option {
+    margin-top: 6px;
+  }
+}
+
+.picked,
+.refused {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.refused li {
+  display: grid;
+  padding: 8px 10px;
+  border: 1px solid #b91c1c;
+  border-radius: 10px;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.words-box {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.field.words {
+  width: 100%;
+  border-radius: 10px;
+}
+
+// In front of the chat: a list or a calendar over it, a picture over the whole page
+
+.chooser {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  align-items: end;
+  padding: 12px 6px 6px;
+  background: rgb(17 24 39 / 60%);
+}
+
+.overlay-box {
+  min-height: 0;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+  color: #111827;
+}
+
+.overlay-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 4px 4px 4px 16px;
+  border-bottom: 1px solid $line;
+
+  [dir="rtl"] & {
+    padding: 4px 16px 4px 4px;
+  }
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 16px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.overlay-body {
+  min-height: 0;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.section + .section {
+  margin-top: 8px;
+}
+
+.section h3 {
+  margin: 0;
+  padding: 8px 8px 4px;
+  color: $muted;
+  font-size: 13px;
+}
+
+.row {
+  width: 100%;
+  min-height: 48px;
+  display: grid;
+  align-content: center;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    background: #f1f3f6;
+  }
+
+  @include focus-ring;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  span + span {
+    color: $muted;
+    font-size: 13px;
+  }
+}
+
+.row-title {
+  font-weight: 600;
+}
+
+.month-nav {
+  display: flex;
+  align-items: center;
+
+  .month {
+    flex: 1;
+    margin: 0;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .back svg {
+    transform: scaleX(-1);
+  }
+
+  .icon-button[aria-disabled="true"] {
+    visibility: hidden;
+  }
+}
+
+.calendar table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.calendar th,
+.calendar td {
+  height: 44px;
+  padding: 0;
+  color: $muted;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: center;
+}
+
+.calendar th {
+  height: 28px;
+}
+
+.day {
+  width: 44px;
+  max-width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+
+  &:hover {
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+
+  @include focus-ring;
+
+  &:focus-visible {
+    outline-offset: -4px;
+  }
+}
+
+.zone {
+  margin: 8px 8px 4px;
+  color: $muted;
+  font-size: 13px;
+}
+
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+
+  .overlay-box {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    background: #111827;
+    color: #fff;
+  }
+
+  .overlay-head {
+    padding-top: calc(4px + env(safe-area-inset-top, 0px));
+    border-color: #4b5563;
+  }
+
+  .overlay-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .stage {
+    flex: 1;
+    width: 100%;
+    min-height: 120px;
+    display: grid;
+    place-items: center;
+    // The picture must not make its own frame larger
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  .text-button {
+    color: inherit;
+  }
+
+  .caption {
+    flex: none;
+    max-width: 720px;
+    margin: 8px;
+    overflow-wrap: anywhere;
+  }
+}
+
+@keyframes wait {
+  to {
+    opacity: 0.3;
+  }
+}
+
+// A small window at 400% zoom
+@media (max-height: 320px) {
+  .sheet-place {
+    max-height: 80%;
+  }
+
+  .sheet {
+    gap: 6px;
+    padding-block: 6px 4px;
+  }
+}
+
+@media (max-width: 340px) {
+  .composer {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+
+  .chooser {
+    padding-inline: 0;
+  }
+
+  .overlay-body {
+    padding-inline: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy,
+  .recording-dot {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .option.chosen,
+  .emoji[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .option[aria-disabled="true"]:not(.chosen) {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  .progress::before {
+    background: Highlight;
+  }
+}

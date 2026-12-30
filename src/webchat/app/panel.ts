@@ -1,9 +1,12 @@
 import { h, icon } from "../../core/dom";
 import { WHATSAPP_PATH } from "../../core/icons";
+import { createActions, visibleItems } from "../actions";
 import type { WebChatFrame, WebChatPanel } from "../app-interface";
 import { paint } from "../colour";
+import type { Features } from "../contract/features";
 import type { ChatItem, Conversation, ConversationState } from "../conversation";
 import { CHAT_PATH, CLOSE_PATH, DOWN_PATH } from "../icons";
+import type { Media } from "../media";
 import type { WebChatSettings } from "../settings";
 import { DEFAULT_SETTINGS } from "../settings";
 import { APP_TEXT } from "../strings";
@@ -11,15 +14,21 @@ import { createAnnouncer } from "./announcer";
 import styles from "./app.scss?inline";
 import { createComposer, isComposing } from "./composer";
 import { createConfirm } from "./confirm";
+import { createContent } from "./content";
+import extraStyles from "./extras.scss?inline";
 import { formatted } from "./format";
 import { createMenu } from "./menu";
 import { createMessageList } from "./messages";
 import { createNews } from "./news";
 import { createNotices } from "./notices";
+import { createOverlay } from "./overlay";
+import { createReactions } from "./reactions";
 import { createScroller } from "./scroller";
 import type { Sound } from "./sound";
 import type { Status } from "./status";
 import { statusOf } from "./status";
+import { createTools } from "./tools";
+import { createUploadList } from "./upload-list";
 import { followVisualViewport, PHONE_QUERY } from "./viewport";
 
 const newTabLink = (className: string, label: string, href: string, children: Node[] = []) =>
@@ -29,15 +38,26 @@ const newTabLink = (className: string, label: string, href: string, children: No
     h("span", { className: "sr-only", text: ` (${APP_TEXT.newTab})` }),
   ]);
 
+/** What the chat can do besides text. */
+export interface Extras {
+  media: Media;
+  /** What the business switched on. */
+  features: Features;
+  /** `navigator.geolocation`: not every browser has it. */
+  geolocation?: Pick<Geolocation, "getCurrentPosition">;
+}
+
 /** Draws the conversation into the loader's frame, hidden until `open`. */
 export const mountPanel = (
   frame: WebChatFrame,
   settings: WebChatSettings,
   conversation: Conversation,
   sound: Sound,
+  { media, features, geolocation }: Extras,
 ): WebChatPanel => {
   let isOpen = false;
   const announcer = createAnnouncer();
+  const { say } = announcer;
   // Business text is in the language of the page, as far as anyone knows; ours is English
   const business = { lang: document.documentElement.lang, dir: "auto" };
   const whatsappLink = (className: string) =>
@@ -111,7 +131,27 @@ export const mountPanel = (
   const loading = h("p", { className: "loading-chat", text: APP_TEXT.loadingChat });
   const older = h("button", { className: "text-button older", attrs: { type: "button" } });
   older.addEventListener("click", () => conversation.loadOlder());
+  const actions = createActions(conversation);
+  const reactions = createReactions({ actions, say });
+  /** A picture, on the whole screen. */
+  const viewer = createOverlay({
+    className: "viewer",
+    behind: () => [panel],
+    focusHome: () => focusHome(),
+    onClosed: () => scroller.uncovered(),
+  });
+  /** A list or a calendar, over the chat. */
+  const sheet = createOverlay({
+    className: "chooser",
+    behind: () => behind(),
+    focusHome: () => focusHome(),
+    onClosed: () => scroller.uncovered(),
+  });
   const list = createMessageList({
+    render: createContent({ files: media.files, actions, viewer, sheet, getState: conversation.getState, say }),
+    reactions,
+    say,
+    remove: (key) => conversation.discard(key),
     businessName: settings.name,
     whatsapp: () => whatsappLink("text-button"),
     retry: (key) => conversation.retry(key),
@@ -133,11 +173,17 @@ export const mountPanel = (
     restore: (text) => composer.restore(text),
     say: announcer.say,
   });
+  const uploads = createUploadList({
+    uploads: media.uploads,
+    onChange: () => redraw(),
+    focusHome: () => focusHome(),
+    say,
+  });
   // What is new is read out by the announcer
   const log = h(
     "div",
     { className: "log", attrs: { role: "log", "aria-live": "off", "aria-label": APP_TEXT.messages } },
-    [list.element, typing, notices.element],
+    [list.element, uploads.element, typing, notices.element],
   );
   const view = h(
     "div",
@@ -173,7 +219,26 @@ export const mountPanel = (
     }
     return false;
   };
-  const composer = createComposer({ send, typing: (active) => conversation.typing(active), say: announcer.say });
+  const tools = createTools({
+    conversation,
+    media,
+    features,
+    geolocation,
+    onChange() {
+      composer.element.hidden = tools.isOpen;
+      redraw();
+    },
+    focusHome: () => focusHome(),
+    onSent: (_, pictures) => uploads.addPictures(pictures),
+    say,
+  });
+  const composer = createComposer({
+    send,
+    typing: (active) => conversation.typing(active),
+    say,
+    above: tools.problem,
+    before: tools.buttons,
+  });
 
   const attribution = settings.brandName
     ? h("p", { className: "attribution", attrs: { dir: "ltr" } }, [
@@ -182,8 +247,9 @@ export const mountPanel = (
       ])
     : null;
 
+  const behind = () => present([header, strip, view, jump, tools.sheet, composer.element, attribution]);
   const confirm = createConfirm({
-    behind: () => present([header, strip, view, jump, composer.element, attribution]),
+    behind,
     onConfirm() {
       // A text of the chat before this one, which is still asked about, was not meant
       const { ended } = conversation.getState();
@@ -203,7 +269,18 @@ export const mountPanel = (
       className: "panel",
       attrs: { role: "dialog", "aria-labelledby": "name", "aria-describedby": "welcome", tabindex: "-1" },
     },
-    present([header, strip, view, jump, composer.element, attribution, confirm.element, announcer.element]),
+    present([
+      header,
+      strip,
+      view,
+      jump,
+      tools.sheet,
+      composer.element,
+      attribution,
+      confirm.element,
+      sheet.element,
+      announcer.element,
+    ]),
   );
   panel.hidden = true;
 
@@ -224,10 +301,17 @@ export const mountPanel = (
 
   panel.addEventListener("click", (event) => {
     if (!event.composedPath().includes(menu.element)) menu.close();
+    tools.clicked(event);
+    reactions.clicked(event);
   });
 
   frame.addStyles(styles);
-  frame.container.append(panel);
+  frame.addStyles(extraStyles);
+  // The colours of the business
+  for (const name of ["--primary", "--on-primary", "--accent"]) {
+    viewer.element.style.setProperty(name, panel.style.getPropertyValue(name));
+  }
+  frame.container.append(panel, viewer.element);
 
   // Full screen on a phone: the page behind is out of reach, for the eye, the keyboard and a screen reader alike
   const phone = window.matchMedia(PHONE_QUERY);
@@ -239,7 +323,8 @@ export const mountPanel = (
   const activeElement = () => (panel.getRootNode() as ShadowRoot).activeElement;
   /** Where focus goes when what had it is gone. On a phone the message field would bring up the keyboard. */
   const focusHome = () => {
-    if (phone.matches || window.matchMedia("(pointer: coarse)").matches) view.focus({ preventScroll: true });
+    if (tools.isOpen) tools.focus();
+    else if (phone.matches || window.matchMedia("(pointer: coarse)").matches) view.focus({ preventScroll: true });
     else composer.focus();
   };
 
@@ -247,7 +332,7 @@ export const mountPanel = (
     view,
     list,
     conversation,
-    isInSight: () => isOpen && !confirm.isOpen,
+    isInSight: () => isOpen && !confirm.isOpen && !sheet.isOpen && !viewer.isOpen,
     onMove: () => drawJump(),
   });
   const drawJump = () => {
@@ -290,7 +375,8 @@ export const mountPanel = (
     drawOlder(state);
     list.update(items, phase !== "outdated");
     typing.hidden = !state.businessTyping;
-    return { mustSee: notices.update(state, status) };
+    const hasNewUploads = uploads.update();
+    return { mustSee: notices.update(state, status) || hasNewUploads };
   };
 
   let stripText = "";
@@ -322,9 +408,10 @@ export const mountPanel = (
   let isDrawing = false;
   const draw = () => {
     isDrawing = false;
-    const state = conversation.getState();
+    // A reaction on its way shows at its message
+    const state = { ...conversation.getState(), items: visibleItems(conversation.getState()) };
     if (state.phase === "hidden") {
-      conversation.destroy();
+      destroy();
       if (frame.remove) frame.remove();
       else closeOnly();
       return;
@@ -336,6 +423,7 @@ export const mountPanel = (
     const status = statusOf(state);
     scroller.update(state, () => drawConversation(state, status));
     drawJump();
+    tools.update(state);
     composer.update(state.isVerifying, status === "limited" ? state.limitedUntil : null);
     drawStrip(state, status);
     newChatItem.hidden = state.phase === "welcome" && !state.items.length;
@@ -349,17 +437,24 @@ export const mountPanel = (
     else if (focus && !focus.isConnected) focusHome();
   };
   // Several changes often come at once
-  conversation.subscribe(() => {
+  const redraw = () => {
     if (!isDrawing) queueMicrotask(draw);
     isDrawing = true;
-  });
+  };
+  conversation.subscribe(redraw);
+  actions.subscribe(redraw);
+  const destroy = () => {
+    for (const part of [tools, uploads, actions, media, conversation]) part.destroy();
+  };
   drawSound();
   strip.hidden = jump.hidden = true;
   draw();
 
   /** Keeps Tab inside the chat while it covers the whole screen. */
   const keepFocus = (event: KeyboardEvent) => {
-    const stops = [...panel.querySelectorAll<HTMLElement>("a[href], button, textarea, [tabindex='0']")].filter(
+    const stops = [
+      ...panel.querySelectorAll<HTMLElement>("a[href], button, input, textarea, video, [tabindex='0']"),
+    ].filter(
       (element) => element.tabIndex >= 0 && !element.matches(":disabled") && element.getClientRects().length > 0,
     );
     // Not the event's target: the menu may just have closed and moved focus to its button
@@ -384,22 +479,22 @@ export const mountPanel = (
       draw();
       if (!takeFocus) return;
       // On a phone the message field would bring up the keyboard, over the welcome and the starters
-      if (phone.matches || window.matchMedia("(pointer: coarse)").matches) panel.focus();
+      if (tools.isOpen) tools.focus();
+      else if (phone.matches || window.matchMedia("(pointer: coarse)").matches) panel.focus();
       else composer.focus();
     },
     hide() {
-      menu.close();
-      confirm.close();
       isOpen = false;
+      for (const part of [menu, confirm, viewer, sheet, reactions, tools]) part.close();
       // Loading older messages ends here, and that is no failure
       firstBefore = null;
       panel.hidden = true;
       conversation.minimise();
     },
     reattached: () => scroller.restore(),
-    unmount: () => conversation.destroy(),
+    unmount: () => destroy(),
     handleKey(event) {
-      if (confirm.handleKey(event) || menu.handleKey(event) || composer.handleKey(event)) return;
+      if ([viewer, sheet, confirm, menu, tools, reactions, composer].some((part) => part.handleKey(event))) return;
       if (event.key === "Escape" && !isComposing(event)) {
         event.preventDefault();
         frame.requestClose();

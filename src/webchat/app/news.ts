@@ -40,7 +40,7 @@ export const createNews = (options: { businessName: string; list: MessageList; s
         if (fresh.length > READ_OUT) say(APP_TEXT.newMessages(fresh.length));
         else {
           for (const { key } of fresh) {
-            say(`${businessName}: ${list.find(key)?.querySelector<HTMLElement>(".bubble")?.innerText}`);
+            say(`${businessName}: ${list.heard(key)}`);
           }
         }
         isFollowing = true;

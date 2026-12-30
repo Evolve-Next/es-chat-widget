@@ -100,7 +100,8 @@ export const visit = async (page: Page, options: PageOptions = {}): Promise<Visi
       if (options.csp) headers["content-security-policy"] = options.csp;
       return route.fulfill({ headers, body: document });
     }
-    if (url.protocol === "data:") return route.fallback();
+    // Playwright WebKit offers `blob:` too, although nothing goes over the network
+    if (url.protocol === "data:" || url.protocol === "blob:") return route.fallback();
     const cors = {
       "access-control-allow-origin": "*",
       "access-control-allow-headers": "X-Widget-Key",

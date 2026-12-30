@@ -19,6 +19,9 @@ export interface ComposerOptions {
   send(text: string): boolean;
   typing(active: boolean): void;
   say(text: string): void;
+  /** Above the field, and before it. */
+  above: HTMLElement;
+  before: HTMLElement[];
 }
 
 /**
@@ -35,7 +38,7 @@ const NOTICE_MS = 5000;
 const TURNSTILE_PRIVACY = "https://www.cloudflare.com/turnstile-privacy-policy/";
 
 /** The message field and its send button, and above them why a message has to wait. */
-export const createComposer = ({ send, typing, say }: ComposerOptions): Composer => {
+export const createComposer = ({ send, typing, say, above, before }: ComposerOptions): Composer => {
   const field = h("textarea", {
     className: "field",
     attrs: {
@@ -51,7 +54,7 @@ export const createComposer = ({ send, typing, say }: ComposerOptions): Composer
   ]);
   const hint = h("p", { className: "hint" });
   const counter = h("p", { className: "hint", attrs: { id: "counter" } });
-  const form = h("form", { className: "composer" }, [hint, counter, field, button]);
+  const form = h("form", { className: "composer" }, [above, hint, counter, ...before, field, button]);
   hint.hidden = counter.hidden = true;
 
   /** Characters as the API counts them, not UTF-16 units. */
