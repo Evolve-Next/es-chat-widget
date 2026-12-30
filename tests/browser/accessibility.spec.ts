@@ -5,6 +5,20 @@ import { expect, test } from "@playwright/test";
 import type { PageOptions } from "./harness.ts";
 import { chat, focused, visit } from "./harness.ts";
 
+/** What axe finds, and what it could not decide: a text whose contrast it cannot work out counts as unreadable. */
+const findings = async (page: Page) => {
+  const { violations, incomplete } = await new AxeBuilder({ page }).include("es-webchat").analyze();
+  // The open menu covers a part of the conversation, which is checked while the menu is closed
+  const isMenuOpen = await chat(page).menu.isVisible();
+  const undecided = incomplete.map(({ id, nodes }) => ({
+    id,
+    nodes: nodes.filter((node) => !(isMenuOpen && node.any[0]?.data?.messageKey === "bgOverlap")),
+  }));
+  return [...violations, ...undecided]
+    .filter(({ nodes }) => nodes.length > 0)
+    .map(({ id, nodes }) => [id, nodes.map((node) => node.html)] as const);
+};
+
 const refuse = async (page: Page) => {
   const { launcher, field, unavailable } = chat(page);
   await launcher.click();
@@ -38,11 +52,41 @@ test.describe("axe finds nothing", () => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await visit(page, options);
         await reach(page);
-        const { violations } = await new AxeBuilder({ page }).include("es-webchat").analyze();
-        expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
+        expect(await findings(page)).toEqual([]);
       });
     }
   }
+});
+
+for (const settings of ["default", "light-colour"] as const) {
+  test(`axe decides the contrast of text in the open chat, ${settings}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await visit(page, { settings });
+    await chat(page).launcher.click();
+    await expect(chat(page).field).toBeFocused();
+    const results = await new AxeBuilder({ page }).include("es-webchat").withRules(["color-contrast"]).analyze();
+    // What axe could not decide is in `incomplete`
+    const undecided = results.incomplete.flatMap(({ nodes }) =>
+      nodes.map((node) => `${node.target.flat().join(" ")}: ${node.any[0]?.data?.messageKey}`),
+    );
+    const decided = results.passes.flatMap(({ nodes }) => nodes.map((node) => node.target.flat().join(" ")));
+    expect({ undecided, decided: decided.length > 0 }).toEqual({ undecided: [], decided: true });
+  });
+}
+
+test("the suite's axe check notices unreadable text", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await visit(page);
+  await chat(page).launcher.click();
+  await expect(chat(page).field).toBeFocused();
+  // Light grey on white, 1.6:1, in every place that shows text on white
+  await chat(page).host.evaluate((host) => {
+    for (const element of host.shadowRoot!.querySelectorAll<HTMLElement>(".privacy, .starter, .attribution"))
+      element.style.color = "#cccccc";
+  });
+  const { violations } = await new AxeBuilder({ page }).include("es-webchat").analyze();
+  expect(violations.map(({ id }) => id)).toContain("color-contrast");
+  expect((await findings(page)).map(([id]) => id)).toContain("color-contrast");
 });
 
 test("everything works by keyboard alone", async ({ page }) => {
