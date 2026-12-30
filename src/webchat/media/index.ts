@@ -12,16 +12,20 @@ import type { Session } from "./session";
 import { Sessions } from "./session";
 import type { Uploads } from "./uploads";
 import { createUploads, UploadQueue } from "./uploads";
+import type { Voice } from "./voice";
+import { createVoice } from "./voice";
 
-export type { Files,FileView } from "./files";
+export type { Files, FileView } from "./files";
 export type { Attachment, Refusal } from "./formats";
 export { checkFiles, safeFileName } from "./formats";
 export type { Chat, MediaPorts } from "./ports";
-export { MEDIA_TEXT, uploadProblem } from "./text";
+export { MEDIA_TEXT, uploadProblem, voiceProblem } from "./text";
 export type { Upload, Uploads, UploadsState } from "./uploads";
+export type { Voice, VoiceRefusal, VoiceState } from "./voice";
 
 export interface Media {
   uploads: Uploads;
+  voice: Voice;
   files: Files;
   destroy(): void;
 }
@@ -55,12 +59,21 @@ export const createMedia = (options: {
 
   const uploads = createUploads({ isEnabled: features.uploads, queue: () => now()?.queue ?? null, chat });
   const files = createFiles(() => now()?.files ?? null);
-  const follow = () => uploads.refresh();
+  const voice = createVoice({
+    allowed: () => (features.voice && uploads.refresh() ? sessions.current : null),
+    upload: (file) => uploads.addVoice(file),
+    ports,
+  });
+  const follow = () => {
+    uploads.refresh();
+    voice.refresh();
+  };
   const unsubscribe = chat.subscribe(follow);
   follow();
 
   return {
     uploads,
+    voice,
     files,
     destroy() {
       unsubscribe();

@@ -1,4 +1,5 @@
 /** What the chat says about files and voice notes, in English. */
+import type { VoiceRefusal } from "./voice";
 
 const PROBLEMS: Record<string, string> = {
   TOO_MANY_FILES: "You can send up to 5 files at a time.",
@@ -11,7 +12,7 @@ const PROBLEMS: Record<string, string> = {
   FILE_MISMATCH: "This file is not what its name says. Please send it in its original format.",
   FILE_MALFORMED: "This file is damaged and could not be opened.",
   FILE_ENCRYPTED:
-    "This file is protected with a password, so it could not be checked. Please send a copy without a password.",
+    "This file is protected with a password, so it could not be checked. Please send a copy without a password, or its content as text.",
   FILE_UNSAFE: "This file is not safe, so it was not sent.",
   PROCESSING_FAILED: "This file could not be checked. Please try again.",
   UPLOADS_DISABLED: "File sharing is off. You can still send text messages.",
@@ -22,6 +23,16 @@ const PROBLEMS: Record<string, string> = {
 
 /** Explains why a file was refused or failed. `code` is a `Refusal` or the `failure` of an upload. */
 export const uploadProblem = (code: string): string => PROBLEMS[code] ?? "The file was not sent. Please try again.";
+
+const VOICE_PROBLEMS: Record<VoiceRefusal, string> = {
+  denied: "The microphone is blocked. Allow it for this website in your browser, or type your message.",
+  "no-microphone": "No microphone was found. You can type your message.",
+  unsupported: "Your browser cannot record voice notes. You can type your message.",
+  disabled: "Voice notes are not available now. You can type your message.",
+  failed: "The recording did not work. Please try again, or type your message.",
+};
+
+export const voiceProblem = (reason: VoiceRefusal): string => VOICE_PROBLEMS[reason];
 
 export const MEDIA_TEXT = {
   waiting: "Waiting",

@@ -423,7 +423,7 @@ export const createUploads = (options: {
   /** The queue of this moment. */
   queue: () => UploadQueue | null;
   chat: Chat;
-}): Uploads & { publish(): void; refresh(): void; addVoice(file: File): string | null } => {
+}): Uploads & { publish(): void; refresh(): UploadQueue | null; addVoice(file: File): string | null } => {
   const { chat } = options;
   const state = new Observable<UploadsState>({ items: [], isAllowed: false, pausedUntil: null });
 
@@ -443,7 +443,7 @@ export const createUploads = (options: {
     if (!isSame) state.set(next);
   };
 
-  /** Follows the chat: another conversation, or uploads that were switched off or on. */
+  /** Follows the chat: another conversation, or uploads that were switched off or on. @returns the queue, if open */
   const refresh = () => {
     publish();
     const queue = options.queue();
