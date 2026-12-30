@@ -1,0 +1,1128 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`pinned contract > fixtures/invalid/agents.turn.json: every case fails for its own reason 1`] = `
+{
+  "contact_number_on_web_chat": [
+    "/payload/contact_number type null",
+    "/payload if",
+  ],
+  "given_number_on_whatsapp": [
+    "/payload not",
+    "/payload if",
+  ],
+  "given_number_without_country_code": [
+    "/payload/given_number pattern",
+  ],
+  "page_url_with_query": [
+    "/payload/web_context/page_url pattern",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/inbox.acknowledgements.json: every case fails for its own reason 1`] = `
+{
+  "both_null": [
+    "/1 not",
+    "/1 type object",
+    "/0 type object",
+    " oneOf",
+  ],
+  "refusal_without_code": [
+    "/0 type null",
+    "/1 not",
+    "/1 type object",
+    "/0 required name",
+    "/0/data required code",
+    " oneOf",
+  ],
+  "success_false": [
+    "/1/success const",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_with_database_id_as_message_id": [
+    "/1/payload/message_id type string",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_with_date_as_number": [
+    "/1/payload/created_at type string",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_with_failed_status": [
+    "/1/payload/status enum",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_with_id_0": [
+    "/1/payload/id minimum 1",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_with_lead_id_0": [
+    "/1/payload/lead_id minimum 1",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_with_message": [
+    "/1 not",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_with_number_as_client_id": [
+    "/1/payload/client_message_id type string",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_with_payload_as_text": [
+    "/1/payload type object",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_with_status_200": [
+    "/1/status const",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_with_text_as_id": [
+    "/1/payload/id type integer",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_with_text_as_lead_id": [
+    "/1/payload/lead_id type integer",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_without_created_at": [
+    "/1/payload required created_at",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_without_http_status": [
+    "/1 required status",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_without_id": [
+    "/1/payload required id",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_without_lead_id": [
+    "/1/payload required lead_id",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_without_message_id": [
+    "/1/payload required message_id",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_without_payload": [
+    "/1 required payload",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_without_status": [
+    "/1/payload required status",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+  "success_without_success": [
+    "/1 required success",
+    "/0 type object",
+    "/1 type null",
+    " oneOf",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/inbox.leads.json: every case fails for its own reason 1`] = `
+{
+  "chat_initiated_as_text_on_whatsapp": [
+    "/is_chat_initiated type boolean",
+  ],
+  "chat_not_initiated": [
+    "/is_chat_initiated const",
+    " if",
+  ],
+  "contact_number_as_number_on_whatsapp": [
+    "/contact_number type string,null",
+  ],
+  "contact_number_on_web_chat": [
+    "/contact_number type null",
+    " if",
+  ],
+  "disengage_as_text": [
+    "/disengage type boolean",
+  ],
+  "empty_platform": [
+    "/platform minLength 1",
+  ],
+  "id_0": [
+    "/id minimum 1",
+  ],
+  "id_as_text": [
+    "/id type integer",
+  ],
+  "lead_as_text": [
+    " type object",
+  ],
+  "lead_data_as_text": [
+    "/lead_data type object",
+  ],
+  "no_contact_number": [
+    " required contact_number",
+  ],
+  "no_disengage": [
+    " required disengage",
+    " if",
+  ],
+  "no_handler": [
+    " required handler",
+    " if",
+  ],
+  "no_id": [
+    " required id",
+  ],
+  "no_is_chat_initiated": [
+    " required is_chat_initiated",
+    " if",
+  ],
+  "no_platform": [
+    " required platform",
+  ],
+  "no_web_chat": [
+    " required web_chat",
+    " if",
+  ],
+  "platform_as_number": [
+    "/platform type string",
+  ],
+  "unknown_handler": [
+    "/handler enum",
+  ],
+  "web_chat_as_text_on_whatsapp": [
+    "/web_chat type object",
+    "/web_chat type null",
+    "/web_chat anyOf",
+  ],
+  "web_chat_null": [
+    "/web_chat type object",
+    " if",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/inbox.send.json: every case fails for its own reason 1`] = `
+{
+  "file_over_http": [
+    "/message/message/link pattern",
+    "/message if",
+  ],
+  "last_id_is_not_a_number": [
+    "/lastId pattern",
+  ],
+  "no_client_message_id": [
+    " required client_message_id",
+  ],
+  "template": [
+    "/message/type enum",
+  ],
+  "text_4097_characters": [
+    "/message/message/text maxLength 4096",
+    "/message if",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/inbox.send.legacy.json: every case fails for its own reason 1`] = `
+{
+  "last_id_is_not_a_number": [
+    "/lastId pattern",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/shared.stored_messages.json: every case fails for its own reason 1`] = `
+{
+  "audio_with_available_as_text": [
+    "/message/available type boolean",
+    " if",
+  ],
+  "audio_with_caption_1025_characters": [
+    "/message/caption maxLength 1024",
+    " if",
+  ],
+  "audio_with_database_id": [
+    "/message/file_id type string",
+    " if",
+  ],
+  "audio_with_database_id_as_preview": [
+    "/message/preview_id type string",
+    " if",
+  ],
+  "audio_with_mime_type_as_number": [
+    "/message/mime_type type string",
+    " if",
+  ],
+  "audio_with_negative_size": [
+    "/message/file_size minimum 0",
+    " if",
+  ],
+  "audio_with_public_link": [
+    "/message/link type null",
+    " if",
+  ],
+  "audio_with_size_as_text": [
+    "/message/file_size type number",
+    " if",
+  ],
+  "audio_with_voice_as_text": [
+    "/message/voice type boolean",
+    " if",
+  ],
+  "audio_without_file_id": [
+    "/message required file_id",
+    " if",
+  ],
+  "audio_without_link_field": [
+    "/message required link",
+    " if",
+  ],
+  "audio_without_voice": [
+    "/message required voice",
+    " if",
+  ],
+  "document_with_available_as_text": [
+    "/message/available type boolean",
+    " if",
+  ],
+  "document_with_caption_1025_characters": [
+    "/message/caption maxLength 1024",
+    " if",
+  ],
+  "document_with_database_id": [
+    "/message/file_id type string",
+    " if",
+  ],
+  "document_with_database_id_as_preview": [
+    "/message/preview_id type string",
+    " if",
+  ],
+  "document_with_empty_filename": [
+    "/message/filename minLength 1",
+    " if",
+  ],
+  "document_with_filename_256_characters": [
+    "/message/filename maxLength 255",
+    " if",
+  ],
+  "document_with_filename_as_number": [
+    "/message/filename type string",
+    " if",
+  ],
+  "document_with_mime_type_as_number": [
+    "/message/mime_type type string",
+    " if",
+  ],
+  "document_with_negative_size": [
+    "/message/file_size minimum 0",
+    " if",
+  ],
+  "document_with_public_link": [
+    "/message/link type null",
+    " if",
+  ],
+  "document_with_size_as_text": [
+    "/message/file_size type number",
+    " if",
+  ],
+  "document_without_file_id": [
+    "/message required file_id",
+    " if",
+  ],
+  "document_without_filename": [
+    "/message required filename",
+    " if",
+  ],
+  "document_without_link_field": [
+    "/message required link",
+    " if",
+  ],
+  "empty_text": [
+    "/message/text minLength 1",
+    " if",
+  ],
+  "image_with_available_as_text": [
+    "/message/available type boolean",
+    " if",
+  ],
+  "image_with_caption_1025_characters": [
+    "/message/caption maxLength 1024",
+    " if",
+  ],
+  "image_with_database_id": [
+    "/message/file_id type string",
+    " if",
+  ],
+  "image_with_database_id_as_preview": [
+    "/message/preview_id type string",
+    " if",
+  ],
+  "image_with_mime_type_as_number": [
+    "/message/mime_type type string",
+    " if",
+  ],
+  "image_with_negative_size": [
+    "/message/file_size minimum 0",
+    " if",
+  ],
+  "image_with_public_link": [
+    "/message/link type null",
+    " if",
+  ],
+  "image_with_size_as_text": [
+    "/message/file_size type number",
+    " if",
+  ],
+  "image_without_file_id": [
+    "/message required file_id",
+    " if",
+  ],
+  "image_without_link_field": [
+    "/message required link",
+    " if",
+  ],
+  "interactive_without_type": [
+    "/message required type",
+    "/message anyOf",
+    " if",
+  ],
+  "location_without_longitude": [
+    "/message required longitude",
+    " if",
+  ],
+  "message_as_text": [
+    "/message type object",
+    " if",
+  ],
+  "no_message": [
+    " required message",
+    " if",
+  ],
+  "no_type": [
+    " required type",
+  ],
+  "row_as_text": [
+    " type object",
+  ],
+  "selection_without_title": [
+    "/message/button_reply required title",
+    "/message if",
+    "/message/type not",
+    "/message anyOf",
+    " if",
+  ],
+  "text_4097_characters": [
+    "/message/text maxLength 4096",
+    " if",
+  ],
+  "text_as_number": [
+    "/message/text type string",
+    " if",
+  ],
+  "text_without_text": [
+    "/message required text",
+    " if",
+  ],
+  "unknown_type_with_text": [
+    "/message type object",
+  ],
+  "unknown_type_without_message": [
+    " required message",
+  ],
+  "video_with_available_as_text": [
+    "/message/available type boolean",
+    " if",
+  ],
+  "video_with_caption_1025_characters": [
+    "/message/caption maxLength 1024",
+    " if",
+  ],
+  "video_with_database_id": [
+    "/message/file_id type string",
+    " if",
+  ],
+  "video_with_database_id_as_preview": [
+    "/message/preview_id type string",
+    " if",
+  ],
+  "video_with_mime_type_as_number": [
+    "/message/mime_type type string",
+    " if",
+  ],
+  "video_with_negative_size": [
+    "/message/file_size minimum 0",
+    " if",
+  ],
+  "video_with_public_link": [
+    "/message/link type null",
+    " if",
+  ],
+  "video_with_size_as_text": [
+    "/message/file_size type number",
+    " if",
+  ],
+  "video_without_file_id": [
+    "/message required file_id",
+    " if",
+  ],
+  "video_without_link_field": [
+    "/message required link",
+    " if",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/team.capability.json: every case fails for its own reason 1`] = `
+{
+  "body_as_text": [
+    " type object",
+  ],
+  "contract_version_2": [
+    "/payload/contract_version pattern",
+  ],
+  "contract_version_as_number": [
+    "/payload/contract_version type string",
+  ],
+  "enabled_as_text": [
+    "/payload/web_chat/enabled type boolean",
+  ],
+  "file_delivery_as_boolean": [
+    "/payload/file_delivery type object",
+  ],
+  "file_delivery_available_as_text": [
+    "/payload/file_delivery/available type boolean",
+  ],
+  "file_delivery_off_with_unknown_reason": [
+    "/payload/file_delivery/reason enum",
+  ],
+  "file_delivery_off_without_reason": [
+    "/payload/file_delivery/reason type string",
+    "/payload/file_delivery if",
+  ],
+  "file_delivery_on_with_reason": [
+    "/payload/file_delivery/reason type null",
+    "/payload/file_delivery if",
+  ],
+  "file_delivery_without_available": [
+    "/payload/file_delivery required available",
+  ],
+  "file_delivery_without_reason_field": [
+    "/payload/file_delivery required reason",
+  ],
+  "message_as_number": [
+    "/message type string",
+  ],
+  "no_contract_version": [
+    "/payload required contract_version",
+  ],
+  "no_file_delivery": [
+    "/payload required file_delivery",
+  ],
+  "no_message": [
+    " required message",
+  ],
+  "no_payload": [
+    " required payload",
+  ],
+  "no_status": [
+    " required status",
+  ],
+  "no_success": [
+    " required success",
+  ],
+  "no_superbot": [
+    "/payload required superbot",
+  ],
+  "no_suspended_formats": [
+    "/payload required suspended_formats",
+  ],
+  "no_uploads": [
+    "/payload required uploads",
+  ],
+  "no_web_chat": [
+    "/payload required web_chat",
+  ],
+  "other_status": [
+    "/status const",
+  ],
+  "payload_as_text": [
+    "/payload type object",
+  ],
+  "success_false": [
+    "/success const",
+  ],
+  "superbot_as_boolean": [
+    "/payload/superbot type object",
+  ],
+  "superbot_available_as_text": [
+    "/payload/superbot/available type boolean",
+  ],
+  "superbot_off_with_unknown_reason": [
+    "/payload/superbot/reason enum",
+  ],
+  "superbot_off_without_reason": [
+    "/payload/superbot/reason type string",
+    "/payload/superbot if",
+  ],
+  "superbot_on_with_reason": [
+    "/payload/superbot/reason type null",
+    "/payload/superbot if",
+  ],
+  "superbot_without_available": [
+    "/payload/superbot required available",
+  ],
+  "superbot_without_reason_field": [
+    "/payload/superbot required reason",
+  ],
+  "suspended_format_as_number": [
+    "/payload/suspended_formats/0 type string",
+  ],
+  "suspended_format_twice": [
+    "/payload/suspended_formats uniqueItems",
+  ],
+  "suspended_formats_as_text": [
+    "/payload/suspended_formats type array",
+  ],
+  "uploads_as_boolean": [
+    "/payload/uploads type object",
+  ],
+  "uploads_available_as_text": [
+    "/payload/uploads/available type boolean",
+  ],
+  "uploads_off_with_unknown_reason": [
+    "/payload/uploads/reason enum",
+  ],
+  "uploads_off_without_reason": [
+    "/payload/uploads/reason type string",
+    "/payload/uploads if",
+  ],
+  "uploads_on_with_reason": [
+    "/payload/uploads/reason type null",
+    "/payload/uploads if",
+  ],
+  "uploads_without_available": [
+    "/payload/uploads required available",
+  ],
+  "uploads_without_reason_field": [
+    "/payload/uploads required reason",
+  ],
+  "web_chat_as_boolean": [
+    "/payload/web_chat type object",
+  ],
+  "web_chat_available_as_text": [
+    "/payload/web_chat/available type boolean",
+  ],
+  "web_chat_off_with_unknown_reason": [
+    "/payload/web_chat/reason enum",
+  ],
+  "web_chat_off_without_reason": [
+    "/payload/web_chat/reason type string",
+    "/payload/web_chat if",
+  ],
+  "web_chat_on_with_reason": [
+    "/payload/web_chat/reason type null",
+    "/payload/web_chat if",
+  ],
+  "web_chat_without_available": [
+    "/payload/web_chat required available",
+  ],
+  "web_chat_without_reason_field": [
+    "/payload/web_chat required reason",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/team.errors.json: every case fails for its own reason 1`] = `
+{
+  "activation_without_issues": [
+    "/payload required issues",
+    "/payload if",
+  ],
+  "missing_code": [
+    " required payload",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/team.platform_details.json: every case fails for its own reason 1`] = `
+{
+  "web_chat_without_state": [
+    " required state",
+    " if",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/team.settings.json: every case fails for its own reason 1`] = `
+{
+  "color_name": [
+    "/appearance/primary_color pattern",
+  ],
+  "empty_starter": [
+    "/welcome/starters/0 minLength 1",
+  ],
+  "fifth_starter": [
+    "/welcome/starters maxItems 4",
+  ],
+  "name_61_characters": [
+    "/appearance/name maxLength 60",
+  ],
+  "prefill_256_characters": [
+    "/whatsapp/prefill maxLength 255",
+  ],
+  "welcome_501_characters": [
+    "/welcome/message maxLength 500",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/visitor.conversation.json: every case fails for its own reason 1`] = `
+{
+  "body_as_text": [
+    " type object",
+  ],
+  "can_send_as_text": [
+    "/payload/can_send type boolean",
+  ],
+  "can_upload_as_text": [
+    "/payload/can_upload type boolean",
+  ],
+  "database_id_as_last_message": [
+    "/payload/last_message_id type string",
+    "/payload/last_message_id type null",
+    "/payload/last_message_id anyOf",
+  ],
+  "event_sequence_as_text": [
+    "/payload/event_sequence type integer",
+  ],
+  "expires_at_without_zone": [
+    "/payload/expires_at pattern",
+  ],
+  "message_as_number": [
+    "/message type string",
+  ],
+  "negative_event_sequence": [
+    "/payload/event_sequence minimum 0",
+  ],
+  "negative_unread_count": [
+    "/payload/unread_count minimum 0",
+  ],
+  "no_business_receipts": [
+    "/payload/receipts required business",
+  ],
+  "no_can_send": [
+    "/payload required can_send",
+  ],
+  "no_can_upload": [
+    "/payload required can_upload",
+  ],
+  "no_event_cursor": [
+    "/payload required event_cursor",
+  ],
+  "no_event_sequence": [
+    "/payload required event_sequence",
+  ],
+  "no_expires_at": [
+    "/payload required expires_at",
+  ],
+  "no_last_message_id": [
+    "/payload required last_message_id",
+  ],
+  "no_message": [
+    " required message",
+  ],
+  "no_payload": [
+    " required payload",
+  ],
+  "no_state": [
+    "/payload required state",
+  ],
+  "no_status": [
+    " required status",
+  ],
+  "no_success": [
+    " required success",
+  ],
+  "no_unread_count": [
+    "/payload required unread_count",
+  ],
+  "not_active": [
+    "/payload/state const",
+  ],
+  "number_as_event_cursor": [
+    "/payload/event_cursor type string",
+  ],
+  "one_side_of_receipts": [
+    "/payload/receipts required visitor",
+  ],
+  "other_status": [
+    "/status const",
+  ],
+  "payload_as_text": [
+    "/payload type object",
+  ],
+  "position_without_read": [
+    "/payload/receipts/business required read_through_message_id",
+  ],
+  "receipts_as_text": [
+    "/payload/receipts type object",
+  ],
+  "success_false": [
+    "/success const",
+  ],
+  "unread_count_as_text": [
+    "/payload/unread_count type integer",
+  ],
+  "visitor_receipts_as_text": [
+    "/payload/receipts/visitor type object",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/visitor.errors.json: every case fails for its own reason 1`] = `
+{
+  "code_with_wrong_status": [
+    "/payload/code enum",
+    "/status const",
+    " oneOf",
+  ],
+  "missing_code": [
+    "/payload required code",
+  ],
+  "rate_limit_without_retry_after": [
+    "/payload required retry_after",
+    "/payload if",
+  ],
+  "success_true": [
+    "/success const",
+  ],
+  "unknown_code": [
+    "/payload/code enum",
+    "/status const",
+    " oneOf",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/visitor.events.json: every case fails for its own reason 1`] = `
+{
+  "durable_event_without_sequence": [
+    " required sequence",
+    " if",
+  ],
+  "message_updated_does_not_exist": [
+    "/event enum",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/visitor.messages.json: every case fails for its own reason 1`] = `
+{
+  "button_title_21_characters": [
+    "/interactive/action/buttons/0/reply/title maxLength 20",
+    "/interactive if",
+    " if",
+  ],
+  "choice_without_reply_to": [
+    " required reply_to",
+    " if",
+  ],
+  "database_id": [
+    "/id type string",
+  ],
+  "eleventh_list_row": [
+    "/interactive/action/sections/0/rows maxItems 10",
+    "/interactive if",
+    " if",
+  ],
+  "fourth_reply_button": [
+    "/interactive/action/buttons maxItems 3",
+    "/interactive if",
+    " if",
+  ],
+  "interactive_body_1025_characters": [
+    "/interactive/body/text maxLength 1024",
+    " if",
+  ],
+  "row_description_73_characters": [
+    "/interactive/action/sections/0/rows/0/description maxLength 72",
+    "/interactive if",
+    " if",
+  ],
+  "row_title_25_characters": [
+    "/interactive/action/sections/0/rows/0/title maxLength 24",
+    "/interactive if",
+    " if",
+  ],
+  "script_link": [
+    "/interactive/action/parameters/url pattern",
+    "/interactive if",
+    " if",
+  ],
+  "section_title_21_characters": [
+    "/interactive/action/sections/0/title maxLength 20",
+    "/interactive if",
+    " if",
+  ],
+  "sixth_csat_option": [
+    "/interactive/action/options maxItems 5",
+    "/interactive if",
+    " if",
+  ],
+  "third_reaction": [
+    "/reactions maxItems 2",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/visitor.settings.json: every case fails for its own reason 1`] = `
+{
+  "database_id_as_scope": [
+    "/payload/scope type string",
+  ],
+  "duplicate_starter": [
+    "/payload/welcome/starters uniqueItems",
+  ],
+  "fifth_starter": [
+    "/payload/welcome/starters maxItems 4",
+  ],
+  "http_privacy_url": [
+    "/payload/privacy_url pattern",
+    "/payload/privacy_url type null",
+    "/payload/privacy_url anyOf",
+  ],
+  "starter_41_characters": [
+    "/payload/welcome/starters/0 maxLength 40",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/visitor.socket.visitor_events.json: every case fails for its own reason 1`] = `
+{
+  "data_as_text": [
+    "/data type object",
+    " if",
+  ],
+  "delivered_with_database_id": [
+    "/data/through_message_id type string",
+    " if",
+  ],
+  "delivered_without_message": [
+    "/data required through_message_id",
+    " if",
+  ],
+  "event_as_text": [
+    " type object",
+  ],
+  "heartbeat_with_number": [
+    "/data/visible type boolean",
+    " if",
+  ],
+  "heartbeat_with_text": [
+    "/data/chat_open type boolean",
+    " if",
+  ],
+  "heartbeat_without_chat_open": [
+    "/data required chat_open",
+    " if",
+  ],
+  "heartbeat_without_visible": [
+    "/data required visible",
+    " if",
+  ],
+  "message_over_the_socket": [
+    "/event enum",
+  ],
+  "no_data": [
+    " required data",
+    " if",
+  ],
+  "no_event": [
+    " required event",
+  ],
+  "read_with_database_id": [
+    "/data/through_message_id type string",
+    " if",
+  ],
+  "read_without_message": [
+    "/data required through_message_id",
+    " if",
+  ],
+  "typing_as_text": [
+    "/data/typing type boolean",
+    " if",
+  ],
+  "typing_without_state": [
+    "/data required typing",
+    " if",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/visitor.start.json: every case fails for its own reason 1`] = `
+{
+  "first_message_is_a_file": [
+    " required text",
+    "/type const",
+  ],
+  "token_missing": [
+    "/verification required token",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/visitor.submissions.json: every case fails for its own reason 1`] = `
+{
+  "button_reply_without_prompt": [
+    " required reply_to",
+    " if",
+  ],
+  "caption_1025_characters": [
+    "/image/caption maxLength 1024",
+    " if",
+  ],
+  "empty_text": [
+    "/text/body minLength 1",
+    " if",
+  ],
+  "latitude_out_of_range": [
+    "/location/latitude maximum 90",
+    " if",
+  ],
+  "missing_client_message_id": [
+    " required client_message_id",
+  ],
+  "text_4097_characters": [
+    "/text/body maxLength 4096",
+    " if",
+  ],
+  "unknown_type": [
+    "/type enum",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/visitor.upload.grants.json: every case fails for its own reason 1`] = `
+{
+  "body_as_text": [
+    " type object",
+  ],
+  "database_id": [
+    "/payload/upload_id type string",
+  ],
+  "expires_after_601_seconds": [
+    "/payload/expires_in maximum 600",
+  ],
+  "expires_as_text": [
+    "/payload/expires_in type integer",
+  ],
+  "expires_at_once": [
+    "/payload/expires_in minimum 1",
+  ],
+  "header_as_number": [
+    "/payload/required_headers/Content-Length type string",
+  ],
+  "message_as_number": [
+    "/message type string",
+  ],
+  "no_expires_in": [
+    "/payload required expires_in",
+  ],
+  "no_header": [
+    "/payload/required_headers minProperties 1",
+  ],
+  "no_message": [
+    " required message",
+  ],
+  "no_method": [
+    "/payload required method",
+  ],
+  "no_payload": [
+    " required payload",
+  ],
+  "no_required_headers": [
+    "/payload required required_headers",
+  ],
+  "no_status": [
+    " required status",
+  ],
+  "no_success": [
+    " required success",
+  ],
+  "no_upload_id": [
+    "/payload required upload_id",
+  ],
+  "no_upload_url": [
+    "/payload required upload_url",
+  ],
+  "payload_as_text": [
+    "/payload type object",
+  ],
+  "post_instead_of_put": [
+    "/payload/method const",
+  ],
+  "required_headers_as_text": [
+    "/payload/required_headers type object",
+  ],
+  "status_200": [
+    "/status const",
+  ],
+  "success_false": [
+    "/success const",
+  ],
+  "upload_over_http": [
+    "/payload/upload_url pattern",
+  ],
+}
+`;
+
+exports[`pinned contract > fixtures/invalid/visitor.uploads.json: every case fails for its own reason 1`] = `
+{
+  "media_id_before_ready": [
+    "/payload not",
+    "/payload if",
+  ],
+  "ready_without_media_id": [
+    "/payload required media_id",
+    "/payload if",
+  ],
+  "rejected_without_reason": [
+    "/payload required reason",
+    "/payload if",
+  ],
+}
+`;

@@ -1,0 +1,444 @@
+{
+  "contact_number_on_web_chat": {
+    "id": 72,
+    "platform": "WEBCHAT",
+    "contact_number": "447700900123",
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "chat_not_initiated": {
+    "id": 72,
+    "platform": "WEBCHAT",
+    "contact_number": null,
+    "is_chat_initiated": false,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "no_web_chat": {
+    "id": 72,
+    "platform": "WEBCHAT",
+    "contact_number": null,
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    }
+  },
+  "no_is_chat_initiated": {
+    "id": 72,
+    "platform": "WEBCHAT",
+    "contact_number": null,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "no_disengage": {
+    "id": 72,
+    "platform": "WEBCHAT",
+    "contact_number": null,
+    "is_chat_initiated": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "no_handler": {
+    "id": 72,
+    "platform": "WEBCHAT",
+    "contact_number": null,
+    "is_chat_initiated": true,
+    "disengage": true,
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "no_id": {
+    "platform": "WEBCHAT",
+    "contact_number": null,
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "no_platform": {
+    "id": 72,
+    "contact_number": null,
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "no_contact_number": {
+    "id": 72,
+    "platform": "WEBCHAT",
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "web_chat_null": {
+    "id": 72,
+    "platform": "WEBCHAT",
+    "contact_number": null,
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": null
+  },
+  "unknown_handler": {
+    "id": 72,
+    "platform": "WEBCHAT",
+    "contact_number": null,
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "nobody",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "disengage_as_text": {
+    "id": 72,
+    "platform": "WEBCHAT",
+    "contact_number": null,
+    "is_chat_initiated": true,
+    "disengage": "yes",
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "id_as_text": {
+    "id": "72",
+    "platform": "WEBCHAT",
+    "contact_number": null,
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "lead_data_as_text": {
+    "id": 72,
+    "platform": "WEBCHAT",
+    "contact_number": null,
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": "Asha",
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "empty_platform": {
+    "id": 72,
+    "platform": "",
+    "contact_number": null,
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "contact_number_as_number_on_whatsapp": {
+    "id": 73,
+    "platform": "WHATSAPP",
+    "contact_number": 919876543210,
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": "Asha"
+    },
+    "web_chat": null
+  },
+  "web_chat_as_text_on_whatsapp": {
+    "id": 73,
+    "platform": "WHATSAPP",
+    "contact_number": "919876543210",
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": "Asha"
+    },
+    "web_chat": "none"
+  },
+  "chat_initiated_as_text_on_whatsapp": {
+    "id": 73,
+    "platform": "WHATSAPP",
+    "contact_number": "919876543210",
+    "is_chat_initiated": "yes",
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": "Asha"
+    },
+    "web_chat": null
+  },
+  "lead_as_text": "none",
+  "id_0": {
+    "id": 0,
+    "platform": "WEBCHAT",
+    "contact_number": null,
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  },
+  "platform_as_number": {
+    "id": 72,
+    "platform": 1,
+    "contact_number": null,
+    "is_chat_initiated": true,
+    "disengage": true,
+    "handler": "agent",
+    "lead_data": {
+      "name": null
+    },
+    "web_chat": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      }
+    }
+  }
+}

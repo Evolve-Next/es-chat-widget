@@ -1,6 +1,6 @@
 {
   "contract": "web-chat",
-  "version": "1.0.0",
+  "version": "1.4.0",
   "schema_dialect": "https://json-schema.org/draft/2020-12/schema",
   "files": [
     {
@@ -9,11 +9,11 @@
     },
     {
       "path": "openapi.json",
-      "sha256": "c16e0727b6449ae40ee95d77b7daa03e1dfc61e8a984eba513e7cbb2b11a513c"
+      "sha256": "5eb7c83bfb9701eaaa51b920200d443bf1e502b819f4464a37ad8a6cd42528b2"
     },
     {
       "path": "schemas.json",
-      "sha256": "108bfcff1d54b124832d730f4520627e37b5e1e29559928bedb13e8f6c4b0860"
+      "sha256": "aa90ef358de3e331564d84c984cb1d745963a42ca00b865b78a9703ed90695bf"
     }
   ],
   "fixtures": [
@@ -54,16 +54,16 @@
       "schema": "schemas.json#/$defs/AgentsFileCase",
       "direction": "agents_to_api",
       "valid": true,
-      "cases": 8,
-      "sha256": "eb85eef3accbd06cf76ddf21b89df0c061819056ab1be3553d5ff013368b3b90"
+      "cases": 9,
+      "sha256": "2ee4f66b11a36bf2d87e32ee0c6a173adae731edeed0753d8f073a5ed6221219"
     },
     {
       "path": "fixtures/agents/output_cases.json",
       "schema": "schemas.json#/$defs/AgentsOutputCase",
       "direction": "agents_to_api",
       "valid": true,
-      "cases": 8,
-      "sha256": "96862ee0ac8307f41432aea39f27af200a6438c67293cf887bf64685d3be558f"
+      "cases": 11,
+      "sha256": "fbecc16e6686f4c77efca3bd483f57b2dd88171c246e0a9b2b23a88d65e6aefa"
     },
     {
       "path": "fixtures/agents/streams.json",
@@ -118,8 +118,8 @@
       "schema": "schemas.json#/$defs/TeamMessageRow",
       "direction": "api_to_team",
       "valid": true,
-      "cases": 7,
-      "sha256": "3f7e6ffeb57f01136bbd163c01f70a0cc01e3747ae68f2e9caa623e390e76df3"
+      "cases": 8,
+      "sha256": "486b3c64af537375000a1f9b06c60b836042cc99e8fb7d0b85c2c20380284b88"
     },
     {
       "path": "fixtures/inbox/push.json",
@@ -150,8 +150,8 @@
       "schema": "schemas.json#/$defs/InboxSend",
       "direction": "team_to_api",
       "valid": true,
-      "cases": 10,
-      "sha256": "705c6056a1f54ab7626d45abdbfd271c89c81e6e1bf3e2d2ba7e1c795f36f55c"
+      "cases": 11,
+      "sha256": "247c2298ae2efd4de5308e9712dc3759b89bd73e2ce764387bd48fd23308e5d6"
     },
     {
       "path": "fixtures/inbox/server_events.json",
@@ -174,16 +174,24 @@
       "schema": "schemas.json#/$defs/InboxAcknowledgement",
       "direction": "api_to_team",
       "valid": false,
-      "cases": 3,
-      "sha256": "63db35a4e50b2ec01aa902e7bb0d8cdbc6636f05b8e81737b2c8188e33b9b7e5"
+      "cases": 22,
+      "sha256": "ac4dff23eca23c2e7d798e4ae86ccc6727d3e91bf650cd85c2c10a86f0335e02"
+    },
+    {
+      "path": "fixtures/invalid/inbox.leads.json",
+      "schema": "schemas.json#/$defs/LeadRow",
+      "direction": "api_to_team",
+      "valid": false,
+      "cases": 21,
+      "sha256": "c5d3753a99a3da0c722d09f2ea006a478299543df6ce5fc6867681d28339d90d"
     },
     {
       "path": "fixtures/invalid/inbox.send.json",
       "schema": "schemas.json#/$defs/InboxSend",
       "direction": "team_to_api",
       "valid": false,
-      "cases": 4,
-      "sha256": "fd0acd6ea35a68ecb6753534193e69b83bf1b9ed62a2721fa808da4ba228e115"
+      "cases": 5,
+      "sha256": "fdd4d3c2c3d02955499b84a34fc10baf130943ba3009e32cf5754f1266297385"
     },
     {
       "path": "fixtures/invalid/inbox.send.legacy.json",
@@ -192,6 +200,22 @@
       "valid": false,
       "cases": 1,
       "sha256": "6d427a22888516e0d9a1bc380971caf858c851689fa4589d36dd3d36e1f2ef0e"
+    },
+    {
+      "path": "fixtures/invalid/shared.stored_messages.json",
+      "schema": "schemas.json#/$defs/StoredMessage",
+      "direction": "api_to_team_and_agents",
+      "valid": false,
+      "cases": 59,
+      "sha256": "378628ddd151a19e5ab20b1724d5b6b28f58d1c5f526d6bc4777e7a357556e72"
+    },
+    {
+      "path": "fixtures/invalid/team.capability.json",
+      "schema": "schemas.json#/$defs/CapabilityResponse",
+      "direction": "api_to_team",
+      "valid": false,
+      "cases": 49,
+      "sha256": "37da7fe222652cde361196a108f0180cae9df0942632bc9f0a03e90a4a881441"
     },
     {
       "path": "fixtures/invalid/team.errors.json",
@@ -222,8 +246,8 @@
       "schema": "schemas.json#/$defs/ConversationResponse",
       "direction": "api_to_visitor",
       "valid": false,
-      "cases": 3,
-      "sha256": "482a0d260c51220752b6ba98dd56b756f2c1f15d88b7f16f318323e99396f9f5"
+      "cases": 32,
+      "sha256": "028e2adefb9763c0622be5423484d043b73f5df5fc82a81723aedf8c4a8ba7ee"
     },
     {
       "path": "fixtures/invalid/visitor.errors.json",
@@ -263,8 +287,16 @@
       "schema": "schemas.json#/$defs/VisitorSettingsResponse",
       "direction": "api_to_visitor",
       "valid": false,
-      "cases": 4,
-      "sha256": "f2f7b76611f657ea8b5541efdcc4b9c0e485405c33dc3278e157bb29a3fdf301"
+      "cases": 5,
+      "sha256": "c1aa14c3297352d2201bf5dbd448a5ee5ff873d0705dc9c8c807584e1b7322ec"
+    },
+    {
+      "path": "fixtures/invalid/visitor.socket.visitor_events.json",
+      "schema": "schemas.json#/$defs/SocketVisitorEvent",
+      "direction": "visitor_to_api",
+      "valid": false,
+      "cases": 15,
+      "sha256": "884ef8a98e37e479729694a77d28f0f3f8307a9653282a9d4a804022a1fbd8a1"
     },
     {
       "path": "fixtures/invalid/visitor.start.json",
@@ -281,6 +313,14 @@
       "valid": false,
       "cases": 7,
       "sha256": "55aaf6621636bbddade84dab4e1aa63bfbc8f03e69f5125c04d27cb30bfb62c9"
+    },
+    {
+      "path": "fixtures/invalid/visitor.upload.grants.json",
+      "schema": "schemas.json#/$defs/UploadGrantResponse",
+      "direction": "api_to_visitor",
+      "valid": false,
+      "cases": 23,
+      "sha256": "b685549e8056c4b3ce0ef5d70cc1b384fd05092df37f4bbba9447e78ab458b6a"
     },
     {
       "path": "fixtures/invalid/visitor.uploads.json",
@@ -304,7 +344,7 @@
       "direction": "api_to_team",
       "valid": true,
       "cases": 1,
-      "sha256": "dbedaf95441071ad642d0e246b7910df909b67bd2ae96b2ae54b422ab1a2d113"
+      "sha256": "04cfd028011da0ec05e138cc1f408e2f405a2d7e063f8b9dea174c0fe87b34f0"
     },
     {
       "path": "fixtures/team/capability.compatibility.json",
@@ -312,15 +352,15 @@
       "direction": "api_to_team",
       "valid": true,
       "cases": 11,
-      "sha256": "09d386d308c0178e5083e33fe49dc3f7664a8f57df96022a96cae4959967fabf"
+      "sha256": "2fc8085be471a2e0b2b3540936a4c57658185786b5b43655803478174c481725"
     },
     {
       "path": "fixtures/team/capability.json",
       "schema": "schemas.json#/$defs/CapabilityResponse",
       "direction": "api_to_team",
       "valid": true,
-      "cases": 16,
-      "sha256": "978fa2fefc06ffff3071096dcc69b80ac6ac446d0f1ea902a1fc0d9f5ed7f648"
+      "cases": 19,
+      "sha256": "893734815dd9074b3251add29584d54430f4c46ec41be977b12ccd13dbdb7dc9"
     },
     {
       "path": "fixtures/team/chatbot_mode.requests.json",
@@ -363,20 +403,28 @@
       "sha256": "2ffe6da2da3b3d5bb97f1af9802148dd285cf2fa83b94d36134994f91a4b7477"
     },
     {
+      "path": "fixtures/team/errors.disengage.json",
+      "schema": "schemas.json#/$defs/TeamFieldMessagesError",
+      "direction": "api_to_team",
+      "valid": true,
+      "cases": 1,
+      "sha256": "183ed0f3b50fb3aed2ae42621213826a0441beb758ca0ec780ac23671738f0b2"
+    },
+    {
       "path": "fixtures/team/errors.existing.json",
       "schema": "schemas.json#/$defs/TeamFrameworkError",
       "direction": "api_to_team",
       "valid": true,
-      "cases": 5,
-      "sha256": "d994ee5f4aaa6d44eaf38147b3f8cc169d6e47849999b62e6a3e4bc4018ee9be"
+      "cases": 6,
+      "sha256": "9b97834fc9e4290ee26deeb6b463b023babcbec550139c8bc94b851669d55baa"
     },
     {
       "path": "fixtures/team/errors.json",
       "schema": "schemas.json#/$defs/TeamError",
       "direction": "api_to_team",
       "valid": true,
-      "cases": 24,
-      "sha256": "ad56889487f70110a1f8f7abc7b869f0c753b0176b130e34baa719cd5220fe6c"
+      "cases": 26,
+      "sha256": "a6a76fcd74cccfa4a6e658edd00ff51ee2e845ee261db69245a8003de91725c5"
     },
     {
       "path": "fixtures/team/excluded_counts.json",
@@ -425,6 +473,14 @@
       "valid": true,
       "cases": 5,
       "sha256": "551b51bcab5aaf4bece3ca34c4cc11ee2bd0b16188d127e6b7caaa5f7ae8ca97"
+    },
+    {
+      "path": "fixtures/team/lead_queue.json",
+      "schema": "schemas.json#/$defs/LeadQueue",
+      "direction": "api_to_team",
+      "valid": true,
+      "cases": 5,
+      "sha256": "7307da04b9b10ab7ee03ede0b8b4c07d19426525c22823827530a62b093dc9b8"
     },
     {
       "path": "fixtures/team/platform_details.json",
@@ -559,8 +615,8 @@
       "schema": "schemas.json#/$defs/VisitorSettingsResponse",
       "direction": "api_to_visitor",
       "valid": true,
-      "cases": 6,
-      "sha256": "afcf312bf4881d8d7e259609831f636061307d7ac8072da83bdd3c5764137ab6"
+      "cases": 7,
+      "sha256": "e640f304714d7d2783161cb8694c87665665fd405f339685dbda93e0ff579bba"
     },
     {
       "path": "fixtures/visitor/socket.auth.json",

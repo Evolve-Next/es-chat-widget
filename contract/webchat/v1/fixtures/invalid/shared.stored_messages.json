@@ -1,0 +1,547 @@
+{
+  "no_type": {
+    "message": {
+      "text": "Hi"
+    }
+  },
+  "no_message": {
+    "type": "text"
+  },
+  "text_without_text": {
+    "type": "text",
+    "message": {}
+  },
+  "text_4097_characters": {
+    "type": "text",
+    "message": {
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  },
+  "empty_text": {
+    "type": "text",
+    "message": {
+      "text": ""
+    }
+  },
+  "image_with_public_link": {
+    "type": "image",
+    "message": {
+      "file_id": "media_351c",
+      "link": "https://cdn.example.com/assets/oak.jpg",
+      "mime_type": "image/jpeg",
+      "file_size": 180,
+      "caption": "Front view",
+      "preview_id": "media_351p"
+    }
+  },
+  "video_with_public_link": {
+    "type": "video",
+    "message": {
+      "file_id": "media_7cf1",
+      "link": "https://cdn.example.com/assets/oak.jpg",
+      "mime_type": "video/mp4",
+      "file_size": 5120,
+      "caption": "Demo"
+    }
+  },
+  "audio_with_public_link": {
+    "type": "audio",
+    "message": {
+      "file_id": "media_431b",
+      "link": "https://cdn.example.com/assets/oak.jpg",
+      "mime_type": "audio/mpeg",
+      "file_size": 900,
+      "voice": false
+    }
+  },
+  "document_with_public_link": {
+    "type": "document",
+    "message": {
+      "file_id": "media_944f",
+      "link": "https://cdn.example.com/assets/oak.jpg",
+      "mime_type": "application/pdf",
+      "file_size": 240,
+      "filename": "brief.pdf",
+      "caption": "Project brief"
+    }
+  },
+  "image_without_file_id": {
+    "type": "image",
+    "message": {
+      "link": null,
+      "mime_type": "image/jpeg",
+      "file_size": 180,
+      "caption": "Front view",
+      "preview_id": "media_351p"
+    }
+  },
+  "video_without_file_id": {
+    "type": "video",
+    "message": {
+      "link": null,
+      "mime_type": "video/mp4",
+      "file_size": 5120,
+      "caption": "Demo"
+    }
+  },
+  "audio_without_file_id": {
+    "type": "audio",
+    "message": {
+      "link": null,
+      "mime_type": "audio/mpeg",
+      "file_size": 900,
+      "voice": false
+    }
+  },
+  "document_without_file_id": {
+    "type": "document",
+    "message": {
+      "link": null,
+      "mime_type": "application/pdf",
+      "file_size": 240,
+      "filename": "brief.pdf",
+      "caption": "Project brief"
+    }
+  },
+  "image_without_link_field": {
+    "type": "image",
+    "message": {
+      "file_id": "media_351c",
+      "mime_type": "image/jpeg",
+      "file_size": 180,
+      "caption": "Front view",
+      "preview_id": "media_351p"
+    }
+  },
+  "video_without_link_field": {
+    "type": "video",
+    "message": {
+      "file_id": "media_7cf1",
+      "mime_type": "video/mp4",
+      "file_size": 5120,
+      "caption": "Demo"
+    }
+  },
+  "audio_without_link_field": {
+    "type": "audio",
+    "message": {
+      "file_id": "media_431b",
+      "mime_type": "audio/mpeg",
+      "file_size": 900,
+      "voice": false
+    }
+  },
+  "document_without_link_field": {
+    "type": "document",
+    "message": {
+      "file_id": "media_944f",
+      "mime_type": "application/pdf",
+      "file_size": 240,
+      "filename": "brief.pdf",
+      "caption": "Project brief"
+    }
+  },
+  "image_with_database_id": {
+    "type": "image",
+    "message": {
+      "file_id": 351,
+      "link": null,
+      "mime_type": "image/jpeg",
+      "file_size": 180,
+      "caption": "Front view",
+      "preview_id": "media_351p"
+    }
+  },
+  "video_with_database_id": {
+    "type": "video",
+    "message": {
+      "file_id": 351,
+      "link": null,
+      "mime_type": "video/mp4",
+      "file_size": 5120,
+      "caption": "Demo"
+    }
+  },
+  "audio_with_database_id": {
+    "type": "audio",
+    "message": {
+      "file_id": 351,
+      "link": null,
+      "mime_type": "audio/mpeg",
+      "file_size": 900,
+      "voice": false
+    }
+  },
+  "document_with_database_id": {
+    "type": "document",
+    "message": {
+      "file_id": 351,
+      "link": null,
+      "mime_type": "application/pdf",
+      "file_size": 240,
+      "filename": "brief.pdf",
+      "caption": "Project brief"
+    }
+  },
+  "image_with_negative_size": {
+    "type": "image",
+    "message": {
+      "file_id": "media_351c",
+      "link": null,
+      "mime_type": "image/jpeg",
+      "file_size": -1,
+      "caption": "Front view",
+      "preview_id": "media_351p"
+    }
+  },
+  "audio_without_voice": {
+    "type": "audio",
+    "message": {
+      "file_id": "media_431b",
+      "link": null,
+      "mime_type": "audio/mpeg",
+      "file_size": 900
+    }
+  },
+  "audio_with_voice_as_text": {
+    "type": "audio",
+    "message": {
+      "file_id": "media_431b",
+      "link": null,
+      "mime_type": "audio/mpeg",
+      "file_size": 900,
+      "voice": "yes"
+    }
+  },
+  "document_without_filename": {
+    "type": "document",
+    "message": {
+      "file_id": "media_944f",
+      "link": null,
+      "mime_type": "application/pdf",
+      "file_size": 240,
+      "caption": "Project brief"
+    }
+  },
+  "document_with_empty_filename": {
+    "type": "document",
+    "message": {
+      "file_id": "media_944f",
+      "link": null,
+      "mime_type": "application/pdf",
+      "file_size": 240,
+      "filename": "",
+      "caption": "Project brief"
+    }
+  },
+  "location_without_longitude": {
+    "type": "location",
+    "message": {
+      "latitude": 28.6129,
+      "name": "India Gate",
+      "address": "New Delhi"
+    }
+  },
+  "selection_without_title": {
+    "type": "interactive",
+    "message": {
+      "type": "button_reply",
+      "button_reply": {
+        "id": "opt_72ad"
+      }
+    }
+  },
+  "interactive_without_type": {
+    "type": "interactive",
+    "message": {}
+  },
+  "row_as_text": "none",
+  "text_as_number": {
+    "type": "text",
+    "message": {
+      "text": 1
+    }
+  },
+  "message_as_text": {
+    "type": "text",
+    "message": "Hi"
+  },
+  "document_with_filename_as_number": {
+    "type": "document",
+    "message": {
+      "file_id": "media_944f",
+      "link": null,
+      "mime_type": "application/pdf",
+      "file_size": 240,
+      "filename": 1,
+      "caption": "Project brief"
+    }
+  },
+  "document_with_filename_256_characters": {
+    "type": "document",
+    "message": {
+      "file_id": "media_944f",
+      "link": null,
+      "mime_type": "application/pdf",
+      "file_size": 240,
+      "filename": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "caption": "Project brief"
+    }
+  },
+  "image_with_mime_type_as_number": {
+    "type": "image",
+    "message": {
+      "file_id": "media_351c",
+      "link": null,
+      "mime_type": 1,
+      "file_size": 180,
+      "caption": "Front view",
+      "preview_id": "media_351p"
+    }
+  },
+  "image_with_size_as_text": {
+    "type": "image",
+    "message": {
+      "file_id": "media_351c",
+      "link": null,
+      "mime_type": "image/jpeg",
+      "file_size": "180",
+      "caption": "Front view",
+      "preview_id": "media_351p"
+    }
+  },
+  "image_with_caption_1025_characters": {
+    "type": "image",
+    "message": {
+      "file_id": "media_351c",
+      "link": null,
+      "mime_type": "image/jpeg",
+      "file_size": 180,
+      "caption": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "preview_id": "media_351p"
+    }
+  },
+  "image_with_database_id_as_preview": {
+    "type": "image",
+    "message": {
+      "file_id": "media_351c",
+      "link": null,
+      "mime_type": "image/jpeg",
+      "file_size": 180,
+      "caption": "Front view",
+      "preview_id": 351
+    }
+  },
+  "image_with_available_as_text": {
+    "type": "image",
+    "message": {
+      "file_id": "media_351c",
+      "link": null,
+      "mime_type": "image/jpeg",
+      "file_size": 180,
+      "caption": "Front view",
+      "preview_id": "media_351p",
+      "available": "no"
+    }
+  },
+  "video_with_mime_type_as_number": {
+    "type": "video",
+    "message": {
+      "file_id": "media_7cf1",
+      "link": null,
+      "mime_type": 1,
+      "file_size": 5120,
+      "caption": "Demo"
+    }
+  },
+  "video_with_size_as_text": {
+    "type": "video",
+    "message": {
+      "file_id": "media_7cf1",
+      "link": null,
+      "mime_type": "video/mp4",
+      "file_size": "180",
+      "caption": "Demo"
+    }
+  },
+  "video_with_negative_size": {
+    "type": "video",
+    "message": {
+      "file_id": "media_7cf1",
+      "link": null,
+      "mime_type": "video/mp4",
+      "file_size": -1,
+      "caption": "Demo"
+    }
+  },
+  "video_with_caption_1025_characters": {
+    "type": "video",
+    "message": {
+      "file_id": "media_7cf1",
+      "link": null,
+      "mime_type": "video/mp4",
+      "file_size": 5120,
+      "caption": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  },
+  "video_with_database_id_as_preview": {
+    "type": "video",
+    "message": {
+      "file_id": "media_7cf1",
+      "link": null,
+      "mime_type": "video/mp4",
+      "file_size": 5120,
+      "caption": "Demo",
+      "preview_id": 351
+    }
+  },
+  "video_with_available_as_text": {
+    "type": "video",
+    "message": {
+      "file_id": "media_7cf1",
+      "link": null,
+      "mime_type": "video/mp4",
+      "file_size": 5120,
+      "caption": "Demo",
+      "available": "no"
+    }
+  },
+  "audio_with_mime_type_as_number": {
+    "type": "audio",
+    "message": {
+      "file_id": "media_431b",
+      "link": null,
+      "mime_type": 1,
+      "file_size": 900,
+      "voice": false
+    }
+  },
+  "audio_with_size_as_text": {
+    "type": "audio",
+    "message": {
+      "file_id": "media_431b",
+      "link": null,
+      "mime_type": "audio/mpeg",
+      "file_size": "180",
+      "voice": false
+    }
+  },
+  "audio_with_negative_size": {
+    "type": "audio",
+    "message": {
+      "file_id": "media_431b",
+      "link": null,
+      "mime_type": "audio/mpeg",
+      "file_size": -1,
+      "voice": false
+    }
+  },
+  "audio_with_caption_1025_characters": {
+    "type": "audio",
+    "message": {
+      "file_id": "media_431b",
+      "link": null,
+      "mime_type": "audio/mpeg",
+      "file_size": 900,
+      "voice": false,
+      "caption": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  },
+  "audio_with_database_id_as_preview": {
+    "type": "audio",
+    "message": {
+      "file_id": "media_431b",
+      "link": null,
+      "mime_type": "audio/mpeg",
+      "file_size": 900,
+      "voice": false,
+      "preview_id": 351
+    }
+  },
+  "audio_with_available_as_text": {
+    "type": "audio",
+    "message": {
+      "file_id": "media_431b",
+      "link": null,
+      "mime_type": "audio/mpeg",
+      "file_size": 900,
+      "voice": false,
+      "available": "no"
+    }
+  },
+  "document_with_mime_type_as_number": {
+    "type": "document",
+    "message": {
+      "file_id": "media_944f",
+      "link": null,
+      "mime_type": 1,
+      "file_size": 240,
+      "filename": "brief.pdf",
+      "caption": "Project brief"
+    }
+  },
+  "document_with_size_as_text": {
+    "type": "document",
+    "message": {
+      "file_id": "media_944f",
+      "link": null,
+      "mime_type": "application/pdf",
+      "file_size": "180",
+      "filename": "brief.pdf",
+      "caption": "Project brief"
+    }
+  },
+  "document_with_negative_size": {
+    "type": "document",
+    "message": {
+      "file_id": "media_944f",
+      "link": null,
+      "mime_type": "application/pdf",
+      "file_size": -1,
+      "filename": "brief.pdf",
+      "caption": "Project brief"
+    }
+  },
+  "document_with_caption_1025_characters": {
+    "type": "document",
+    "message": {
+      "file_id": "media_944f",
+      "link": null,
+      "mime_type": "application/pdf",
+      "file_size": 240,
+      "filename": "brief.pdf",
+      "caption": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  },
+  "document_with_database_id_as_preview": {
+    "type": "document",
+    "message": {
+      "file_id": "media_944f",
+      "link": null,
+      "mime_type": "application/pdf",
+      "file_size": 240,
+      "filename": "brief.pdf",
+      "caption": "Project brief",
+      "preview_id": 351
+    }
+  },
+  "document_with_available_as_text": {
+    "type": "document",
+    "message": {
+      "file_id": "media_944f",
+      "link": null,
+      "mime_type": "application/pdf",
+      "file_size": 240,
+      "filename": "brief.pdf",
+      "caption": "Project brief",
+      "available": "no"
+    }
+  },
+  "unknown_type_without_message": {
+    "type": "hologram"
+  },
+  "unknown_type_with_text": {
+    "type": "hologram",
+    "message": "Hi"
+  }
+}
