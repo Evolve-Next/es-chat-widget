@@ -94,3 +94,34 @@ test("layout shift beside a WhatsApp widget stays negligible", async ({ page, br
   );
   expect(shift).toBeLessThan(0.01);
 });
+
+test("still avoids the WhatsApp widget after swaps", async ({ page }) => {
+  await visit(page, { whatsapp: "right" });
+  const raise = () =>
+    page.evaluate(() =>
+      (document.querySelector("es-webchat")!.shadowRoot!.querySelector(".frame") as HTMLElement).style.getPropertyValue(
+        "--raise",
+      ),
+    );
+  await expect(page.locator(".es-chat-iconButton")).toBeVisible();
+  await expect.poll(raise).not.toBe("0px");
+  const normal = await raise();
+  await page.evaluate(() => {
+    const next = document.createElement("body");
+    next.innerHTML = "<main>no widget</main>";
+    Object.assign(window, { oldBody: document.body });
+    document.body.replaceWith(next);
+  });
+  await expect.poll(raise).toBe("0px");
+  await page.evaluate(() => document.body.replaceWith((window as unknown as { oldBody: Node }).oldBody));
+  await expect.poll(raise).toBe(normal);
+  await page.evaluate(() => {
+    const widget = document.querySelector(".es-chat-container")!;
+    document.body.innerHTML = "<main>again</main>";
+    document.body.append(widget);
+  });
+  await expect.poll(raise).toBe(normal);
+  await page.locator(".es-chat-iconButton").click();
+  await expect(chat(page).launcher).toBeHidden();
+  await expect(chat(page).host).toHaveCount(1);
+});
