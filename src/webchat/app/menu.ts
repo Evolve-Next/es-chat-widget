@@ -19,6 +19,10 @@ export const createMenu = (
   { id, label, path } = { id: "menu", label: APP_TEXT.menu, path: MENU_PATH },
 ): Menu => {
   const list = h("div", { className: "menu", attrs: { id, role: "menu", "aria-label": label } }, items);
+  list.classList.toggle(
+    "with-icons",
+    items.some((item) => item.querySelector("svg")),
+  );
   list.hidden = true;
   const button = h(
     "button",

@@ -586,3 +586,39 @@ test("several states at once: only the most important one shows", async ({ page 
   await expect(strip).toBeHidden();
   expect(api.violations).toEqual([]);
 });
+
+test("Cloudflare's notice stays for five seconds after a quick check, and longer while its link has focus", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { network } = await visit(page);
+  network.api.business.needsVerification = true;
+  const parts = chat(page);
+  const link = parts.host.getByRole("link", { name: "Cloudflare's privacy terms" });
+  await parts.launcher.click();
+  await say(parts, "Hello");
+  await expect(parts.sent).toContainText("Sent");
+  await expect(link).toBeVisible();
+  await page.clock.runFor(3000);
+  await expect(link).toBeVisible();
+  await link.focus();
+  await page.clock.runFor(4000);
+  await expect(link).toBeFocused();
+  await parts.field.focus();
+  await page.clock.runFor(100);
+  await expect(link).toBeHidden();
+});
+
+test("Cloudflare's notice stays as long as the check takes", async ({ page }) => {
+  await page.clock.install();
+  const { network } = await visit(page);
+  network.api.business.needsVerification = true;
+  network.verification = "is slow";
+  const parts = chat(page);
+  await parts.launcher.click();
+  await say(parts, "Hello");
+  const link = parts.host.getByRole("link", { name: "Cloudflare's privacy terms" });
+  await expect(link).toBeVisible();
+  await page.clock.runFor(12_000);
+  await expect(link).toBeVisible();
+});

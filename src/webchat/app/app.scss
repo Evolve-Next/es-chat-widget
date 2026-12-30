@@ -222,9 +222,16 @@ time,
     outline-offset: -2px;
   }
 
+  // All labels start at the same place, with and without an icon
+  .with-icons > & {
+    padding-inline-start: 42px;
+  }
+
   svg {
+    flex: none;
     width: 20px;
     height: 20px;
+    margin-inline-start: -30px;
     color: #15803d;
   }
 }
@@ -329,6 +336,7 @@ time,
     .bubble {
       border-end-start-radius: 16px;
       border-end-end-radius: 4px;
+      border-color: var(--own-line);
       background: var(--own);
       color: var(--on-own);
     }
@@ -411,7 +419,7 @@ time,
 .bubble {
   max-width: 85%;
   padding: 10px 14px;
-  border: 1px solid transparent;
+  border: 1px solid var(--bubble-line);
   border-radius: 16px;
   border-end-start-radius: 4px;
   background: var(--bubble);
