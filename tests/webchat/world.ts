@@ -1,0 +1,395 @@
+/** Browser tabs, their storage, their clock and their network, for tests of the conversation with the fake API. */
+import type { Conversation, ConversationState, Ports } from "../../src/webchat/conversation";
+import { createConversation } from "../../src/webchat/conversation";
+import type { SocketEvents } from "../../src/webchat/conversation/ports";
+import type { VisitorContext, VisitorFrame } from "../../src/webchat/contract/visitor";
+import { NO_ANSWER, readFailure } from "../../src/webchat/contract/visitor";
+import type { ApiAnswer, ApiRequest, ServerSocket } from "./fake-api";
+import { FakeApi } from "./fake-api";
+
+export const ORIGIN = "https://example.com";
+export const KEY = "wc_7kP9mX2q";
+export const START = Date.parse("2026-12-29T10:30:00Z");
+
+/** Numbers that look random and are the same for the same seed (mulberry32). */
+export const seeded = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+};
+
+/** Lets everything that waits for no clock finish. */
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+export class FakeClock {
+  time = START;
+  #timers = new Set<{ at: number; order: number; run: () => void }>();
+  #order = 0;
+
+  now = () => this.time;
+
+  after = (ms: number, run: () => void) => {
+    const timer = { at: this.time + Math.max(ms, 0), order: this.#order++, run };
+    this.#timers.add(timer);
+    return () => void this.#timers.delete(timer);
+  };
+
+  async advance(ms: number): Promise<void> {
+    const end = this.time + ms;
+    for (;;) {
+      await settle();
+      const [next] = [...this.#timers].sort((a, b) => a.at - b.at || a.order - b.order);
+      if (!next || next.at > end) break;
+      this.#timers.delete(next);
+      this.time = Math.max(this.time, next.at);
+      next.run();
+    }
+    this.time = end;
+  }
+
+  /** The device slept, or nobody looked for days: time passes and no timer runs until now. */
+  skip(ms: number): void {
+    this.time += ms;
+  }
+}
+
+type Fault = { route: string; what: "request" | "response" };
+
+export interface WorldOptions {
+  random?: () => number;
+  /** One way, in milliseconds. */
+  latency?: () => number;
+  locks?: boolean;
+}
+
+export class World {
+  clock = new FakeClock();
+  api = new FakeApi({ now: this.clock.now, keys: [KEY], origins: [ORIGIN] });
+  storage = new Map<string, string>();
+  tabs: Tab[] = [];
+  /** Web sockets and long-polling both fail when false. */
+  socketsWork = true;
+  /** The API is unreachable for everybody when false. */
+  isUp = true;
+  random: () => number;
+  latency: () => number;
+  locks: boolean;
+  #faults: Fault[] = [];
+
+  constructor(options: WorldOptions = {}) {
+    this.random = options.random ?? (() => 0);
+    this.latency = options.latency ?? (() => 10);
+    this.locks = options.locks ?? true;
+  }
+
+  tab(options: TabOptions = {}): Tab {
+    const tab = new Tab(this, options);
+    this.tabs.push(tab);
+    return tab;
+  }
+
+  /** The next request to `route` never arrives, or its answer gets lost on the way back. */
+  lose(what: Fault["what"], route: string, times = 1): void {
+    for (let index = 0; index < times; index++) this.#faults.push({ what, route });
+  }
+
+  takeFault(route: string): Fault["what"] | null {
+    const index = this.#faults.findIndex((fault) => fault.route === route);
+    return index === -1 ? null : this.#faults.splice(index, 1)[0]!.what;
+  }
+
+  advance = (ms: number) => this.clock.advance(ms);
+}
+
+export interface TabOptions {
+  /** `blocked`: no access at all. `full`: reading works, writing throws. */
+  storage?: "works" | "blocked" | "full";
+  widgetKey?: string;
+  origin?: string;
+  landing?: VisitorContext;
+  challenge?: Ports["challenge"];
+  autostart?: boolean;
+}
+
+export class Tab {
+  chat!: Conversation;
+  /** Every state that was announced, oldest first. */
+  states: ConversationState[] = [];
+  alerts = 0;
+  visible = true;
+  online = true;
+  /** Frames that this tab sent on its sockets. */
+  frames: (VisitorFrame & { at: number })[] = [];
+  socketsOpened = 0;
+  socketsOpen = 0;
+  landing: VisitorContext;
+  current: VisitorContext = { page_url: "https://example.com/products/chair", page_title: "Office Chair" };
+  challenges: string[] = [];
+
+  #world: World;
+  #options: TabOptions;
+  /** Rises with each page load: what an older page still had under way reaches nobody. */
+  #page = 0;
+  #isSuspended = false;
+  #waiting: (() => void)[] = [];
+  #pageListeners = new Set<() => void>();
+  #leaveListeners = new Set<() => void>();
+  #storageListeners = new Set<() => void>();
+  #closers = new Set<() => void>();
+
+  constructor(world: World, options: TabOptions) {
+    this.#world = world;
+    this.#options = options;
+    this.landing = options.landing ?? { page_url: "https://example.com/pricing", page_title: "Plans and Pricing" };
+    this.#load();
+  }
+
+  get state(): ConversationState {
+    return this.chat.getState();
+  }
+
+  /** Texts on the screen, with the state of the Visitor's own that are not accepted. */
+  get texts(): string[] {
+    return this.state.items.map(({ content, status }) => {
+      const text = content.type === "text" ? content.text : content.type;
+      return status === "sending" || status === "failed" ? `${text} (${status})` : text;
+    });
+  }
+
+  show(): void {
+    this.visible = true;
+    this.#pageChanged();
+  }
+  hide(): void {
+    this.visible = false;
+    this.#pageChanged();
+  }
+  goOffline(): void {
+    this.online = false;
+    this.#pageChanged();
+    for (const close of [...this.#closers]) close();
+  }
+  goOnline(): void {
+    this.online = true;
+    this.#pageChanged();
+  }
+
+  reload(): void {
+    this.close();
+    this.#world.tabs.push(this);
+    this.#load();
+  }
+
+  /** @param crashed the browser gave the page no chance to say goodbye */
+  close(crashed = false): void {
+    if (!crashed) for (const listener of [...this.#leaveListeners]) listener();
+    for (const close of [...this.#closers]) close();
+    this.#page++;
+    this.#isSuspended = false;
+    this.#waiting = [];
+    for (const listeners of [this.#pageListeners, this.#leaveListeners, this.#storageListeners]) listeners.clear();
+    this.socketsOpen = 0;
+    this.#world.tabs = this.#world.tabs.filter((tab) => tab !== this);
+  }
+
+  /** The browser freezes the page: nothing in it runs, until `resume`. */
+  suspend(): void {
+    this.visible = false;
+    this.#isSuspended = true;
+  }
+  /** What waited runs first, before the page hears that it can be seen again. */
+  resume(): void {
+    this.#isSuspended = false;
+    for (const run of this.#waiting.splice(0)) run();
+    this.show();
+  }
+
+  storageChanged(): void {
+    this.#later(1, () => {
+      for (const listener of [...this.#storageListeners]) listener();
+    });
+  }
+
+  #pageChanged(): void {
+    for (const listener of [...this.#pageListeners]) listener();
+  }
+
+  #load(): void {
+    this.states = [];
+    this.chat = createConversation({
+      apiBase: "https://api.easysocial.in",
+      widgetKey: this.#options.widgetKey ?? KEY,
+      ports: this.#ports(),
+      onAlert: () => this.alerts++,
+    });
+    this.chat.subscribe((state) => this.states.push(state));
+  }
+
+  /** On the clock of the world, as long as this page lives and is not frozen. */
+  #later(ms: number, run: () => void): () => void {
+    const page = this.#page;
+    let isCancelled = false;
+    const cancel = this.#world.clock.after(ms, () => {
+      if (page !== this.#page) return;
+      const go = () => {
+        if (!isCancelled) run();
+      };
+      if (this.#isSuspended) this.#waiting.push(go);
+      else go();
+    });
+    return () => {
+      isCancelled = true;
+      cancel();
+    };
+  }
+
+  #ports(): Ports {
+    const world = this.#world;
+    const { storage: mode = "works", origin = ORIGIN } = this.#options;
+    const listen = (listeners: Set<() => void>) => (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    };
+    const tellOthers = () => {
+      for (const tab of world.tabs) if (tab !== this) tab.storageChanged();
+    };
+    let bytes = 0;
+    return {
+      clock: { now: world.clock.now, after: (ms, run) => this.#later(ms, run) },
+      random: world.random,
+      randomBytes: (count) => {
+        const next = seeded((this.#page + 1) * 7919 + world.tabs.length * 104_729 + ++bytes * 31 + world.clock.time);
+        return Uint8Array.from({ length: count }, () => Math.floor(next() * 256));
+      },
+      storage:
+        mode === "blocked"
+          ? null
+          : {
+              get: (key) => world.storage.get(key) ?? null,
+              set: (key, value) => {
+                if (mode === "full") throw new Error("QuotaExceededError");
+                world.storage.set(key, value);
+                tellOthers();
+              },
+              remove: (key) => {
+                if (world.storage.delete(key)) tellOthers();
+              },
+              keys: () => [...world.storage.keys()],
+              onChange: listen(this.#storageListeners),
+            },
+      exclusive: world.locks
+        ? (_name, task) => new Promise((resolve) => this.#later(world.latency() / 5, () => resolve(task())))
+        : null,
+      page: {
+        state: () => ({ visible: this.visible, online: this.online }),
+        onChange: listen(this.#pageListeners),
+        onLeave: listen(this.#leaveListeners),
+        firstContact: () => this.landing,
+        current: () => this.current,
+      },
+      fetch: (input, init) => this.#fetch(String(input), init ?? {}, origin),
+      openSocket: (secret, events) => this.#openSocket(secret, events, origin),
+      challenge: (siteKey) => {
+        this.challenges.push(siteKey);
+        const solve =
+          this.#options.challenge ??
+          (async () => {
+            const proof = `0.proof-${world.api.proofs.size}`;
+            world.api.proofs.add(proof);
+            return proof;
+          });
+        return solve(siteKey);
+      },
+    };
+  }
+
+  #fetch(address: string, init: RequestInit, origin: string): Promise<Response> {
+    const world = this.#world;
+    const url = new URL(address);
+    const method = init.method ?? "GET";
+    const route = `${method} ${url.pathname.replace("/api/v1/webchat", "")}`;
+    const headers = Object.fromEntries(
+      Object.entries(init.headers as Record<string, string>).map(([name, value]) => [name.toLowerCase(), value]),
+    );
+    const request: ApiRequest = {
+      method,
+      path: url.pathname + url.search,
+      headers,
+      origin,
+      ...(init.body ? { body: JSON.parse(init.body as string) as unknown } : {}),
+    };
+    return new Promise((resolve, reject) => {
+      const fail = () => reject(new TypeError("Failed to fetch"));
+      init.signal?.addEventListener("abort", fail);
+      if (!this.online || !world.isUp) return void this.#later(1, fail);
+      const fault = world.takeFault(route);
+      if (fault === "request") return void this.#later(world.latency(), fail);
+      // The request is on its way: it arrives, whatever becomes of the page
+      world.clock.after(world.latency(), () => {
+        const answer = world.api.handle(request);
+        this.#later(world.latency(), () => (fault === "response" ? fail() : resolve(asResponse(answer))));
+      });
+    });
+  }
+
+  #openSocket(secret: string, events: SocketEvents, origin: string) {
+    const world = this.#world;
+    let server: ServerSocket | null = null;
+    let isClosed = false;
+    this.socketsOpened++;
+    this.socketsOpen++;
+    /** Frames of one connection arrive in order. */
+    let arrives = 0;
+    const deliver = (run: () => void) => {
+      arrives = Math.max(arrives, world.clock.time + world.latency());
+      this.#later(arrives - world.clock.time, () => {
+        if (!isClosed) run();
+      });
+    };
+    const drop = () => {
+      this.#closers.delete(drop);
+      server?.close();
+      server = null;
+      if (this.online || !isClosed) deliver(() => events.lost());
+    };
+    world.clock.after(world.latency(), () => {
+      if (isClosed) return;
+      if (!world.socketsWork || !world.isUp || !this.online) return deliver(() => events.refused(NO_ANSWER));
+      const inbox: (() => void)[] = [];
+      const auth = { widget_key: this.#options.widgetKey ?? KEY, visitor_secret: secret };
+      const result = world.api.connect(auth, origin, {
+        frame: (frame) => (server ? deliver(() => events.frame(frame)) : inbox.push(() => events.frame(frame))),
+        closed: drop,
+      });
+      if (!("receive" in result)) {
+        const { data } = result as { data: { status: number } };
+        return deliver(() => events.refused(readFailure(data.status, data)));
+      }
+      server = result as ServerSocket;
+      this.#closers.add(drop);
+      deliver(() => events.connected());
+      for (const run of inbox) deliver(run);
+    });
+    return {
+      send: (frame: VisitorFrame) => {
+        this.frames.push({ ...frame, at: world.clock.time });
+        const to = server;
+        world.clock.after(world.latency(), () => to?.receive(frame));
+      },
+      close: () => {
+        if (isClosed) return;
+        isClosed = true;
+        this.socketsOpen--;
+        this.#closers.delete(drop);
+        const from = server;
+        server = null;
+        // What was sent before still arrives
+        world.clock.after(world.latency() * 3, () => from?.close());
+      },
+    };
+  }
+}
+
+const asResponse = ({ status, body }: ApiAnswer) =>
+  ({ ok: status < 300, status, headers: new Headers(), json: async () => body }) as unknown as Response;

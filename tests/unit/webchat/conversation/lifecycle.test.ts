@@ -1,0 +1,475 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import type { Tab } from "../../../webchat/world";
+import { World } from "../../../webchat/world";
+
+const DAY = 86_400_000;
+let world: World;
+beforeEach(() => {
+  world = new World();
+});
+afterEach(() => expect(world.api.violations).toEqual([]));
+
+/** A tab with an open conversation: "Hello" from the Visitor, "Hi!" from the business. */
+const talking = async (options = {}): Promise<Tab> => {
+  const tab = world.tab(options);
+  tab.chat.open();
+  tab.chat.send("Hello");
+  await world.advance(1000);
+  world.api.say(world.api.lead, "Hi!");
+  await world.advance(1000);
+  expect(tab.texts).toEqual(["Hello", "Hi!"]);
+  return tab;
+};
+const stored = () => [...world.storage.keys()].map((key) => key.split(":")[1]);
+
+describe("coming back", () => {
+  it("resumes after a reload, when the chat is opened", async () => {
+    const tab = await talking();
+    tab.reload();
+    const opened = tab.socketsOpened;
+    await world.advance(100);
+    expect(tab.socketsOpened).toBe(opened);
+    expect(tab.state).toMatchObject({ phase: "loading", items: [] });
+    tab.chat.open();
+    await world.advance(1000);
+    expect(tab.state).toMatchObject({ phase: "active", connection: "live" });
+    expect(tab.texts).toEqual(["Hello", "Hi!"]);
+    tab.chat.send("Back again");
+    await world.advance(1000);
+    expect(world.api.leads).toHaveLength(1);
+  });
+
+  it("day 1, a reply on day 25, back on day 40: the same Lead", async () => {
+    const tab = await talking();
+    tab.close();
+    world.clock.skip(24 * DAY);
+    world.api.say(world.api.lead, "Still interested?");
+    world.clock.skip(15 * DAY);
+    const later = world.tab();
+    later.chat.open();
+    await world.advance(1000);
+    expect(later.texts).toEqual(["Hello", "Hi!", "Still interested?"]);
+    later.chat.send("Yes");
+    await world.advance(1000);
+    expect(world.api.leads).toHaveLength(1);
+  });
+
+  it("without that reply the conversation is over: welcome, and a send starts a new one", async () => {
+    const tab = await talking();
+    tab.close();
+    world.clock.skip(39 * DAY);
+    const later = world.tab();
+    later.chat.open();
+    await world.advance(1000);
+    expect(later.state).toMatchObject({ phase: "welcome", items: [], ended: null });
+    expect(world.storage.size).toBe(0);
+    later.chat.send("Hello again");
+    await world.advance(1000);
+    expect(world.api.leads).toHaveLength(2);
+    expect(later.texts).toEqual(["Hello again"]);
+  });
+
+  it("keeps the credential while the API does not answer", async () => {
+    const tab = await talking();
+    tab.reload();
+    world.isUp = false;
+    tab.chat.open();
+    await world.advance(300_000);
+    expect(tab.state).toMatchObject({ phase: "loading", connection: "reconnecting" });
+    expect(tab.socketsOpened).toBe(1);
+    world.isUp = true;
+    await world.advance(40_000);
+    expect(tab.texts).toEqual(["Hello", "Hi!"]);
+  });
+
+  it("clears a credential that the API does not know, and does not lose the text", async () => {
+    const tab = await talking();
+    world.api.leads = [];
+    tab.chat.send("Are you there?");
+    await world.advance(1000);
+    expect(tab.state).toMatchObject({
+      phase: "welcome",
+      items: [],
+      ended: { reason: "revoked", drafts: ["Are you there?"] },
+    });
+    expect(world.storage.size).toBe(0);
+  });
+
+  it("repeats an unanswered first message before it believes that there is no conversation", async () => {
+    const tab = world.tab();
+    tab.chat.open();
+    world.lose("request", "POST /conversations", 2);
+    tab.chat.send("Hello");
+    await world.advance(100);
+    tab.reload();
+    tab.chat.open();
+    await world.advance(10_000);
+    expect(tab.texts).toEqual(["Hello"]);
+    expect(world.api.count("GET /conversation")).toBe(1);
+    expect(world.api.requests.every(({ status }) => status < 400)).toBe(true);
+  });
+
+  it("finds a conversation whose first message was accepted, unheard, and then removed here", async () => {
+    const tab = world.tab();
+    tab.chat.open();
+    world.lose("response", "POST /conversations", 6);
+    const key = tab.chat.send("Hello")!;
+    await world.advance(60_000);
+    expect(tab.texts).toEqual(["Hello (failed)"]);
+    tab.chat.discard(key);
+    tab.reload();
+    tab.chat.open();
+    await world.advance(1000);
+    expect(tab.texts).toEqual(["Hello"]);
+  });
+});
+
+describe("older messages", () => {
+  it("come in pages of 30, before what is there", async () => {
+    const tab = await talking();
+    for (let index = 0; index < 70; index++) world.api.say(world.api.lead, `m${index}`);
+    tab.reload();
+    tab.chat.open();
+    await world.advance(1000);
+    expect(tab.texts).toHaveLength(30);
+    expect(tab.state).toMatchObject({ hasOlder: true, unreadCount: 71 });
+    tab.chat.loadOlder();
+    tab.chat.loadOlder();
+    expect(tab.state.isLoadingOlder).toBe(true);
+    await world.advance(100);
+    expect(tab.texts).toHaveLength(60);
+    tab.chat.loadOlder();
+    await world.advance(100);
+    expect(tab.texts).toEqual(["Hello", "Hi!", ...Array.from({ length: 70 }, (_, index) => `m${index}`)]);
+    expect(tab.state).toMatchObject({ hasOlder: false, isLoadingOlder: false });
+    tab.chat.loadOlder();
+    expect(world.api.count("GET /messages")).toBe(4);
+  });
+
+  it("a failed page can be asked for again; a cursor that is too old reloads the history", async () => {
+    const tab = await talking();
+    for (let index = 0; index < 40; index++) world.api.say(world.api.lead, `m${index}`);
+    tab.reload();
+    tab.chat.open();
+    await world.advance(1000);
+    world.lose("request", "GET /messages");
+    tab.chat.loadOlder();
+    await world.advance(100);
+    expect(tab.state).toMatchObject({ hasOlder: true, isLoadingOlder: false });
+    world.api.expireCursors("messages");
+    tab.chat.loadOlder();
+    await world.advance(1000);
+    expect(tab.texts).toHaveLength(30);
+    tab.chat.loadOlder();
+    await world.advance(100);
+    expect(tab.texts).toHaveLength(42);
+    expect(world.api.leads).toHaveLength(1);
+  });
+
+  it("a retry of a message that arrived long ago takes its old place, not the end", async () => {
+    const tab = await talking();
+    world.lose("response", "POST /messages", 6);
+    tab.chat.send("Lost answer");
+    // The socket brings no word of it either
+    tab.chat.minimise();
+    await world.advance(60_000);
+    for (let index = 0; index < 40; index++) world.api.say(world.api.lead, `m${index}`);
+    tab.reload();
+    await world.advance(1000);
+    tab.chat.open();
+    await world.advance(1000);
+    expect(tab.texts).toHaveLength(30);
+    expect(tab.texts).not.toContain("Lost answer");
+    tab.chat.loadOlder();
+    await world.advance(100);
+    expect(tab.texts.slice(0, 4)).toEqual(["Hello", "Hi!", "Lost answer", "m0"]);
+  });
+});
+
+describe("a conversation that expired", () => {
+  it("while the tab was idle for 31 days: asks before the text starts a new chat", async () => {
+    const tab = await talking();
+    tab.goOffline();
+    world.clock.skip(31 * DAY);
+    tab.goOnline();
+    const key = tab.chat.send("One more question");
+    expect(key).not.toBeNull();
+    await world.advance(60_000);
+    expect(tab.state).toMatchObject({
+      phase: "welcome",
+      items: [],
+      ended: { reason: "expired", drafts: ["One more question"] },
+    });
+    expect(world.api.leads).toHaveLength(1);
+    expect(tab.chat.send("And another")).toBeNull();
+    await world.advance(60_000);
+    expect(world.api.leads).toHaveLength(1);
+
+    tab.chat.confirmNewChat();
+    await world.advance(1000);
+    expect(tab.texts).toEqual(["One more question", "And another"]);
+    expect(tab.state.ended).toBeNull();
+    expect(world.api.leads).toHaveLength(2);
+    expect(world.api.leads[1]!.secret).not.toBe(world.api.leads[0]!.secret);
+    // New sends of the Visitor, not the old ones again
+    expect(tab.state.items.map((item) => item.key)).not.toContain(key);
+  });
+
+  it("the Visitor may say no", async () => {
+    const tab = await talking();
+    world.api.refuseNext("POST /messages", "CONVERSATION_EXPIRED");
+    tab.chat.send("One more question");
+    await world.advance(1000);
+    tab.chat.declineNewChat();
+    await world.advance(60_000);
+    expect(tab.state).toMatchObject({ phase: "welcome", items: [], ended: null });
+    expect(world.api.leads).toHaveLength(1);
+  });
+
+  it("found at the next visit: gives back the text that was never sent", async () => {
+    const tab = await talking();
+    world.isUp = false;
+    tab.chat.send("Unsent");
+    await world.advance(1000);
+    tab.close();
+    world.clock.skip(31 * DAY);
+    world.isUp = true;
+    const later = world.tab();
+    later.chat.open();
+    await world.advance(1000);
+    expect(later.state.ended).toEqual({ reason: "expired", drafts: ["Unsent"] });
+    expect(world.api.leads).toHaveLength(1);
+    expect(world.storage.size).toBe(0);
+  });
+
+  it("each tab asks about its own text", async () => {
+    const one = await talking();
+    const two = world.tab();
+    two.chat.open();
+    await world.advance(1000);
+    world.isUp = false;
+    one.chat.send("from one");
+    two.chat.send("from two");
+    await world.advance(50);
+    world.isUp = true;
+    world.api.lead.over = "CONVERSATION_EXPIRED";
+    await world.advance(5000);
+    expect(one.state.ended?.drafts).toEqual(["from one"]);
+    expect(two.state.ended?.drafts).toEqual(["from two"]);
+    expect(world.storage.size).toBe(0);
+  });
+
+  it("a failing network alone never ends a conversation", async () => {
+    const tab = await talking();
+    world.isUp = false;
+    world.api.disconnect(world.api.lead);
+    tab.chat.send("Hello?");
+    await world.advance(40 * 60_000);
+    expect(tab.state).toMatchObject({ phase: "active", ended: null });
+    expect(tab.texts).toEqual(["Hello", "Hi!", "Hello? (failed)"]);
+  });
+});
+
+describe("start new chat", () => {
+  it("clears at once, revokes the secret, and the next send makes a new Lead", async () => {
+    const tab = await talking();
+    tab.chat.send("On its way");
+    tab.chat.reset();
+    expect(tab.state).toMatchObject({ phase: "welcome", items: [], connection: null, ended: null, unreadCount: 0 });
+    expect(stored()).toEqual(["revoke"]);
+    await world.advance(5000);
+    expect([...world.storage]).toEqual([]);
+    expect(world.api.lead.over).toBe("CONVERSATION_REVOKED");
+    expect(tab.state).toMatchObject({ phase: "welcome", items: [], isResetIncomplete: false });
+    expect(world.api.leads).toHaveLength(1);
+    expect(tab.socketsOpen).toBe(0);
+
+    tab.chat.send("Something new");
+    await world.advance(1000);
+    expect(world.api.leads).toHaveLength(2);
+    expect(tab.texts).toEqual(["Something new"]);
+  });
+
+  it("without a conversation there is nothing to revoke", async () => {
+    const tab = world.tab();
+    tab.chat.open();
+    tab.chat.reset();
+    await world.advance(1000);
+    expect(world.api.count("DELETE /conversation")).toBe(0);
+    expect(world.storage.size).toBe(0);
+  });
+
+  it("offline: warns, keeps only the old secret for the revocation, and repeats it later", async () => {
+    const tab = await talking();
+    const { secret } = world.api.lead;
+    tab.goOffline();
+    tab.chat.send("Never sent");
+    tab.chat.reset();
+    await world.advance(60_000);
+    expect(tab.state).toMatchObject({ phase: "welcome", items: [], isResetIncomplete: true });
+    expect(stored()).toEqual(["revoke"]);
+    expect([...world.storage.values()]).toEqual([JSON.stringify(secret)]);
+
+    tab.reload();
+    tab.goOnline();
+    tab.chat.open();
+    await world.advance(5000);
+    expect(tab.state).toMatchObject({ phase: "welcome", items: [], isResetIncomplete: false });
+    expect(world.storage.size).toBe(0);
+    expect(world.api.lead.over).toBe("CONVERSATION_REVOKED");
+    expect(world.api.lead.messages).toHaveLength(2);
+    // Never used to resume
+    const uses = world.api.requests.filter(({ headers }) => headers.authorization === `Bearer ${secret}`);
+    expect(uses.at(-1)).toMatchObject({ method: "DELETE" });
+  });
+
+  it("a late revocation does not touch the conversation that follows", async () => {
+    const tab = await talking();
+    world.lose("request", "DELETE /conversation", 3);
+    tab.chat.reset();
+    tab.chat.send("New chat");
+    await world.advance(3000);
+    expect(tab.state).toMatchObject({ phase: "active", isResetIncomplete: true });
+    await world.advance(20_000);
+    expect(tab.state).toMatchObject({ phase: "active", isResetIncomplete: false });
+    const [old, fresh] = world.api.leads;
+    expect(old!.over).toBe("CONVERSATION_REVOKED");
+    expect(fresh!.over).toBeNull();
+    world.api.say(fresh!, "Welcome back");
+    await world.advance(100);
+    expect(tab.texts).toEqual(["New chat", "Welcome back"]);
+  });
+
+  it("says so when the API refuses the revocation, and drops it when the website lost its approval", async () => {
+    const tab = await talking();
+    world.api.refuseNext("DELETE /conversation", "WIDGET_UPDATE_REQUIRED");
+    tab.chat.reset();
+    await world.advance(60_000);
+    expect(tab.state.isResetIncomplete).toBe(true);
+    expect(world.api.count("DELETE /conversation")).toBe(1);
+    world.api.business.origins = [];
+    tab.reload();
+    await world.advance(1000);
+    expect(tab.state.isResetIncomplete).toBe(false);
+    expect(world.storage.size).toBe(0);
+  });
+
+  it("before the first message was answered: the late start opens no Lead", async () => {
+    const tab = world.tab();
+    tab.chat.open();
+    world.lose("request", "POST /conversations");
+    tab.chat.send("Hello");
+    await world.advance(100);
+    tab.chat.reset();
+    await world.advance(60_000);
+    expect(world.api.leads).toEqual([]);
+    expect(world.api.count("POST /conversations")).toBe(0);
+    expect(world.api.count("DELETE /conversation")).toBe(1);
+  });
+
+  it("while the start is under way: its late answer brings nothing back", async () => {
+    const tab = world.tab();
+    tab.chat.open();
+    tab.chat.send("Hello");
+    await world.advance(15);
+    tab.chat.reset();
+    await world.advance(60_000);
+    expect(tab.state).toMatchObject({ phase: "welcome", items: [] });
+    expect(world.api.lead.over).toBe("CONVERSATION_REVOKED");
+    expect(world.storage.size).toBe(0);
+  });
+
+  it("works in memory too", async () => {
+    const tab = await talking({ storage: "blocked" });
+    tab.chat.reset();
+    await world.advance(1000);
+    expect(world.api.lead.over).toBe("CONVERSATION_REVOKED");
+    expect(tab.state).toMatchObject({ phase: "welcome", items: [] });
+  });
+});
+
+describe("revoked by the API", () => {
+  it.each(["CONVERSATION_REVOKED", "CONVERSATION_EXPIRED"] as const)("%s over the socket", async (code) => {
+    const tab = await talking();
+    world.api.end(world.api.lead, code);
+    await world.advance(60_000);
+    expect(tab.state).toMatchObject({ phase: "welcome", items: [], connection: null });
+    // It was on the screen a moment ago, so the next text does not silently start a new chat
+    expect(tab.state.ended).toEqual({ reason: code.split("_")[1]!.toLowerCase(), drafts: [] });
+    expect(world.storage.size).toBe(0);
+    expect(tab.socketsOpened).toBe(1);
+  });
+
+  it("a website removed and added again needs a fresh start", async () => {
+    const tab = await talking();
+    world.api.business.origins = [];
+    world.api.signal(world.api.lead, { event: "conversation.revoked", data: { code: "ORIGIN_NOT_ALLOWED" } });
+    world.api.disconnect(world.api.lead);
+    await world.advance(1000);
+    expect(tab.state.phase).toBe("hidden");
+    world.api.lead.over = "CONVERSATION_REVOKED";
+    world.api.business.origins = ["https://example.com"];
+    tab.reload();
+    tab.chat.open();
+    await world.advance(1000);
+    expect(tab.state).toMatchObject({ phase: "welcome", items: [], ended: null });
+    tab.chat.send("Hello again");
+    await world.advance(1000);
+    expect(world.api.leads).toHaveLength(2);
+  });
+});
+
+describe("a regenerated widget key", () => {
+  const regenerate = () => (world.api.business.keys = ["wc_new"]);
+
+  it("keeps the conversation of the business, with what was not sent", async () => {
+    const tab = await talking();
+    world.isUp = false;
+    tab.chat.send("Unsent");
+    await world.advance(50);
+    tab.close();
+    world.isUp = true;
+    regenerate();
+    const later = world.tab({ widgetKey: "wc_new" });
+    later.chat.open();
+    await world.advance(1000);
+    expect(later.texts).toEqual(["Hello", "Hi!", "Unsent"]);
+    expect(world.api.leads).toHaveLength(1);
+    expect(world.storage.has("es-webchat:id:wc_7kP9mX2q")).toBe(false);
+    later.reload();
+    later.chat.open();
+    await world.advance(1000);
+    expect(later.texts).toEqual(["Hello", "Hi!", "Unsent"]);
+  });
+
+  it("a send right after opening waits for the answer, whether the conversation goes on", async () => {
+    (await talking()).close();
+    regenerate();
+    world.lose("request", "GET /conversation", 2);
+    const later = world.tab({ widgetKey: "wc_new" });
+    later.chat.open();
+    later.chat.send("Quick");
+    await world.advance(10_000);
+    expect(world.api.leads).toHaveLength(1);
+    expect(later.texts).toEqual(["Hello", "Hi!", "Quick"]);
+  });
+
+  it("another business on the same website has its own conversation", async () => {
+    const tab = await talking();
+    world.api.addBusiness(["wc_other"], ["https://example.com"]);
+    const other = world.tab({ widgetKey: "wc_other" });
+    other.chat.open();
+    await world.advance(1000);
+    expect(other.state).toMatchObject({ phase: "welcome", items: [] });
+    other.chat.send("Hello, other");
+    await world.advance(1000);
+    expect(world.api.leads.map(({ messages }) => messages.length)).toEqual([2, 1]);
+    expect(tab.texts).toEqual(["Hello", "Hi!"]);
+    tab.reload();
+    tab.chat.open();
+    await world.advance(1000);
+    expect(tab.texts).toEqual(["Hello", "Hi!"]);
+  });
+});
