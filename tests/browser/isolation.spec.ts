@@ -124,6 +124,17 @@ test("HTML in business text shows as text", async ({ page }) => {
   expect(dialogs).toBe(0);
 });
 
+test("opening and closing leaves a scrolled page where it is", async ({ page }) => {
+  await visit(page, { html: { css: "main{padding-bottom:3000px}" } });
+  await expect(chat(page).launcher).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 900));
+  await chat(page).launcher.click();
+  await expect(chat(page).dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(chat(page).launcher).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(900);
+});
+
 test("is not printed on the customer's page, closed or open", async ({ page }) => {
   await visit(page, { whatsapp: "left" });
   const { launcher, dialog } = chat(page);

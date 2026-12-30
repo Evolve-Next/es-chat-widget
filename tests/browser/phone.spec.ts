@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import { chat, expectBox, focused, visit } from "./harness.ts";
@@ -97,3 +98,39 @@ for (const [size, settings] of [
     }
   });
 }
+
+test.describe("swiping", () => {
+  test.use({ isMobile: true });
+  test.skip(({ browserName }) => browserName !== "chromium", "real touch scrolling needs CDP");
+
+  const swipeUp = async (page: Page, x: number, y: number) => {
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", at?: number) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at === undefined ? [] : [{ x, y: at }] });
+    await send("touchStart", y);
+    for (let step = 1; step <= 15; step++) {
+      await send("touchMove", Math.max(1, y - step * 20));
+      await page.waitForTimeout(16);
+    }
+    await send("touchEnd");
+    await page.waitForTimeout(400);
+    return page.evaluate(() => scrollY);
+  };
+  const tall = { css: "main{padding-bottom:3000px}" };
+
+  test("control: a swipe scrolls the page while the chat is closed", async ({ page }) => {
+    await visit(page, { settings: "minimal", html: tall });
+    await expect(chat(page).launcher).toBeVisible();
+    expect(await swipeUp(page, 195, 500)).toBeGreaterThan(100);
+  });
+  for (const part of [".conversation", ".header", ".composer", ".attribution"]) {
+    test(`a swipe on ${part} does not scroll the page behind the full-screen chat`, async ({ page }) => {
+      await visit(page, { settings: "minimal", html: tall });
+      await chat(page).launcher.tap();
+      await expect(chat(page).dialog).toBeVisible();
+      await page.waitForTimeout(400);
+      const box = (await chat(page).host.locator(part).boundingBox())!;
+      expect(await swipeUp(page, Math.round(box.x + 5), Math.round(box.y + box.height / 2))).toBe(0);
+    });
+  }
+});

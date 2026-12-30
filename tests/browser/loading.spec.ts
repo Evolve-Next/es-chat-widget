@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import errors from "../../contract/webchat/v1/fixtures/visitor/errors.json" with { type: "json" };
 import oldApi from "../../contract/webchat/v1/fixtures/visitor/old_api.json" with { type: "json" };
 import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
-import { API, CDN, chat, visit } from "./harness.ts";
+import { API, CDN, chat, embedCode, visit } from "./harness.ts";
 
 const SETTINGS = `${API}/api/v1/webchat/settings`;
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "X-Widget-Key" };
@@ -228,3 +228,16 @@ test("a very long retry_after does not turn into no wait at all", async ({ page 
   await page.waitForTimeout(2500);
   expect(requests.filter((url) => url === SETTINGS)).toHaveLength(1);
 });
+
+for (const policy of ["'nonce-abc'", "'nonce-abc' 'strict-dynamic'"]) {
+  test(`works with script-src ${policy}`, async ({ page }) => {
+    const { errors } = await visit(page, {
+      embeds: 0,
+      csp: `default-src 'none'; script-src ${policy}; connect-src ${API}`,
+      html: { body: `<main>Shop</main>${embedCode().replace("<script", '<script nonce="abc"')}` },
+    });
+    await chat(page).launcher.click();
+    await expect(chat(page).dialog).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}

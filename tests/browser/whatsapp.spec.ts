@@ -77,3 +77,20 @@ for (const size of [
     }
   });
 }
+
+test("layout shift beside a WhatsApp widget stays negligible", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium measures it");
+  await visit(page, { whatsapp: "right", whatsappNudge: true, whatsappFirst: false });
+  await expect(chat(page).launcher).toBeVisible();
+  await page.waitForTimeout(1500);
+  const shift = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        setTimeout(() => resolve(0), 500);
+        new PerformanceObserver((list) =>
+          resolve(list.getEntries().reduce((sum, entry) => sum + (entry as unknown as { value: number }).value, 0)),
+        ).observe({ type: "layout-shift", buffered: true });
+      }),
+  );
+  expect(shift).toBeLessThan(0.01);
+});
