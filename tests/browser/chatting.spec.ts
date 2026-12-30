@@ -452,63 +452,100 @@ test("long, mixed and unbroken text stays inside at 320 px", async ({ page }) =>
   expect(wide).toEqual([]);
 });
 
-test("2,000 messages: a new one, typing and a key press stay quick, and no other row is drawn again", async ({
+test("2,000 messages: a new one touches its own row and nothing else, and an idle chat does nothing", async ({
   page,
   browserName,
 }) => {
   test.setTimeout(110_000);
   const { network } = await visit(page);
   const { api } = network;
-  const { launcher, received, host, field, message } = await startChat(page, network);
-  await chat(page).close.click();
+  const { launcher, received, host, field, message, announcer, close } = await startChat(page, network);
+  await close.click();
   for (let index = 1; index < 2000; index++) api.say(api.lead, `Message ${index}, *with* some text`);
   await page.reload();
   await launcher.click();
   await expect(received).toHaveCount(30);
   const older = host.getByRole("button", { name: "Show earlier messages", includeHidden: true });
-  const from = Date.now();
   await older.evaluate(async (button: HTMLElement) => {
     while (!button.hidden) {
       if (button.textContent === "Show earlier messages") button.click();
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
   });
-  const loadMs = Date.now() - from;
   await expect(message).toHaveCount(2000);
+  await expect(announcer).toBeEmpty({ timeout: 15_000 });
+
+  // Counts what the chat does, as the time it takes says more about the machine
   await page.evaluate(() => {
-    const tasks: number[] = ((window as unknown as { tasks: number[] }).tasks = []);
-    let last = performance.now();
-    const tick = () => {
-      const now = performance.now();
-      tasks.push(now - last);
-      last = now;
-      setTimeout(tick);
-    };
-    tick();
-    const drawn: string[] = ((window as unknown as { drawn: string[] }).drawn = []);
+    const work = { rowsDrawn: 0, groups: 0, measured: 0, changes: 0 };
     const list = document.querySelector("es-webchat")!.shadowRoot!.querySelector(".messages")!;
-    const old = new Set(list.querySelectorAll(".message"));
-    new MutationObserver((all) => {
+    const known = new WeakSet(list.querySelectorAll(".message"));
+    const groups = new Set<Element>();
+    const observer = new MutationObserver((all) => {
       for (const { target } of all) {
-        const row = (target instanceof Element ? target : target.parentElement)?.closest(".message");
-        if (row && old.has(row)) drawn.push(row.textContent!);
+        const element = target instanceof Element ? target : target.parentElement!;
+        const row = element.closest(".message");
+        if (row && known.has(row)) work.rowsDrawn++;
+        const group = element.closest(".group");
+        if (group) groups.add(group);
+        work.changes++;
       }
-    }).observe(list, { childList: true, subtree: true, attributes: true, characterData: true });
+      work.groups = groups.size;
+    });
+    observer.observe(list.getRootNode(), {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      characterData: true,
+    });
+    const measure = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      if (this.matches(".message")) work.measured++;
+      return measure.call(this);
+    };
+    Object.assign(window, {
+      takeWork() {
+        const done = { ...work };
+        Object.assign(work, { rowsDrawn: 0, groups: 0, measured: 0, changes: 0 });
+        groups.clear();
+        return done;
+      },
+    });
   });
-  const longest = () =>
-    page.evaluate(() => Math.round(Math.max(...(window as unknown as { tasks: number[] }).tasks.splice(0))));
-  await page.waitForTimeout(500);
-  const result: Record<string, number> = { loadMs, idle: await longest() };
-  for (const text of ["a", "b", "c"]) api.say(api.lead, text);
+  type Work = { rowsDrawn: number; groups: number; measured: number; changes: number };
+  const takeWork = () => page.evaluate(() => (window as unknown as { takeWork(): Work }).takeWork());
+  // Only Chromium tells how often it laid out the page
+  const cdp = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
+  await cdp?.send("Performance.enable");
+  const layouts = async () =>
+    (await cdp?.send("Performance.getMetrics"))?.metrics.find(({ name }) => name === "LayoutCount")?.value ?? 0;
+
+  let before = await layouts();
   await page.waitForTimeout(1000);
-  result.message = await longest();
-  api.signal(api.lead, { event: "typing.changed", data: { typing: true } });
-  await page.waitForTimeout(500);
-  result.typing = await longest();
+  expect(await takeWork()).toEqual({ rowsDrawn: 0, groups: 0, measured: 0, changes: 0 });
+  // The cursor in the field may blink
+  expect((await layouts()) - before).toBeLessThanOrEqual(2);
+
+  const view = host.locator(".conversation");
+  for (const [place, count] of [
+    ["at the end", 2001],
+    ["in the middle", 2002],
+  ] as const) {
+    if (place === "in the middle") await view.evaluate((element) => (element.scrollTop /= 2));
+    await page.waitForTimeout(300);
+    await takeWork();
+    before = await layouts();
+    api.say(api.lead, "News");
+    await expect(message).toHaveCount(count);
+    await page.waitForTimeout(500);
+    const { rowsDrawn, groups, measured } = await takeWork();
+    expect({ rowsDrawn, groups }, place).toEqual({ rowsDrawn: 0, groups: 1 });
+    expect(measured, place).toBeLessThan(100);
+    expect((await layouts()) - before, place).toBeLessThan(20);
+  }
+
   await field.press("x");
-  await page.waitForTimeout(300);
-  result.key = await longest();
-  console.info("Longest task with 2,000 messages, ms:", browserName, JSON.stringify(result));
-  expect(await page.evaluate(() => (window as unknown as { drawn: string[] }).drawn)).toEqual([]);
-  expect(Math.max(result.message!, result.typing!, result.key!)).toBeLessThan(200);
+  api.signal(api.lead, { event: "typing.changed", data: { typing: true } });
+  await expect(host.getByText("Acme Support is typing…")).toBeVisible();
+  expect(await takeWork()).toMatchObject({ rowsDrawn: 0, groups: 0 });
 });

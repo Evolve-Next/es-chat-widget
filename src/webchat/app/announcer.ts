@@ -16,12 +16,14 @@ const CLEAR_MS = 5000;
  */
 export const createAnnouncer = (): Announcer => {
   const element = h("div", { className: "sr-only", attrs: { "aria-live": "polite" } });
+  let clearing: ReturnType<typeof setTimeout> | undefined;
   return {
     element,
     say(text) {
-      const line = h("p", { text, attrs: { dir: "auto" } });
-      element.append(line);
-      setTimeout(() => line.remove(), CLEAR_MS);
+      element.append(h("p", { text, attrs: { dir: "auto" } }));
+      // All together, once it is quiet: each change costs the browser a look at the whole chat
+      clearTimeout(clearing);
+      clearing = setTimeout(() => element.replaceChildren(), CLEAR_MS);
     },
   };
 };

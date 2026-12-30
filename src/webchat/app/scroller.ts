@@ -50,17 +50,20 @@ export const createScroller = (options: {
     return row ? row.getBoundingClientRect().top - view.getBoundingClientRect().top : null;
   };
 
-  /** The first message whose top is in view. By halves: there can be thousands. */
-  const firstInView = (items: ChatItem[]) => {
+  /** How many messages have this side above `line`. By halves: there can be thousands, and this runs while somebody scrolls. */
+  const countAbove = (items: ChatItem[], line: number, side: "top" | "bottom") => {
     let from = 0;
     let to = items.length;
     while (from < to) {
       const middle = (from + to) >> 1;
-      if ((topOf(items[middle]) ?? 0) >= 0) to = middle;
-      else from = middle + 1;
+      const row = list.find(items[middle]!.key);
+      if (row && row.getBoundingClientRect()[side] < line) from = middle + 1;
+      else to = middle;
     }
-    return items[from];
+    return from;
   };
+  /** The first message whose top is in view. */
+  const firstInView = (items: ChatItem[]) => items[countAbove(items, view.getBoundingClientRect().top, "top")];
 
   const toEnd = () => {
     view.scrollTop = view.scrollHeight;
@@ -80,13 +83,12 @@ export const createScroller = (options: {
   const look = () => {
     if (!state.unreadCount || state.phase !== "active" || !isPlaced || !options.isInSight()) return;
     const { top, bottom } = view.getBoundingClientRect();
-    for (let index = state.items.length - 1; index >= 0; index--) {
+    // Rounding can put the end of the last one a little below the line
+    for (let index = countAbove(state.items, bottom + 1, "bottom") - 1; index >= 0; index--) {
       const { sender, id, key } = state.items[index]!;
-      const end = sender === "business" && id ? list.find(key)!.getBoundingClientRect().bottom : Infinity;
-      if (end <= bottom + 1) {
-        if (end > top) conversation.markViewed(id!);
-        return;
-      }
+      if (sender !== "business" || !id) continue;
+      if (list.find(key)!.getBoundingClientRect().bottom > top) conversation.markViewed(id);
+      return;
     }
   };
 
