@@ -65,3 +65,31 @@ export class Scope {
     return this._active && this._stillHolds() && this._active;
   }
 }
+
+/** A wait that can be cut short, but for the time that the API asked for. */
+export class Pause {
+  private _scope: Scope;
+  private _wake: (() => void) | null = null;
+
+  constructor(scope: Scope) {
+    this._scope = scope;
+  }
+
+  /** @param ms `Infinity`: until `wake` */
+  async sleep(ms: number, atLeastMs = 0): Promise<void> {
+    if (atLeastMs > 0) await this._scope.sleep(atLeastMs);
+    if (ms <= atLeastMs) return;
+    await new Promise<void>((resolve) => {
+      const cancel = ms === Infinity ? () => {} : this._scope.after(ms - atLeastMs, () => this._wake?.());
+      this._wake = () => {
+        cancel();
+        this._wake = null;
+        if (this._scope.holds()) resolve();
+      };
+    });
+  }
+
+  wake(): void {
+    this._wake?.();
+  }
+}

@@ -348,6 +348,9 @@ export type Verdict =
   | "unavailable"
   | "refused";
 
+/** The conversation is over, or Web chat is: no request helps any more. */
+export const OVER: ReadonlySet<Verdict> = new Set(["expired", "revoked", "credential", "hidden", "update"]);
+
 const VERDICTS = new Map<string, Verdict>(
   Object.entries({
     INVALID_REQUEST: "refused",
@@ -387,14 +390,15 @@ export interface Failure {
 
 export const NO_ANSWER: Failure = { ok: false, verdict: "transient", code: "NETWORK", retryAfterMs: 0, siteKey: null };
 
-/** A code this version does not know is treated by its status. */
+/**
+ * A code this version does not know is treated by its status. None of these ends a conversation: a proxy or a firewall
+ * between here and the API may have answered, and the secret would be gone for good.
+ */
 const byStatus = (status: number, code: string | null): Verdict => {
-  if (status === 401) return "credential";
   // Without a code it is not Web chat that answered: the API has no such route
   if (status === 404 && !code) return "hidden";
-  if (status === 410) return "revoked";
   if (status === 426) return "update";
-  return status >= 500 || status === 408 || status === 429 ? "transient" : "refused";
+  return status >= 500 || [401, 408, 410, 429].includes(status) ? "transient" : "refused";
 };
 
 /** Reads the refusal in an HTTP answer or in the `data` of a Socket.IO `connect_error`. */
@@ -408,6 +412,12 @@ export const readFailure = (status: number, details: unknown): Failure => {
     retryAfterMs: seconds(retryAfter),
     siteKey: text(siteKey),
   };
+};
+
+/** `scope` of GET /settings: the same for every widget key of one business. null when the API is older than that. */
+export const readScope = (settings: unknown): string | null => {
+  const scope = text(fields(settings).scope);
+  return scope && /^[\w-]+$/.test(scope) ? scope : null;
 };
 
 /** The payload of an EasySocial envelope; undefined when it is not one. */
@@ -441,8 +451,11 @@ export const readFrame = (value: unknown): Change | Signal | null => {
     }
     case "availability.changed":
       return { kind: "availability", ...readAvailability(data) };
-    case "conversation.revoked":
-      return { kind: "over", failure: readFailure(410, data) };
+    case "conversation.revoked": {
+      const failure = readFailure(410, data);
+      // The event itself says that it is over, whatever the reason
+      return { kind: "over", failure: failure.verdict === "transient" ? { ...failure, verdict: "revoked" } : failure };
+    }
     default:
       return null;
   }

@@ -5,17 +5,18 @@
  * state and calls the actions; it needs to know nothing about secrets, tabs, retries, cursors or sockets.
  */
 import type { AvailabilityAnswer, Failure, Submission } from "../contract/visitor";
+import { OVER } from "../contract/visitor";
 import { visitorApi } from "../contract/visitor-api";
 import { backoff } from "./backoff";
 import type { Connection } from "./live";
 import { Live } from "./live";
 import type { Capabilities, Change, Content, Message, Side } from "./message";
 import type { Outgoing } from "./outbox";
-import { canRetry, Outbox } from "./outbox";
+import { canRetry, Outbox, textOf } from "./outbox";
 import type { Ports } from "./ports";
-import { Scope } from "./scope";
-import type { Identity } from "./store";
-import { Store } from "./store";
+import { Pause, Scope } from "./scope";
+import type { Identity, Seen } from "./store";
+import { OUTBOX_PREFIX, Store } from "./store";
 import { Stream } from "./stream";
 
 export type { Connection } from "./live";
@@ -101,12 +102,27 @@ export interface Conversation {
   loadOlder(): void;
   /** "Try again" of the unavailable message. */
   checkAvailability(): void;
+  /**
+   * For requests about files: the secret of the accepted conversation, or null. True at this moment, also when another
+   * tab reset or started one just now. A change is announced to the subscribers, without the secret. It belongs into the
+   * `Authorization` header and nowhere else.
+   */
+  secret(): string | null;
+  /**
+   * A request about files was refused. If that means that the conversation or Web chat is over, it ends here just as if
+   * the engine had been told, also while minimised. Anything else changes nothing.
+   *
+   * @param secret the one of that request: a late answer about an older conversation does not end this one
+   */
+  reportFailure(failure: Failure, secret: string): void;
   destroy(): void;
 }
 
 export interface ConversationOptions {
   apiBase: string;
   widgetKey: string;
+  /** `readScope` of the public settings: keeps the conversation when the business gets a new widget key. */
+  scope?: string | null;
   ports: Ports;
   /** Something new from the business while nobody looks, in at most one tab: the moment for a sound. */
   onAlert?: () => void;
@@ -114,8 +130,14 @@ export interface ConversationOptions {
 
 const UNREAD_MS = 30_000;
 const AVAILABILITY_MS = 60_000;
+/** Between two looks at the page, at least this long passes before the unread count is asked for again. */
+const UNREAD_PAUSE_MS = 5000;
+/** How long the other tabs believe that the Visitor looks at the chat in one of them. Renewed after half of it. */
+const WATCHED_MS = 60_000;
 /** Long enough for the storage of two tabs that write at the same moment to agree on the last word. */
 const SETTLE_MS = 100;
+/** A storage event of another tab is here by then, also after the browser froze this one. */
+const EVENT_MS = 1000;
 
 const base64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
@@ -144,7 +166,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
   const { ports } = options;
   const { clock, page } = ports;
   const api = visitorApi({ ...options, fetch: ports.fetch, clock });
-  const store = new Store(ports.storage, options.widgetKey);
+  const store = new Store(ports.storage, { scope: options.scope ?? null, widgetKey: options.widgetKey });
   const newId = (prefix: string, bytes = 16) => prefix + base64url(ports.randomBytes(bytes));
   const tab = newId("");
   const firstContact = page.firstContact();
@@ -153,12 +175,20 @@ export const createConversation = (options: ConversationOptions): Conversation =
   /** Until the page goes away. */
   const life = new Scope(clock);
   let isOpen = false;
-  let stopped: "hidden" | "outdated" | null = null;
+  /** Why Web chat is over for this page. */
+  let stopped: Failure | null = null;
   let ended: ConversationState["ended"] = null;
   let capabilities: Capabilities = ALL;
   let isResetIncomplete = false;
   /** Identities under other widget keys were tried, and none is of this business. */
   let strangersTried = false;
+  /** Our word about the identity may not be the last one yet: nothing goes out under it. */
+  let isSettling = false;
+  /** The API asked for patience with these until then. */
+  let unreadNotBefore = 0;
+  let availabilityNotBefore = 0;
+  /** The time to look again came while nobody saw the page. */
+  let isAvailabilityDue = false;
   let wasOnline = page.state().online;
   let state: ConversationState;
 
@@ -176,7 +206,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       store,
       scope,
       tab,
-      host: { identity: obtainIdentity, accepted, over, unavailable: () => unavailable(), changed },
+      host: { identity: obtainIdentity, accepted, over, unavailable: () => unavailable(), missing: lookFor, changed },
     });
     return { scope, outbox, stream, identity: null, live: null, opened: null, unread: 0, isLoadingOlder: false };
   }
@@ -187,13 +217,15 @@ export const createConversation = (options: ConversationOptions): Conversation =
   function checkIdentity(): void {
     const stored = store.identity();
     if (session.identity && stored?.id !== session.identity.id) {
-      // A reset takes the pending sends away. An end leaves them: each tab asks its Visitor about its own
-      const drafts = session.outbox.takeDrafts();
-      if (drafts.length) giveBack("revoked", drafts);
+      // A reset takes along what was not sent. After an end, or when the website cleared its storage, we ask the Visitor
+      const isReset = store.isBeingRevoked(session.identity.id);
+      const { drafts, missing } = session.outbox.takeDrafts();
+      if (drafts.length && !isReset) giveBack("revoked", drafts);
+      if (!isReset) lookFor(missing);
       replaceSession();
       adoptOrphans();
     }
-    if (stored && !stopped) enter(stored);
+    if (stored && !stopped && !isSettling) enter(stored);
   }
 
   function enter(identity: Identity): void {
@@ -204,33 +236,40 @@ export const createConversation = (options: ConversationOptions): Conversation =
       session.unread = store.seen(identity.id).unread;
       session.outbox.join(identity.id);
     }
+    if (isNew) watch();
     if (identity.accepted && !wasAccepted) {
       goLive();
       checkAvailability();
       pollUnread();
-    }
-    if (isNew) changed();
+    } else if (!isNew) return;
+    changed();
+  }
+
+  /** Decides about the identity while no other tab does. Without locks: until all of them agree on the last word. */
+  async function decide(task: () => void): Promise<void> {
+    if (ports.exclusive) return ports.exclusive("es-webchat:identity", task);
+    isSettling = true;
+    task();
+    await life.sleep(SETTLE_MS);
+    isSettling = false;
   }
 
   /** The identity to send under: the stored one, else a new one that every tab agrees on. */
   async function obtainIdentity(): Promise<Identity | Failure> {
     const { scope } = session;
-    checkIdentity();
-    if (session.identity) return session.identity;
-    const failure = await scope.settle(tryStrangers());
-    if (failure) return failure;
-    const take = () => {
-      if (!store.identity()) store.saveIdentity({ id: newId(""), secret: newId("", 32), accepted: false });
-    };
-    if (ports.exclusive) {
-      await scope.settle(ports.exclusive(`es-webchat:${options.widgetKey}`, take));
-    } else {
-      take();
-      await scope.sleep(SETTLE_MS);
+    // More than once when another tab resets it in the meantime
+    for (;;) {
+      checkIdentity();
+      if (stopped) return stopped;
+      if (session.identity) return session.identity;
+      const failure = await scope.settle(tryStrangers());
+      if (failure) return failure;
+      const take = () => {
+        if (stopped || !scope.holds() || store.identity()) return;
+        store.saveIdentity({ id: newId(""), secret: newId("", 32), accepted: false });
+      };
+      await scope.settle(decide(take));
     }
-    checkIdentity();
-    // Another tab may have reset it in the meantime
-    return session.identity ?? obtainIdentity();
   }
 
   /**
@@ -242,7 +281,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
     for (const stranger of store.strangers()) {
       const answer = await api.conversation(stranger.secret);
       if (answer.ok) {
-        if (!store.identity()) store.adopt({ ...stranger, accepted: true });
+        await decide(() => store.adopt(stranger));
         break;
       }
       if (["transient", "hidden", "update"].includes(answer.verdict)) return answer;
@@ -266,7 +305,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
   function endSession(reason: "expired" | "revoked"): void {
     const { outbox, stream, identity } = session;
     const wasShown = stream.loaded;
-    const drafts = outbox.takeDrafts();
+    const { drafts } = outbox.takeDrafts();
     if (identity) store.forget(identity.id);
     if (drafts.length || wasShown) giveBack(reason, drafts);
     replaceSession();
@@ -277,6 +316,24 @@ export const createConversation = (options: ConversationOptions): Conversation =
     ended = { reason, drafts: [...(ended?.drafts ?? []), ...drafts] };
   }
 
+  /** Texts that disappeared from storage, by the ID of their send. */
+  const missing = new Map<string, string[]>();
+  /**
+   * If another tab sent these, offered them to the Visitor or reset the chat, its storage event is on the way. If none
+   * comes, the website cleared the storage: the Visitor gets the texts back.
+   */
+  function lookFor(sends: Outgoing[]): void {
+    if (!sends.length) return;
+    for (const { id, submission } of sends) missing.set(id, textOf(submission));
+    life.after(EVENT_MS, () => {
+      const lost = sends.flatMap(({ id }) => missing.get(id) ?? []);
+      for (const { id } of sends) missing.delete(id);
+      if (!lost.length) return;
+      giveBack("revoked", lost);
+      changed();
+    });
+  }
+
   /** The texts of a tab that closed or crashed before it could ask its Visitor. Its lease says when it had its chance. */
   function adoptOrphans(): void {
     cancelOrphans();
@@ -284,7 +341,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
     const due = orphans.filter(({ send }) => send.leaseUntil <= clock.now());
     for (const { conversation, send } of due) {
       store.removePending(conversation, send.id);
-      if (send.submission.type === "text") giveBack("expired", [send.submission.text.body]);
+      giveBack("expired", textOf(send.submission));
     }
     if (due.length) changed();
     const waiting = orphans.filter(({ send }) => !due.some((other) => other.send === send));
@@ -295,7 +352,8 @@ export const createConversation = (options: ConversationOptions): Conversation =
 
   function over(failure: Failure): void {
     if (failure.verdict === "hidden" || failure.verdict === "update") {
-      stopped = failure.verdict === "hidden" ? "hidden" : "outdated";
+      stopped = failure;
+      watch();
       session.opened?.close();
       session.opened = null;
       session.live = null;
@@ -310,17 +368,17 @@ export const createConversation = (options: ConversationOptions): Conversation =
   function reset(): void {
     checkIdentity();
     ended = null;
-    if (session.identity) store.reset(session.identity);
+    store.reset();
     replaceSession();
     void revoke();
   }
 
   let cancelOrphans = () => {};
   let isRevoking = false;
-  let wakeRevoke: (() => void) | null = null;
+  const revokeRetry = new Pause(life);
   /** Tells the API about resets until it knows of all of them. Each one names only its own old secret. */
   async function revoke(): Promise<void> {
-    if (isRevoking) return wakeRevoke?.();
+    if (isRevoking) return;
     isRevoking = true;
     const givenUp = new Set<string>();
     for (let failures = 0; ;) {
@@ -340,11 +398,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
         continue;
       }
       const wait = Math.max(backoff(++failures, ports.random), answer.retryAfterMs);
-      await new Promise<void>((resolve) => {
-        wakeRevoke = resolve;
-        life.after(wait, resolve);
-      });
-      wakeRevoke = null;
+      await revokeRetry.sleep(wait, answer.retryAfterMs);
     }
     isRevoking = false;
     isResetIncomplete = givenUp.size > 0;
@@ -414,12 +468,32 @@ export const createConversation = (options: ConversationOptions): Conversation =
     session.opened = null;
     session.live = null;
     session.isLoadingOlder = false;
+    watch();
     pollUnread();
     changed();
   }
 
   /** Is the Visitor looking at the messages? */
-  const isWatching = () => isOpen && page.state().visible;
+  const isWatching = () => isOpen && !stopped && page.state().visible;
+
+  let cancelWatch = () => {};
+  /** Tells the other tabs whether the Visitor looks at the messages here: then they make no sound. */
+  function watch(): void {
+    cancelWatch();
+    const { identity, scope } = session;
+    if (!identity) return;
+    const { watcher, watchedUntil } = store.seen(identity.id);
+    if (isWatching()) {
+      const until = clock.now() + WATCHED_MS;
+      if (watchedUntil <= until - WATCHED_MS / 2 || watchedUntil > until) {
+        store.saveSeen(identity.id, { watcher: tab, watchedUntil: until });
+      }
+      cancelWatch = scope.after(WATCHED_MS / 2, watch);
+    } else if (watcher === tab) {
+      store.saveSeen(identity.id, { watcher: null, watchedUntil: 0 });
+    }
+  }
+  const isWatched = ({ watchedUntil }: Seen) => watchedUntil > clock.now() && watchedUntil <= clock.now() + WATCHED_MS;
 
   /** The Visitor has a message that the API accepted, or the chat got news. */
   function applied(changes: Change[]): void {
@@ -464,9 +538,10 @@ export const createConversation = (options: ConversationOptions): Conversation =
 
   function alertOnce(messageId: string): void {
     const { identity } = session;
-    if (!identity || store.seen(identity.id).alerted === messageId) return;
+    const isDone = (seen: Seen) => seen.alerted === messageId || isWatched(seen);
+    if (!identity || isDone(store.seen(identity.id))) return;
     const claim = () => {
-      if (store.seen(identity.id).alerted === messageId) return false;
+      if (isDone(store.seen(identity.id))) return false;
       store.saveSeen(identity.id, { alerted: messageId });
       return true;
     };
@@ -476,15 +551,20 @@ export const createConversation = (options: ConversationOptions): Conversation =
   }
 
   let cancelUnread = () => {};
-  /** Asks for the unread count every 30 seconds while the page is visible and the chat minimised: one tab for all. */
+  /**
+   * Asks for the unread count every 30 seconds while the page is visible and the chat minimised: one tab for all.
+   *
+   * @param now somebody looks at the page again
+   */
   function pollUnread(now = false): void {
     cancelUnread();
     const { identity, scope } = session;
     if (isOpen || stopped || !identity?.accepted || !page.state().visible || !page.state().online) return;
     const since = clock.now() - store.seen(identity.id).polledAt;
-    const wait = now || since < 0 ? 0 : Math.max(UNREAD_MS - since, 0);
+    const pause = now ? UNREAD_PAUSE_MS : UNREAD_MS;
+    const wait = Math.max(since < 0 ? 0 : pause - since, unreadNotBefore - clock.now());
     cancelUnread = scope.after(wait, () => {
-      if (!now && clock.now() - store.seen(identity.id).polledAt < UNREAD_MS) return pollUnread();
+      if (clock.now() - store.seen(identity.id).polledAt < pause) return pollUnread();
       store.saveSeen(identity.id, { polledAt: clock.now() });
       void askUnread(identity, scope);
     });
@@ -504,6 +584,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       changed();
     }
     if (!answer.ok && !["transient", "refused"].includes(answer.verdict)) return over(answer);
+    if (!answer.ok) unreadNotBefore = clock.now() + answer.retryAfterMs;
     pollUnread();
   }
 
@@ -529,10 +610,12 @@ export const createConversation = (options: ConversationOptions): Conversation =
 
   function recheckAvailability(retryAfterMs = 0): void {
     cancelAvailability();
+    isAvailabilityDue = false;
+    availabilityNotBefore = clock.now() + retryAfterMs;
     if (!session.opened) return;
     cancelAvailability = session.opened.after(Math.max(AVAILABILITY_MS, retryAfterMs), () => {
       if (page.state().visible) checkAvailability();
-      else recheckAvailability();
+      else isAvailabilityDue = true;
     });
   }
 
@@ -546,15 +629,14 @@ export const createConversation = (options: ConversationOptions): Conversation =
 
   // The state
 
-  const statusOf = (message: Message, index: number): ChatItem["status"] => {
-    if (message.sender === "business") return null;
-    const { read, delivered } = session.stream.receipts.business;
-    if (index <= session.stream.indexOf(read)) return "read";
-    return index <= session.stream.indexOf(delivered) ? "delivered" : "sent";
-  };
-
   function readState(): ConversationState {
     const { stream, outbox, identity, live } = session;
+    const read = stream.indexOf(stream.receipts.business.read);
+    const delivered = stream.indexOf(stream.receipts.business.delivered);
+    const statusOf = ({ sender }: Message, index: number): ChatItem["status"] => {
+      if (sender === "business") return null;
+      return index <= read ? "read" : index <= delivered ? "delivered" : "sent";
+    };
     const items: ChatItem[] = stream.messages.map((message, index) => ({
       key: message.clientMessageId ?? message.id,
       id: message.id,
@@ -585,8 +667,13 @@ export const createConversation = (options: ConversationOptions): Conversation =
       });
     }
     const hasConversation = identity?.accepted === true;
+    const phase = () => {
+      if (stopped) return stopped.verdict === "hidden" ? "hidden" : "outdated";
+      if (!hasConversation) return "welcome";
+      return stream.loaded ? "active" : "loading";
+    };
     return {
-      phase: stopped ?? (hasConversation ? (stream.loaded ? "active" : "loading") : "welcome"),
+      phase: phase(),
       items,
       hasOlder: stream.older !== null,
       isLoadingOlder: session.isLoadingOlder,
@@ -619,40 +706,55 @@ export const createConversation = (options: ConversationOptions): Conversation =
   // What happens around the chat
 
   const stopWatching = [
-    ports.storage?.onChange(() => {
+    ports.storage?.onChange((key) => {
       const { identity } = session;
       checkIdentity();
+      if (key?.startsWith(OUTBOX_PREFIX)) missing.delete(key.split(":").pop()!);
       if (session.identity && session.identity.id === identity?.id) {
         const seen = store.seen(session.identity.id);
         session.unread = seen.unread;
         if (seen.read && session.stream.view(seen.read)) session.live?.tellPositions();
-        session.outbox.look();
       }
+      session.outbox.look();
+      watch();
       changed();
     }),
     page.onChange(() => {
       const { online, visible } = page.state();
-      checkIdentity();
-      if (online) {
-        if (visible || !wasOnline) {
-          session.outbox.look();
-          session.outbox.resume();
-          if (store.revocations().length) void revoke();
-        }
-        pollUnread(visible);
-      }
+      const isBackOnline = online && !wasOnline;
       wasOnline = online;
-      if (visible && isOpen && !isAvailable()) checkAvailability();
+      checkIdentity();
+      watch();
+      if (online && (visible || isBackOnline)) {
+        session.outbox.look();
+        session.outbox.resume(isBackOnline);
+      }
+      if (isBackOnline) {
+        revokeRetry.wake();
+        if (store.revocations().length) void revoke();
+        if (clock.now() >= availabilityNotBefore) isAvailabilityDue = true;
+      }
+      pollUnread(true);
+      if (visible && isOpen && isAvailabilityDue && !isAvailable()) checkAvailability();
       session.live?.pageChanged();
       changed();
     }),
-    page.onLeave(() => session.outbox.release()),
+    page.onLeave(leave),
   ];
 
-  store.tidy();
+  /** The other tabs need not wait for this one. */
+  function leave(): void {
+    session.outbox.release();
+    const { identity } = session;
+    if (identity && store.seen(identity.id).watcher === tab)
+      store.saveSeen(identity.id, { watcher: null, watchedUntil: 0 });
+  }
+
+  store.tidy(clock.now());
   state = readState();
   checkIdentity();
   adoptOrphans();
+  session.outbox.look();
   session.outbox.resume();
   if (store.revocations().length) void revoke();
 
@@ -689,6 +791,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       checkIdentity();
       session.outbox.resume();
       openSession();
+      watch();
       changed();
     },
     minimise,
@@ -731,8 +834,19 @@ export const createConversation = (options: ConversationOptions): Conversation =
       applied([]);
     },
     checkAvailability,
+    secret() {
+      checkIdentity();
+      return !stopped && session.identity?.accepted ? session.identity.secret : null;
+    },
+    reportFailure(failure, secret) {
+      checkIdentity();
+      if (stopped || !OVER.has(failure.verdict)) return;
+      // The website or this version is refused as such. The others are about one conversation
+      const isAboutUs = session.identity?.secret === secret;
+      if (isAboutUs || failure.verdict === "hidden" || failure.verdict === "update") over(failure);
+    },
     destroy() {
-      session.outbox.release();
+      leave();
       for (const stop of stopWatching) stop?.();
       session.opened?.close();
       session.scope.close();

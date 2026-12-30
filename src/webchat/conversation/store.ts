@@ -1,6 +1,13 @@
 import type { Submission, VisitorContext } from "../contract/visitor";
 import type { SharedStorage } from "./ports";
 
+/** Whose something in storage is. An older API names no scope, so then only the widget key says it. */
+export interface Place {
+  /** `scope` of the public settings: the business, whatever its widget key is at the moment. */
+  scope: string | null;
+  widgetKey: string;
+}
+
 /** The secret that opens one conversation, and what the tabs need to know about it. */
 export interface Identity {
   /** Names the conversation among the tabs of this browser. Not derived from the secret, and unknown to the API. */
@@ -38,74 +45,116 @@ export interface Seen {
   polledAt: number;
   /** The last message that a tab drew attention to. */
   alerted: string | null;
+  /** The tab in which the Visitor looks at the chat, and until when to believe that. */
+  watcher: string | null;
+  watchedUntil: number;
 }
 
-const PREFIX = "es-webchat:";
-const NOTHING_SEEN: Seen = { unread: 0, read: null, polledAt: 0, alerted: null };
+/** Every key of ours starts like this. */
+export const STORAGE_PREFIX = "es-webchat:";
+export const OUTBOX_PREFIX = `${STORAGE_PREFIX}out:`;
+/** Stands for the conversation until the first send has an identity: its text is stored before anything else happens. */
+export const FIRST = "first";
+
+const EXPIRED_MS = 30 * 86_400_000;
+const NOTHING_SEEN: Seen = { unread: 0, read: null, polledAt: 0, alerted: null, watcher: null, watchedUntil: 0 };
 
 /** Whether this browser holds anything of Web chat: a conversation, or a reset that is not finished. */
-export const hasStoredChat = (keys: string[]): boolean => keys.some((key) => key.startsWith(PREFIX));
+export const hasStoredChat = (keys: string[]): boolean => keys.some((key) => key.startsWith(STORAGE_PREFIX));
 
 /**
  * What the tabs of one origin keep together. Each fact has a key of its own, so that two tabs that write different facts
  * at the same moment do not undo each other. What the browser refuses to store is kept in memory instead.
  *
- * An identity belongs to a business, but the public settings do not name the business, only the widget key does. After a
- * key was regenerated, `strangers` finds the identities under other keys.
+ * Businesses can share a website. Everything here says whose it is (`Place`), and a secret or a text only ever goes to
+ * the business it was meant for. What was stored without a scope belongs to its widget key.
  */
 export class Store {
   /** The browser refused to store something: a reload loses the conversation. */
   blocked: boolean;
-  private _memory = new Map<string, string>();
+  /** What the browser did not take, and what it had in that place then: once that changes, another tab knows better. */
+  private _memory = new Map<string, { text: string; instead: string | null }>();
   private _shared: SharedStorage | null;
-  private _widgetKey: string;
+  private _place: Place;
 
-  constructor(shared: SharedStorage | null, widgetKey: string) {
+  constructor(shared: SharedStorage | null, place: Place) {
     this._shared = shared;
-    this._widgetKey = widgetKey;
+    this._place = place;
     this.blocked = shared === null;
     this._keys("");
+    this._nameScope();
   }
 
   identity(): Identity | null {
-    return this._read<Identity>(`id:${this._widgetKey}`);
+    // Two can only be there after tabs with and without a scope started at the same moment: all choose the same one
+    return (
+      this._identities()
+        .sort((a, b) => Number(!a.scope) - Number(!b.scope))
+        .find(this._isOurs) ?? null
+    );
   }
 
-  saveIdentity(identity: Identity): void {
-    this._write(`id:${this._widgetKey}`, identity);
-  }
-
-  /** Identities under other widget keys, of this business or of another one on the same website. */
-  strangers(): Identity[] {
-    return this._keys("id:")
-      .filter((key) => key !== `id:${this._widgetKey}`)
-      .flatMap((key) => this._read<Identity>(key) ?? []);
-  }
-
-  /** The key was regenerated: this identity goes on under the new one. */
-  adopt(stranger: Identity): void {
-    this.saveIdentity(stranger);
-    for (const key of this._keys("id:")) {
-      if (key !== `id:${this._widgetKey}` && this._read<Identity>(key)?.id === stranger.id) this._remove(key);
+  saveIdentity({ id, secret, accepted }: Identity): void {
+    const { scope: ours, widgetKey } = this._place;
+    const known = this._identities().filter((other) => other.id === id);
+    // An older API in this tab does not take the scope away that another tab knew
+    const scope = ours ?? known.find((other) => other.scope)?.scope ?? null;
+    const name = `id:${scope ?? widgetKey}`;
+    const value = { id, secret, accepted, scope, widgetKey };
+    const old = known
+      .filter((other) => other.name !== name)
+      .map((other) => ({ ...other, text: this._text(other.name) }));
+    if (this._write(name, value)) return old.forEach((other) => this._remove(other.name));
+    // Storage is full: it may fit in the place of the old one. If not, the old one is better than none
+    for (const other of old) {
+      this._remove(other.name);
+      if (!this._write(name, value) && other.text) this._writeText(other.name, other.text);
     }
+  }
+
+  /**
+   * Identities stored without a scope under another widget key: of this business, if its key was regenerated, or of
+   * another one. With both scopes known there is no doubt, so nothing under another scope is ever in here.
+   */
+  strangers(): Identity[] {
+    return this._identities().filter((identity) => !this._isOurs(identity) && !(this._place.scope && identity.scope));
+  }
+
+  /**
+   * The API found the secret of `stranger` in this business: it goes on under our key.
+   *
+   * @returns false when another tab was faster: it adopted, reset or replaced it while the API was asked
+   */
+  adopt(stranger: Identity): boolean {
+    if (this.identity() || !this.exists(stranger.id) || this.isBeingRevoked(stranger.id)) return false;
+    this.saveIdentity({ ...stranger, accepted: true });
+    return true;
+  }
+
+  /** Is this conversation still stored, under whatever key? */
+  exists(conversation: string): boolean {
+    return this._identities().some(({ id }) => id === conversation);
   }
 
   pending(conversation: string): PendingSend[] {
     return this._keys(`out:${conversation}:`)
-      .flatMap((key) => this._read<PendingSend>(key) ?? [])
-      .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+      .flatMap((key) => this._read<PendingSend & Place>(key) ?? [])
+      .filter((send) => conversation !== FIRST || this._isOurs(send));
   }
 
+  /** Also when it was written before the conversation had an identity. */
   pendingSend(conversation: string, id: string): PendingSend | null {
-    return this._read<PendingSend>(`out:${conversation}:${id}`);
+    return this._read<PendingSend>(`out:${conversation}:${id}`) ?? this._read<PendingSend>(`out:${FIRST}:${id}`);
   }
 
   savePending(conversation: string, send: PendingSend): void {
-    this._write(`out:${conversation}:${send.id}`, send);
+    this._write(`out:${conversation}:${send.id}`, { ...send, ...this._place });
+    if (conversation !== FIRST) this._remove(`out:${FIRST}:${send.id}`);
   }
 
   removePending(conversation: string, id: string): void {
     this._remove(`out:${conversation}:${id}`);
+    this._remove(`out:${FIRST}:${id}`);
   }
 
   seen(conversation: string): Seen {
@@ -118,51 +167,97 @@ export class Store {
 
   /** The conversation is over for this browser. Pending sends stay: their tabs still have to ask the Visitor. */
   forget(conversation: string): void {
-    if (this.identity()?.id === conversation) this._remove(`id:${this._widgetKey}`);
+    for (const { id, name } of this._identities()) if (id === conversation) this._remove(name);
     this._remove(`seen:${conversation}`);
   }
 
-  /** Drops everything of the conversation but the secret, and that only to revoke it. */
-  reset({ id, secret }: Identity): void {
-    this._write(`revoke:${this._widgetKey}:${id}`, secret);
-    for (const send of this._keys(`out:${id}:`)) this._remove(send);
-    this.forget(id);
+  /**
+   * Drops everything of this business but the secret, and keeps that only to revoke it. Makes room first: where storage
+   * is full, the secret would not fit beside what it replaces.
+   */
+  reset(): void {
+    for (const { id } of this.pending(FIRST)) this._remove(`out:${FIRST}:${id}`);
+    for (const { id, secret } of this._identities().filter(this._isOurs)) {
+      for (const send of this._keys(`out:${id}:`)) this._remove(send);
+      this._remove(`seen:${id}`);
+      const { scope, widgetKey } = this._place;
+      const name = `revoke:${widgetKey}:${scope ?? ""}:${id}`;
+      const wasStored = this._write(name, secret);
+      this.forget(id);
+      if (!wasStored) this._write(name, secret);
+    }
   }
 
-  /** Secrets that the API still has to revoke. */
+  /** Secrets that the API still has to revoke, of this business only. */
   revocations(): { id: string; secret: string }[] {
-    const prefix = `revoke:${this._widgetKey}:`;
-    return this._keys(prefix).flatMap((key) => {
-      const secret = this._read<string>(key);
-      return secret ? { id: key.slice(prefix.length), secret } : [];
+    return this._keys("revoke:").flatMap((name) => {
+      const [, widgetKey, scope, id] = name.split(":") as [string, string, string, string];
+      const secret = this._isOurs({ widgetKey, scope: scope || null }) ? this._read<string>(name) : null;
+      return secret ? { id, secret } : [];
     });
+  }
+
+  /** Tells a reset from a conversation that ended, and from a website that cleared its storage. */
+  isBeingRevoked(conversation: string): boolean {
+    return this._keys("revoke:").some((name) => name.endsWith(`:${conversation}`));
   }
 
   revoked(conversation: string): void {
-    this._remove(`revoke:${this._widgetKey}:${conversation}`);
+    for (const name of this._keys("revoke:")) if (name.endsWith(`:${conversation}`)) this._remove(name);
   }
 
   /**
-   * Sends of conversations that ended while their tab was gone: nobody has given their text back to the Visitor. A reset
-   * leaves none.
+   * Sends to this business in conversations that ended while their tab was gone: nobody has given their text back to the
+   * Visitor. A reset leaves none.
    */
   orphans(): { conversation: string; send: PendingSend }[] {
     const known = this._conversations();
-    return this._keys("out:").flatMap((key) => {
-      const conversation = key.split(":")[1]!;
-      const send = known.has(conversation) ? null : this._read<PendingSend>(key);
-      return send ? [{ conversation, send }] : [];
+    return this._keys("out:").flatMap((name) => {
+      const conversation = name.split(":")[1]!;
+      const send = known.has(conversation) ? null : this._read<PendingSend & Place>(name);
+      return send && this._isOurs(send) ? [{ conversation, send }] : [];
     });
   }
 
-  /** Removes the read state of conversations that are over. */
-  tidy(): void {
+  /** Removes what nobody comes back for: the read state of conversations that are over, and texts that are too old. */
+  tidy(now: number): void {
     const known = this._conversations();
-    for (const key of this._keys("seen:")) if (!known.has(key.split(":")[1]!)) this._remove(key);
+    for (const name of this._keys("seen:")) if (!known.has(name.split(":")[1]!)) this._remove(name);
+    for (const name of this._keys("out:")) {
+      const conversation = name.split(":")[1]!;
+      const isWaiting = known.has(conversation) && conversation !== FIRST;
+      if (!isWaiting && now - (this._read<PendingSend>(name)?.at ?? 0) > EXPIRED_MS) this._remove(name);
+    }
+  }
+
+  /** What this widget key stored before the API told the scope gets it now, and so survives a new key. */
+  private _nameScope(): void {
+    const { scope, widgetKey } = this._place;
+    if (!scope) return;
+    const identities = this._identities();
+    const unnamed = identities.find((other) => !other.scope && other.widgetKey === widgetKey);
+    if (unnamed && !identities.some((other) => other.scope === scope)) this.saveIdentity(unnamed);
+    for (const name of this._keys(`revoke:${widgetKey}::`)) {
+      const secret = this._read<string>(name);
+      if (secret && this._write(name.replace("::", `:${scope}:`), secret)) this._remove(name);
+    }
+  }
+
+  private _isOurs = (other: Place): boolean => {
+    const { scope, widgetKey } = this._place;
+    return scope && other.scope ? other.scope === scope : other.widgetKey === widgetKey;
+  };
+
+  private _identities(): (Identity & Place & { name: string })[] {
+    return this._keys("id:").flatMap((name) => {
+      const identity = this._read<Identity & Partial<Place>>(name);
+      if (!identity) return [];
+      return { ...identity, scope: identity.scope ?? null, widgetKey: identity.widgetKey ?? name.slice(3), name };
+    });
   }
 
   private _conversations(): Set<string> {
-    return new Set([this.identity(), ...this.strangers()].flatMap((identity) => identity?.id ?? []));
+    return new Set([FIRST, ...this._identities().map(({ id }) => id)]);
   }
 
   private _keys(start: string): string[] {
@@ -173,35 +268,68 @@ export class Store {
       this.blocked = true;
     }
     return [...new Set([...this._memory.keys(), ...shared])]
-      .filter((key) => key.startsWith(PREFIX + start))
-      .map((key) => key.slice(PREFIX.length));
+      .filter((key) => key.startsWith(STORAGE_PREFIX + start) && this._textOf(key) !== null)
+      .map((key) => key.slice(STORAGE_PREFIX.length));
   }
 
-  private _read<T>(key: string): T | null {
+  private _text(name: string): string | null {
+    return this._textOf(STORAGE_PREFIX + name);
+  }
+
+  private _textOf(key: string): string | null {
+    let shared: string | null = null;
     try {
-      const value = this._memory.get(PREFIX + key) ?? this._shared?.get(PREFIX + key);
-      return value ? (JSON.parse(value) as T) : null;
+      shared = this._shared?.get(key) ?? null;
+    } catch {
+      this.blocked = true;
+    }
+    const memory = this._memory.get(key);
+    if (!memory) return shared;
+    // Something that only this tab ever had stays, whatever another one puts in its place later
+    if (memory.instead === null || memory.instead === shared) return memory.text;
+    this._memory.delete(key);
+    return shared;
+  }
+
+  private _read<T>(name: string): T | null {
+    try {
+      const text = this._text(name);
+      return text ? (JSON.parse(text) as T) : null;
     } catch {
       return null;
     }
   }
 
-  private _write(key: string, value: unknown): void {
-    const text = JSON.stringify(value);
+  /** @returns whether the browser took it. If not, it is in the memory of this tab. */
+  private _write(name: string, value: unknown): boolean {
+    return this._writeText(name, JSON.stringify(value));
+  }
+
+  private _writeText(name: string, text: string): boolean {
+    const key = STORAGE_PREFIX + name;
+    let shared: string | null = null;
+    const isOnlyOurs = this._memory.get(key)?.instead === null;
     try {
       if (!this._shared) throw new Error("no storage");
-      this._shared.set(PREFIX + key, text);
-      this._memory.delete(PREFIX + key);
+      shared = this._shared.get(key);
+      if (isOnlyOurs && shared !== null) throw new Error("taken by another tab");
+      this._shared.set(key, text);
+      this._memory.delete(key);
+      return true;
     } catch {
       this.blocked = true;
-      this._memory.set(PREFIX + key, text);
+      this._memory.set(key, { text, instead: isOnlyOurs ? null : shared });
+      return false;
     }
   }
 
-  private _remove(key: string): void {
-    this._memory.delete(PREFIX + key);
+  private _remove(name: string): void {
+    const key = STORAGE_PREFIX + name;
+    const memory = this._memory.get(key);
+    this._memory.delete(key);
     try {
-      this._shared?.remove(PREFIX + key);
+      const isTheirs = memory?.instead === null && this._shared?.get(key) != null;
+      if (!isTheirs) this._shared?.remove(key);
     } catch {
       this.blocked = true;
     }
