@@ -2,6 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
+import { contrast } from "../../src/webchat/colour.ts";
+import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
 import type { PageOptions } from "./harness.ts";
 import { chat, focused, visit } from "./harness.ts";
 
@@ -88,6 +90,52 @@ test("the suite's axe check notices unreadable text", async ({ page }) => {
   expect(violations.map(({ id }) => id)).toContain("color-contrast");
   expect((await findings(page)).map(([id]) => id)).toContain("color-contrast");
 });
+
+test("code in a bubble is readable on the default blue", async ({ page }) => {
+  const settings = {
+    ...wireFixtures.formatted,
+    appearance: { ...wireFixtures.formatted.appearance, business_bubble_color: "#2563EB" },
+  };
+  await visit(page, { settings });
+  await chat(page).launcher.click();
+  const colours = await chat(page)
+    .host.locator(".bubble")
+    .evaluate((bubble) => {
+      // Paint both layers to get the colour that is really behind the text
+      const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
+      for (const element of [bubble, bubble.querySelector("code")!]) {
+        context.fillStyle = getComputedStyle(element).backgroundColor;
+        context.fillRect(0, 0, 1, 1);
+      }
+      const hex =
+        "#" +
+        [...context.getImageData(0, 0, 1, 1).data]
+          .slice(0, 3)
+          .map((c) => c.toString(16).padStart(2, "0"))
+          .join("");
+      return { hex, text: getComputedStyle(bubble).color };
+    });
+  expect(colours.text).toBe("rgb(255, 255, 255)");
+  expect(contrast(colours.hex, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+});
+
+// #767676 is the hardest case: only just readable on white (4.54:1), so nothing darkens it
+for (const primary_color of ["#2563EB", "#FDE047", "#767676"]) {
+  test(`text stays readable under the mouse and on coloured bubbles, ${primary_color}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { formatted } = wireFixtures;
+    const appearance = { ...formatted.appearance, primary_color, business_bubble_color: primary_color };
+    await visit(page, { settings: { ...formatted, appearance } });
+    const { launcher, starters, menuButton, menu, host } = chat(page);
+    await launcher.click();
+    await expect(host.locator(".bubble code")).toBeVisible();
+    await starters.first().hover();
+    expect(await findings(page)).toEqual([]);
+    await menuButton.click();
+    await menu.getByRole("menuitem").first().hover();
+    expect(await findings(page)).toEqual([]);
+  });
+}
 
 test("everything works by keyboard alone", async ({ page }) => {
   await visit(page);
