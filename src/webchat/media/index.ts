@@ -1,20 +1,28 @@
 /**
- * Files of the conversation, without a screen: `createMedia` gives the uploads of the Visitor. It builds on the
- * conversation engine and ends with each conversation: nothing of one ever reaches the next.
+ * Files and voice notes of the conversation, without a screen. `createMedia` builds on the conversation engine and ends
+ * with each conversation: nothing of one ever reaches the next.
  */
 import type { Features } from "../contract/features";
 import { filesApi } from "../contract/files-api";
-import { Scope } from "../conversation/scope";
+import type { Files } from "./files";
+import { createFiles, FileCache } from "./files";
 import type { Chat, MediaPorts } from "./ports";
+import { Requests } from "./requests";
+import type { Session } from "./session";
 import { Sessions } from "./session";
 import type { Uploads } from "./uploads";
 import { createUploads, UploadQueue } from "./uploads";
 
+export type { Files,FileView } from "./files";
+export type { Attachment, Refusal } from "./formats";
+export { checkFiles, safeFileName } from "./formats";
 export type { Chat, MediaPorts } from "./ports";
+export { MEDIA_TEXT, uploadProblem } from "./text";
 export type { Upload, Uploads, UploadsState } from "./uploads";
 
 export interface Media {
   uploads: Uploads;
+  files: Files;
   destroy(): void;
 }
 
@@ -22,25 +30,38 @@ export const createMedia = (options: {
   apiBase: string;
   widgetKey: string;
   chat: Chat;
+  /** `readFeatures(settings)` */
   features: Features;
   ports: MediaPorts;
 }): Media => {
   const { chat, features, ports } = options;
   const api = filesApi({ ...options, fetch: ports.fetch, clock: ports.clock });
-  const newScope = ({ scope }: { scope: Scope }) => new Scope(ports.clock, () => scope.holds());
-  const changed = () => uploads?.refresh();
-  let uploads: ReturnType<typeof createUploads> | null = null;
-  const sessions = new Sessions(chat, ports.clock, changed);
-  uploads = createUploads({
-    isEnabled: features.uploads,
-    session: () => sessions.current,
-    newQueue: (session, onChange) => new UploadQueue({ session, api, ports, chat, changed: onChange, newScope }),
-    chat,
-  });
-  const unsubscribe = chat.subscribe(changed);
-  changed();
+  const requests = new Requests(chat, ports);
+
+  /** What belongs to the conversation of this moment. */
+  let current: { session: Session; files: FileCache; queue: UploadQueue } | null = null;
+  const sessions = new Sessions(chat, ports.clock, () => follow());
+  const now = () => {
+    const session = sessions.current;
+    if (current?.session !== session) {
+      current = session && {
+        session,
+        files: new FileCache({ session, api, ports, requests }),
+        queue: new UploadQueue({ session, api, ports, chat, requests, changed: () => uploads.publish() }),
+      };
+    }
+    return current;
+  };
+
+  const uploads = createUploads({ isEnabled: features.uploads, queue: () => now()?.queue ?? null, chat });
+  const files = createFiles(() => now()?.files ?? null);
+  const follow = () => uploads.refresh();
+  const unsubscribe = chat.subscribe(follow);
+  follow();
+
   return {
     uploads,
+    files,
     destroy() {
       unsubscribe();
       sessions.close();

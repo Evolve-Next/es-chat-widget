@@ -1,14 +1,15 @@
-import type { FilesApi, UploadProgress } from "../contract/files-api";
+import type { FilesApi } from "../contract/files-api";
 import type { FileKind } from "../contract/limits";
 import { LIMITS } from "../contract/limits";
 import type { Failure, Submission } from "../contract/visitor";
 import type { Answer } from "../contract/visitor-api";
-import { backoff, MAX_RETRIES } from "../conversation/backoff";
-import type { Scope } from "../conversation/scope";
+import { MAX_RETRIES } from "../conversation/backoff";
+import { Scope } from "../conversation/scope";
 import type { Attachment, Checked, CheckedFile, Refusal } from "./formats";
 import { checkFiles } from "./formats";
 import { Observable } from "./observable";
 import type { Chat, MediaPorts } from "./ports";
+import type { Requests } from "./requests";
 import { Reservation } from "./reservation";
 import type { Session } from "./session";
 
@@ -52,8 +53,6 @@ export interface Uploads {
   cancel(key: string): void;
 }
 
-/** A limit that lasts longer than this is a failure, with the time when to try again. */
-const LONGEST_PAUSE_MS = 2 * 60_000;
 /** A transfer that sends nothing for this long is started again. */
 const STALL_MS = 60_000;
 /** How often an upload starts from the beginning because its grant was no longer good. */
@@ -72,9 +71,6 @@ const FINAL = new Set([
   "VALIDATION_FAILED",
   "INVALID_REQUEST",
 ]);
-/** The engine has to know: the conversation is over, or Web chat is. */
-const OVER = new Set(["expired", "revoked", "credential", "hidden", "update"]);
-
 interface Item {
   view: Upload;
   file: CheckedFile;
@@ -104,8 +100,8 @@ export class UploadQueue {
   private _api: FilesApi;
   private _ports: MediaPorts;
   private _chat: Chat;
+  private _requests: Requests;
   private _changed: () => void;
-  private _newScope: (session: Session) => Scope;
   private _transfers = 0;
 
   constructor(options: {
@@ -113,15 +109,15 @@ export class UploadQueue {
     api: FilesApi;
     ports: MediaPorts;
     chat: Chat;
+    requests: Requests;
     changed: () => void;
-    newScope: (session: Session) => Scope;
   }) {
     this._session = options.session;
     this._api = options.api;
     this._ports = options.ports;
     this._chat = options.chat;
+    this._requests = options.requests;
     this._changed = options.changed;
-    this._newScope = options.newScope;
     options.session.scope.onClose(() => {
       for (const { work } of this.items) work?.close();
     });
@@ -226,7 +222,7 @@ export class UploadQueue {
         this._transfers--;
         this._next();
       };
-      item.work = this._newScope(this._session);
+      item.work = new Scope(this._ports.clock, () => this._session.scope.holds());
       void this._run(item, item.work);
     }
   }
@@ -267,7 +263,6 @@ export class UploadQueue {
   }
 
   private _refused(failure: Failure): Outcome {
-    if (OVER.has(failure.verdict)) this._chat.checkAvailability();
     if (failure.code === "UPLOADS_DISABLED") {
       this._chat.checkAvailability();
       this.disable();
@@ -281,7 +276,7 @@ export class UploadQueue {
   private async _store(item: Item, work: Scope, reservation: Reservation): Promise<Outcome | null> {
     const { url, headers } = reservation.grant!;
     for (let failures = 0; ;) {
-      await this._online(work);
+      await this._requests.online(work);
       if (this._ports.clock.now() >= reservation.expiresAt) return { code: "UPLOAD_EXPIRED", renew: true };
       this._show(item, { state: "uploading", progress: 0 });
       const status = await work.settle(this._put(item, work, url, headers));
@@ -289,7 +284,7 @@ export class UploadQueue {
       if ((status >= 200 && status < 300) || status === 412) return null;
       if (status && status < 500 && status !== 408 && status !== 429) return { code: "STORAGE_REFUSED", renew: true };
       if (++failures > MAX_RETRIES) return { code: "NETWORK", resumes: true };
-      await work.sleep(backoff(failures, this._ports.random));
+      await work.sleep(this._requests.waitAfter(failures));
     }
   }
 
@@ -321,36 +316,32 @@ export class UploadQueue {
   /** Has the API check the file, and waits for the result however long it takes. */
   private async _check(item: Item, work: Scope, uploadId: string): Promise<Outcome> {
     const { secret } = this._session;
-    let answer: Answer<UploadProgress> = await work.settle(this._api.complete(secret, uploadId));
-    for (let failures = 0, waits = 0; ;) {
+    for (let waits = 1, isNews = true; ; waits++) {
+      // When nobody answered, look first whether the API has heard it
+      const answer = await this._repeat(work, () => {
+        const tell = isNews;
+        isNews = false;
+        return tell ? this._api.complete(secret, uploadId) : this._api.progress(secret, uploadId);
+      });
       if (!answer.ok) {
         // The API has no such upload any more
         if (answer.code === "FILE_NOT_FOUND") return { code: "UPLOAD_EXPIRED", renew: true };
-        if (answer.verdict !== "transient" || ++failures > MAX_RETRIES) return this._refused(answer);
-        await work.sleep(Math.max(backoff(failures, this._ports.random), answer.retryAfterMs));
-      } else {
-        failures = 0;
-        const { state, mediaId, reason } = answer.value;
-        if (mediaId) return { mediaId };
-        if (state === "rejected" || state === "failed") return { code: reason ?? "PROCESSING_FAILED" };
-        if (state === "expired") return { code: "UPLOAD_EXPIRED", renew: true };
-        if (state === "cancelled") return { code: "UPLOAD_EXPIRED" };
-        waits++;
-        if (state === "pending") {
-          // It has not heard that the file is there, or the file is not
-          if (waits > MAX_RETRIES) return { code: "STORAGE_REFUSED", renew: true };
-        } else {
-          this._show(item, { state: "checking", progress: 1 });
-          item.leave();
-        }
-        await work.sleep(backoff(waits, this._ports.random));
-        if (state === "pending") {
-          answer = await work.settle(this._api.complete(secret, uploadId));
-          continue;
-        }
+        return this._refused(answer);
       }
-      await this._online(work);
-      answer = await work.settle(this._api.progress(secret, uploadId));
+      const { state, mediaId, reason } = answer.value;
+      if (mediaId) return { mediaId };
+      if (state === "rejected" || state === "failed") return { code: reason ?? "PROCESSING_FAILED" };
+      if (state === "expired") return { code: "UPLOAD_EXPIRED", renew: true };
+      if (state === "cancelled") return { code: "UPLOAD_EXPIRED" };
+      if (state === "pending") {
+        // It did not hear that the file is there, or the file is not
+        if (waits > MAX_RETRIES) return { code: "STORAGE_REFUSED", renew: true };
+        isNews = true;
+      } else {
+        this._show(item, { state: "checking", progress: 1 });
+        item.leave();
+      }
+      await work.sleep(this._requests.waitAfter(waits));
     }
   }
 
@@ -389,17 +380,13 @@ export class UploadQueue {
     void scope.settle(item.cleared).then(leave);
   }
 
-  /** Repeats a request that nobody answered, or that came too early. */
-  private async _repeat<T>(scope: Scope, request: () => Promise<Answer<T>>, times = MAX_RETRIES): Promise<Answer<T>> {
-    for (let failures = 0; ;) {
-      await this._online(scope);
-      const answer = await scope.settle(request());
-      if (answer.ok || answer.verdict !== "transient" || answer.retryAfterMs > LONGEST_PAUSE_MS) return answer;
-      if (++failures > times) return answer;
-      const wait = Math.max(backoff(failures, this._ports.random), answer.retryAfterMs);
-      if (answer.code === "UPLOAD_RATE_LIMITED") this._pause(wait);
-      await scope.sleep(wait);
-    }
+  private _repeat<T>(scope: Scope, request: () => Promise<Answer<T>>, times?: number): Promise<Answer<T>> {
+    return this._requests.repeat(scope, request, {
+      times,
+      onWait: ({ code }, ms) => {
+        if (code === "UPLOAD_RATE_LIMITED") this._pause(ms);
+      },
+    });
   }
 
   private _pause(ms: number): void {
@@ -412,18 +399,6 @@ export class UploadQueue {
       this.pausedUntil = 0;
       this._changed();
       this._next();
-    });
-  }
-
-  private async _online(scope: Scope): Promise<void> {
-    if (this._chat.getState().isOnline) return;
-    await new Promise<void>((resolve) => {
-      const stop = this._chat.subscribe(({ isOnline }) => {
-        if (!isOnline) return;
-        stop();
-        if (scope.holds()) resolve();
-      });
-      scope.onClose(stop);
     });
   }
 }
@@ -445,25 +420,23 @@ const submissionOf = ({ kind, name, caption }: CheckedFile, id: string, voice: b
 /** What the screen gets: the queue of the current conversation, or none. */
 export const createUploads = (options: {
   isEnabled: boolean;
-  session: () => Session | null;
-  newQueue: (session: Session, changed: () => void) => UploadQueue;
+  /** The queue of this moment. */
+  queue: () => UploadQueue | null;
   chat: Chat;
-}): Uploads & { refresh(): void; addVoice(file: File): Checked["refused"] } => {
+}): Uploads & { publish(): void; refresh(): void; addVoice(file: File): string | null } => {
   const { chat } = options;
   const state = new Observable<UploadsState>({ items: [], isAllowed: false, pausedUntil: null });
-  let queue: UploadQueue | null = null;
-  let session: Session | null = null;
 
   const publish = () => {
+    const queue = options.queue();
     const before = state.getState();
-    const isAllowed = options.isEnabled && session !== null && chat.getState().capabilities.canUpload;
     const next: UploadsState = {
       items: (queue?.items ?? []).map(({ view }) => view),
-      isAllowed,
+      isAllowed: options.isEnabled && queue !== null && chat.getState().capabilities.canUpload,
       pausedUntil: queue?.pausedUntil || null,
     };
     const isSame =
-      before.isAllowed === isAllowed &&
+      before.isAllowed === next.isAllowed &&
       before.pausedUntil === next.pausedUntil &&
       before.items.length === next.items.length &&
       before.items.every((item, index) => item === next.items[index]);
@@ -472,41 +445,31 @@ export const createUploads = (options: {
 
   /** Follows the chat: another conversation, or uploads that were switched off or on. */
   const refresh = () => {
-    const current = options.session();
-    if (current !== session) {
-      session = current;
-      queue = current && options.newQueue(current, publish);
-    }
     publish();
+    const queue = options.queue();
     if (!state.getState().isAllowed) queue?.disable();
     queue?.handOver();
-  };
-
-  const add = (selection: Attachment[], isVoice: boolean) => {
-    refresh();
-    const checked = checkFiles(selection);
-    if (state.getState().isAllowed && queue) {
-      return { keys: queue.add(checked.accepted, isVoice), refused: checked.refused };
-    }
-    return {
-      keys: [],
-      refused: selection.map(({ file }) => ({ name: file.name, reason: "UPLOADS_DISABLED" as const })),
-    };
+    return state.getState().isAllowed ? queue : null;
   };
 
   return {
     getState: state.getState,
     subscribe: state.subscribe,
-    add: (selection) => add(selection, false),
-    addVoice: (file) => add([{ file }], true).refused as Checked["refused"],
-    retry(key) {
-      refresh();
-      if (state.getState().isAllowed) queue?.retry(key);
+    add(selection) {
+      const queue = refresh();
+      if (!queue) {
+        return { keys: [], refused: selection.map(({ file }) => ({ name: file.name, reason: "UPLOADS_DISABLED" })) };
+      }
+      const { accepted, refused } = checkFiles(selection);
+      return { keys: queue.add(accepted, false), refused };
     },
+    addVoice: (file) => refresh()?.add(checkFiles([{ file }]).accepted, true)[0] ?? null,
+    retry: (key) => refresh()?.retry(key),
     cancel(key) {
       refresh();
-      queue?.cancel(key);
+      options.queue()?.cancel(key);
     },
+    publish,
     refresh,
   };
 };

@@ -61,11 +61,16 @@ export class FakeFiles {
   }
 
   /** @returns an answer, the code of a refusal, or null for a route that is none of these */
-  handle(route: string, lead: FakeLead, id: string, body: Json): ApiAnswer | StoredFile | string | null {
+  handle(
+    route: string,
+    lead: FakeLead,
+    id: string,
+    body: Json,
+  ): ApiAnswer | Pick<StoredFile, "type" | "content"> | string | null {
     if (route === "GET /files/:id") {
       if (this.isSuspended) return "UPLOAD_UNAVAILABLE";
       const file = this.#files.get(id);
-      return file?.lead === lead ? file : "FILE_NOT_FOUND";
+      return file?.lead === lead ? { type: file.type, content: file.content } : "FILE_NOT_FOUND";
     }
     if (route === "POST /uploads") return this.#reserve(lead, body);
     if (!route.includes("/uploads/:id")) return null;

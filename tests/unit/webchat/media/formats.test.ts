@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import limits from "../../../../contract/webchat/v1/limits.json";
 import settings from "../../../../contract/webchat/v1/fixtures/visitor/settings.json";
 import uploads from "../../../../contract/webchat/v1/fixtures/visitor/upload.requests.json";
+import limits from "../../../../contract/webchat/v1/limits.json";
 import { readFeatures } from "../../../../src/webchat/contract/features";
 import { FORMATS, LIMITS } from "../../../../src/webchat/contract/limits";
 import { checkFiles, safeFileName } from "../../../../src/webchat/media/formats";
