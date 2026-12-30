@@ -155,8 +155,12 @@ describe("the connection", () => {
     expect(tab.socketsOpen).toBe(1);
     expect(tab.state.connection).toBe("live");
     tab.chat.minimise();
-    expect(tab.socketsOpen).toBe(0);
     expect(tab.state.connection).toBeNull();
+    // Time for the last words
+    await world.advance(200);
+    expect(tab.socketsOpen).toBe(1);
+    await world.advance(50);
+    expect(tab.socketsOpen).toBe(0);
     world.api.say(world.api.lead, "While you were away");
     await world.advance(125_000);
     expect(tab.socketsOpened).toBe(1);

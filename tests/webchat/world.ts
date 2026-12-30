@@ -57,6 +57,9 @@ export class FakeClock {
   }
 }
 
+/** How long an event takes in the API until it counts. With its socket closed by then, it is dropped (measured). */
+const HANDLING_MS = 20;
+
 /** `STORAGE_LAG_MS` of `browser.ts`. */
 const LOCK_HELD_MS = 100;
 
@@ -436,12 +439,19 @@ export class Tab {
       };
       this.#later(arrives - world.clock.time, arrive, page);
     };
-    const drop = () => {
+    /** What this side says arrives in order too, with the end of the socket as the last. */
+    let leaves = 0;
+    const tell = (run: () => void) => {
+      leaves = Math.max(leaves, world.clock.time + world.latency());
+      world.clock.after(leaves - world.clock.time, run);
+    };
+    const end = (byServer: boolean) => {
       this.#closers.delete(drop);
       server?.close();
       server = null;
-      if (this.online || !isClosed) deliver(() => events.lost());
+      if (this.online || !isClosed) deliver(() => events.lost(byServer));
     };
+    const drop = () => end(false);
     world.clock.after(world.latency(), () => {
       if (isClosed || page !== this.#page) return;
       if (!world.socketsWork || !world.isUp || !this.online) return deliver(() => events.refused(NO_ANSWER));
@@ -449,7 +459,7 @@ export class Tab {
       const auth = { widget_key: this.#options.widgetKey ?? KEY, visitor_secret: secret };
       const result = world.api.connect(auth, origin, {
         frame: (frame) => (server ? deliver(() => events.frame(frame)) : inbox.push(() => events.frame(frame))),
-        closed: drop,
+        closed: end,
       });
       if (!("receive" in result)) {
         const { data } = result as { data: { status: number } };
@@ -464,7 +474,7 @@ export class Tab {
       send: (frame: VisitorFrame) => {
         this.frames.push({ ...frame, at: world.clock.time });
         const to = server;
-        world.clock.after(world.latency(), () => to?.receive(frame));
+        tell(() => void world.clock.after(HANDLING_MS, () => to?.receive(frame)));
       },
       close: () => {
         if (isClosed) return;
@@ -473,8 +483,7 @@ export class Tab {
         this.#closers.delete(drop);
         const from = server;
         server = null;
-        // What was sent before still arrives
-        world.clock.after(world.latency() * 3, () => from?.close());
+        tell(() => from?.close());
       },
     };
   }

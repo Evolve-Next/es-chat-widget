@@ -1,9 +1,10 @@
-import type { AvailabilityAnswer, ConversationAnswer, Failure, VisitorFrame } from "../contract/visitor";
-import { OVER, readFrame } from "../contract/visitor";
+import type { AvailabilityAnswer, ConversationAnswer, Failure } from "../contract/visitor";
+import { OVER } from "../contract/visitor";
 import type { VisitorApi } from "../contract/visitor-api";
 import { backoff } from "./backoff";
+import type { Line, Listener } from "./line";
 import type { Change } from "./message";
-import type { LiveSocket, Ports } from "./ports";
+import type { Ports } from "./ports";
 import type { Scope } from "./scope";
 import { Pause } from "./scope";
 import type { Stream } from "./stream";
@@ -27,20 +28,16 @@ export interface LiveHost {
 
 const POLL_MS = 5000;
 const NOTICE_MS = 3000;
-const HEARTBEAT_MS = 30_000;
-/** The API follows an accepted connection with `conversation.ready`. */
-const READY_TIMEOUT_MS = 20_000;
 /** A connection that lived this long counts as a success: the next one that breaks is replaced quickly again. */
 const HELD_MS = 30_000;
-const TYPING_REFRESH_MS = 3000;
 const TYPING_IDLE_MS = 5000;
 const TYPING_EXPIRES_MS = 8000;
 
 /**
  * Keeps an open chat up to date, from open to minimise: GET /conversation, the history, the events after it, then live
- * events over a socket, or the events every five seconds while there is no socket.
+ * events over a socket (`Line`), or the events every five seconds while there is no socket.
  */
-export class Live {
+export class Live implements Listener {
   connection: Connection = "connecting";
   businessTyping = false;
 
@@ -48,6 +45,7 @@ export class Live {
   private _api: VisitorApi;
   private _secret: string;
   private _stream: Stream;
+  private _line: Line;
   private _scope: Scope;
   private _host: LiveHost;
 
@@ -59,26 +57,21 @@ export class Live {
   /** Until the page is online or seen again. */
   private _page: Pause;
   private _wasOnline: boolean;
+  private _wasVisible: boolean;
 
-  private _socket: LiveSocket | null = null;
-  /** The API said `conversation.ready` on this socket. */
-  private _isReady = false;
   private _socketFailures = 0;
+  /** While a new connection waits for its time. */
   private _cancelReconnect: (() => void) | null = null;
-  /** The API asked for patience until then. */
+  /**
+   * The API asked for patience until then. `Infinity`: another tab took the place of this one, so that connecting again
+   * would take it from a third one, and so on. Until the Visitor comes back, this tab asks for the events.
+   */
   private _notBefore = 0;
   private _cancelHeld = () => {};
   private _pollPlanned = false;
   private _cancelPoll = () => {};
   private _cancelNotice = () => {};
-  private _cancelHeartbeat = () => {};
-  private _cancelReadyTimeout = () => {};
 
-  /** Positions sent on this socket. */
-  private _told: Record<"delivered" | "read", string | null> = { delivered: null, read: null };
-
-  private _typing = false;
-  private _typingSentAt = 0;
   private _cancelTypingIdle = () => {};
   private _cancelBusinessTyping = () => {};
 
@@ -87,6 +80,7 @@ export class Live {
     api: VisitorApi;
     secret: string;
     stream: Stream;
+    line: Line;
     scope: Scope;
     host: LiveHost;
   }) {
@@ -94,20 +88,19 @@ export class Live {
     this._api = options.api;
     this._secret = options.secret;
     this._stream = options.stream;
+    this._line = options.line;
     this._scope = options.scope;
     this._host = options.host;
     this._retry = new Pause(this._scope);
     this._page = new Pause(this._scope);
-    this._wasOnline = this._ports.page.state().online;
-    this._scope.onClose(() => {
-      this.typing(false);
-      this._socket?.close();
-      this._socket = null;
-    });
+    const { online, visible } = this._ports.page.state();
+    this._wasOnline = online;
+    this._wasVisible = visible;
   }
 
   start(): void {
     this._noticeLater();
+    this._line.takeBack(this);
     void this._sync();
   }
 
@@ -118,46 +111,28 @@ export class Live {
   pageChanged(): void {
     const { visible, online } = this._ports.page.state();
     const isBackOnline = online && !this._wasOnline;
+    const isSeenAgain = visible && !this._wasVisible;
     this._wasOnline = online;
-    this._beat();
-    if (!visible) this.typing(false);
+    this._wasVisible = visible;
+    if (visible) this._line.tell();
+    else this.typing(false);
+    const isBack = isSeenAgain && this._notBefore === Infinity;
+    if (isBack) {
+      this._notBefore = 0;
+      this._cancelReconnect = null;
+    }
     if (!online) return;
     this._page.wake();
-    if (isBackOnline) {
-      this._retry.wake();
-      if (this._resumed) this._reconnectIn(this._notBefore - this._ports.clock.now());
-    }
+    if (isBackOnline) this._retry.wake();
+    if ((isBackOnline || isBack) && this._resumed) this._reconnectIn(this._notBefore - this._ports.clock.now());
     if (this._resumed && this._socketFailures && !this._pollPlanned) this._poll();
-  }
-
-  /** Tells the API how far the Visitor received and read, as far as it does not know. */
-  tellPositions(): void {
-    if (!this._isReady || !this._socket) return;
-    const untold = this._stream.untold;
-    for (const kind of ["delivered", "read"] as const) {
-      const id = untold[kind];
-      if (!id || id === this._told[kind]) continue;
-      this._told[kind] = id;
-      this._send({ event: `message.${kind}`, data: { through_message_id: id } });
-    }
   }
 
   /** Called on each input with true, and with false when the field is empty, sent or closed. */
   typing(active: boolean): void {
     this._cancelTypingIdle();
-    if (!active) {
-      if (this._typing) this._send({ event: "typing.changed", data: { typing: false } });
-      this._typing = false;
-      return;
-    }
-    if (!this._isReady) return;
-    const now = this._ports.clock.now();
-    if (!this._typing || now - this._typingSentAt >= TYPING_REFRESH_MS) {
-      this._typing = true;
-      this._typingSentAt = now;
-      this._send({ event: "typing.changed", data: { typing: true } });
-    }
-    this._cancelTypingIdle = this._scope.after(TYPING_IDLE_MS, () => this.typing(false));
+    this._line.type(active);
+    if (active) this._cancelTypingIdle = this._scope.after(TYPING_IDLE_MS, () => this.typing(false));
   }
 
   /** History can no longer be continued: start over with the latest page. */
@@ -192,12 +167,12 @@ export class Live {
       failures++;
       if (failure?.verdict === "cursor" && failures === 1) continue;
       if (failure && this.connection === "polling") this._setConnection("reconnecting");
-      const slowest = this._socketFailures && !this._isReady ? POLL_MS : 0;
+      const slowest = this._socketFailures && !this._line.isReady ? POLL_MS : 0;
       const atLeast = failure?.retryAfterMs ?? 0;
       await this._retry.sleep(Math.max(backoff(failures, this._ports.random), atLeast, slowest), atLeast);
     }
     this._syncing = false;
-    this.tellPositions();
+    this._line.tell();
     this._pollLater();
   }
 
@@ -229,7 +204,7 @@ export class Live {
       const answer = await this._scope.settle(this._api.history(this._secret));
       if (!answer.ok) return answer;
       stream.load(answer.value);
-      this.tellPositions();
+      this._line.tell();
       this._host.changed();
       return null;
     }
@@ -238,7 +213,7 @@ export class Live {
     const changes = stream.receivePage(answer.value);
     if (!changes) return { ok: false, verdict: "cursor", code: "GAP", retryAfterMs: 0, siteKey: null };
     this._ask = answer.value.hasMore;
-    if (!this._isReady && this._socketFailures) this._setConnection("polling");
+    if (!this._line.isReady && this._socketFailures) this._setConnection("polling");
     this._host.changed(changes);
     return null;
   }
@@ -246,7 +221,7 @@ export class Live {
   // Without a socket
 
   private _pollLater(): void {
-    if (this._pollPlanned || !this._socketFailures || this._isReady) return;
+    if (this._pollPlanned || !this._socketFailures || this._line.isReady) return;
     this._pollPlanned = true;
     const cancel = this._scope.after(POLL_MS, () => {
       this._pollPlanned = false;
@@ -260,7 +235,7 @@ export class Live {
 
   /** A page that nobody sees asks for nothing. It asks when it is seen again. */
   private _poll(): void {
-    if (this._isReady || !this._ports.page.state().visible) return;
+    if (this._line.isReady || !this._ports.page.state().visible) return;
     this._cancelPoll();
     this._ask = true;
     void this._sync();
@@ -269,119 +244,73 @@ export class Live {
   // The socket
 
   private _connect(): void {
-    if (this._socket || !this._scope.active || !this._ports.page.state().online) return;
+    if (!this._scope.active || !this._ports.page.state().online) return;
     this._cancelReconnect?.();
     this._cancelReconnect = null;
-    /** For each step, as a connection can die without a word. */
-    const expect = () => {
-      this._cancelReadyTimeout();
-      this._cancelReadyTimeout = this._scope.after(READY_TIMEOUT_MS, () => this._lost(0));
-    };
-    /** Late words of a socket that was replaced, or of a conversation that is over, count for nothing. */
-    const current = () => this._socket === socket && this._scope.holds();
-    const socket: LiveSocket = this._ports.openSocket(this._secret, {
-      connected: () => {
-        if (current()) expect();
-      },
-      frame: (frame) => {
-        if (current()) this._receive(frame);
-      },
-      refused: (failure) => {
-        if (!current()) return;
-        if (OVER.has(failure.verdict)) this._host.over(failure);
-        else this._lost(failure.retryAfterMs);
-      },
-      lost: () => {
-        if (current()) this._lost(0);
-      },
-    });
-    this._socket = socket;
-    expect();
+    this._line.connect(this._secret, this);
   }
 
   private _reconnectIn(ms: number): void {
     this._cancelReconnect?.();
     this._cancelReconnect = null;
     if (ms <= 0) return this._connect();
-    this._cancelReconnect = this._scope.after(ms, () => {
+    const wait = (run: () => void) => (ms === Infinity ? () => {} : this._scope.after(ms, run));
+    this._cancelReconnect = wait(() => {
       this._cancelReconnect = null;
       this._connect();
     });
   }
 
-  private _lost(retryAfterMs: number): void {
-    this._socket?.close();
-    this._socket = null;
-    this._isReady = false;
-    this._told = { delivered: null, read: null };
-    this._typing = false;
+  lost(retryAfterMs: number, isReplaced: boolean): void {
     this._cancelTypingIdle();
-    this._cancelReadyTimeout();
     this._cancelHeld();
-    this._cancelHeartbeat();
     this._setBusinessTyping(false);
     this._socketFailures++;
+    this._notBefore = isReplaced ? Infinity : this._ports.clock.now() + retryAfterMs;
+    this._reconnectIn(
+      isReplaced ? Infinity : Math.max(backoff(this._socketFailures, this._ports.random), retryAfterMs),
+    );
     if (this.connection === "live") {
-      this._setConnection("connecting");
-      this._noticeLater();
+      this._setConnection(isReplaced ? "polling" : "connecting");
+      if (!isReplaced) this._noticeLater();
     }
-    this._notBefore = this._ports.clock.now() + retryAfterMs;
-    this._reconnectIn(Math.max(backoff(this._socketFailures, this._ports.random), retryAfterMs));
-    if (!this._syncing) this._pollLater();
+    if (isReplaced) this._poll();
+    else if (!this._syncing) this._pollLater();
   }
 
-  private _receive(frame: unknown): void {
-    const received = readFrame(frame);
-    if (!received) return;
-    if (!("kind" in received)) {
-      const changes = this._stream.receive(received);
+  /** @param sequence null when it is the socket of a moment ago: what it brought in the meantime is asked for anyway */
+  ready(sequence: number | null): void {
+    this._cancelHeld = this._scope.after(HELD_MS, () => (this._socketFailures = 0));
+    this._cancelPoll();
+    this._cancelNotice();
+    this._stream.heardOf(sequence ?? 0);
+    this._setConnection("live");
+    if (this._resumed) void this._sync();
+  }
+
+  received(event: Parameters<Listener["received"]>[0]): void {
+    if (!("kind" in event)) {
+      const changes = this._stream.receive(event);
       if (changes.some(({ what }) => what.kind === "created" && what.message.sender === "business")) {
         this._setBusinessTyping(false);
       }
       if (changes.length) this._host.changed(changes);
-      this.tellPositions();
+      this._line.tell();
       if (this._stream.behind) void this._sync();
       return;
     }
-    switch (received.kind) {
-      case "ready":
-        this._cancelReadyTimeout();
-        this._isReady = true;
-        this._cancelHeld = this._scope.after(HELD_MS, () => (this._socketFailures = 0));
-        this._cancelPoll();
-        this._cancelNotice();
-        this._stream.heardOf(received.sequence);
-        this._setConnection("live");
-        this._beat();
-        this.tellPositions();
-        if (this._resumed) void this._sync();
-        break;
+    switch (event.kind) {
       case "typing":
-        this._setBusinessTyping(received.typing);
+        this._setBusinessTyping(event.typing);
         break;
       case "unread":
-        this._stream.unreadInAll = received.unreadCount;
+        this._stream.unreadInAll = event.unreadCount;
         this._host.changed();
         break;
       case "availability":
-        this._host.availability(received);
-        break;
-      case "over":
-        this._host.over(received.failure);
+        this._host.availability(event);
         break;
     }
-  }
-
-  private _send(frame: VisitorFrame): void {
-    if (this._isReady) this._socket?.send(frame);
-  }
-
-  /** Presence: now, and every 30 seconds while the chat can be seen. */
-  private _beat(): void {
-    this._cancelHeartbeat();
-    if (!this._isReady || !this._ports.page.state().visible) return;
-    this._send({ event: "presence.heartbeat", data: { chat_open: true, visible: true } });
-    this._cancelHeartbeat = this._scope.after(HEARTBEAT_MS, () => this._beat());
   }
 
   private _noticeLater(): void {

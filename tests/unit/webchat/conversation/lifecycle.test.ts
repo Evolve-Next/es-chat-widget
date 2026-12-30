@@ -287,7 +287,8 @@ describe("a conversation that expired", () => {
     expect(other.state.ended?.drafts).toEqual(["Taken over"]);
     one.resume();
     await world.advance(5000);
-    expect(one.state.ended).toBeNull();
+    // It showed the chat, so it says that it ended (S9), but not again the text
+    expect(one.state.ended).toEqual({ reason: "expired", drafts: [] });
   });
 
   it("the website clears localStorage: the text under way is not lost without a word (I9)", async () => {

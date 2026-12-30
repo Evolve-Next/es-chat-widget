@@ -47,8 +47,12 @@ export interface SocketEvents {
   frame(frame: unknown): void;
   /** The connection was refused, or could not be made. Follows no `connected`. */
   refused(failure: Failure): void;
-  /** The connection was there and is gone. */
-  lost(): void;
+  /**
+   * The connection was there and is gone.
+   *
+   * @param isReplaced the API ended it, for a newer tab. Otherwise it broke
+   */
+  lost(isReplaced: boolean): void;
 }
 
 export interface LiveSocket {

@@ -8,6 +8,7 @@ import type { AvailabilityAnswer, Failure, Submission } from "../contract/visito
 import { OVER } from "../contract/visitor";
 import { visitorApi } from "../contract/visitor-api";
 import { backoff } from "./backoff";
+import { Line } from "./line";
 import type { Connection } from "./live";
 import { Live } from "./live";
 import type { Capabilities, Change, Content, Message, Side } from "./message";
@@ -152,6 +153,8 @@ interface Session {
   scope: Scope;
   outbox: Outbox;
   stream: Stream;
+  /** The socket: outlives a minimise for a moment. */
+  line: Line;
   /** null until the first send. */
   identity: Identity | null;
   live: Live | null;
@@ -216,6 +219,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       scope,
       outbox,
       stream,
+      line: new Line({ ports, stream, scope, over }),
       identity: null,
       live: null,
       opened: null,
@@ -402,6 +406,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       session.opened?.close();
       session.opened = null;
       session.live = null;
+      session.line.close();
       cancelUnread();
       session.outbox.halt(failure.code);
       return changed();
@@ -490,6 +495,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       api,
       secret: identity.secret,
       stream,
+      line: session.line,
       scope: opened,
       host: {
         changed: (changes) => applied(changes ?? []),
@@ -522,6 +528,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
     session.opened?.close();
     session.opened = null;
     session.live = null;
+    session.line.leave();
     session.isLoadingOlder = false;
     watch();
     pollUnread();
@@ -770,7 +777,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       if (session.identity && session.identity.id === identity?.id) {
         const seen = store.seen(session.identity.id);
         session.unread = seen.unread;
-        if (seen.read && session.stream.view(seen.read)) session.live?.tellPositions();
+        if (seen.read && session.stream.view(seen.read)) session.line.tell();
       }
       session.outbox.look();
       // Last, as only by now we noticed that it is gone
@@ -815,7 +822,12 @@ export const createConversation = (options: ConversationOptions): Conversation =
   adoptOrphans();
   session.outbox.look();
   session.outbox.resume();
-  if (store.revocations().length) void revoke();
+  const resumeRevocations = () => {
+    if (store.revocations().length) void revoke();
+  };
+  resumeRevocations();
+  // Of a tab that crashed just now: what it wrote last takes a moment to be seen
+  life.after(EVENT_MS, resumeRevocations);
 
   const send = (content: string | Submission): string | null => {
     const submission: Submission =
@@ -876,7 +888,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       const { stream } = session;
       if (!isWatching() || !stream.view(id)) return;
       shareUnread(stream.unread);
-      session.live?.tellPositions();
+      session.line.tell();
       changed();
     },
     typing: (active) => session.live?.typing(active),

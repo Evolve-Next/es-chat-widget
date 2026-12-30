@@ -48,6 +48,9 @@ export const problem = (schema: string, value: unknown): string | null => {
 };
 
 const BASE = "/api/v1/webchat";
+const MAX_SOCKETS = 5;
+const MAX_EVENTS = 20;
+const EVENTS_MS = 10_000;
 const DAY_MS = 86_400_000;
 const SECRET = /^[A-Za-z0-9_-]{43,128}$/;
 
@@ -67,8 +70,8 @@ export interface ApiAnswer {
 
 export interface SocketClient {
   frame(frame: Json): void;
-  /** The API ends the connection. */
-  closed(): void;
+  /** The connection ends. `byServer`: the API says so itself, otherwise the transport is closed. */
+  closed(byServer: boolean): void;
 }
 export interface ServerSocket {
   receive(frame: unknown): void;
@@ -120,6 +123,8 @@ export class FakeApi {
   businesses: Business[];
   /** Routes that this API is too old for, such as "GET /unread", and "socket". */
   missing = new Set<string>();
+  /** Socket events beyond the limit: the API says nothing about them. */
+  ignored: Json[] = [];
   proofs = new Set<string>();
   usedProofs = new Set<string>();
 
@@ -201,13 +206,18 @@ export class FakeApi {
     if (typeof refused === "string") return connectErrors[refused]!;
     const lead = refused;
     lead.sockets.add(client);
+    if (lead.sockets.size > MAX_SOCKETS) this.#close(lead, [...lead.sockets][0]!);
     const send = (frame: Json) => this.#frame(client, frame);
+    const heard: number[] = [];
     send({ event: "conversation.ready", data: { cursor: this.#cursor(lead, "events"), sequence: lead.events.length } });
     return {
       receive: (frame) => {
         const isWrong = problem("SocketVisitorEvent", frame);
         if (isWrong) return void this.violations.push(isWrong);
         if (!lead.sockets.has(client)) return;
+        const now = this.#now();
+        while (heard[0]! <= now - EVENTS_MS) heard.shift();
+        if (heard.push(now) > MAX_EVENTS) return void this.ignored.push(frame as Json);
         const { event, data } = frame as { event: string; data: Json };
         if (event === "presence.heartbeat") lead.heartbeats.push({ ...data, at: this.#now() });
         if (event === "message.delivered") this.#move(lead, "visitor", "delivered", data.through_message_id as string);
@@ -248,15 +258,21 @@ export class FakeApi {
   end(lead: FakeLead, code: "CONVERSATION_EXPIRED" | "CONVERSATION_REVOKED"): void {
     lead.over = code;
     this.signal(lead, { event: "conversation.revoked", data: { code } });
-    this.disconnect(lead);
+    for (const client of [...lead.sockets]) this.#close(lead, client);
   }
 
   /** Every connection breaks, as in a deployment. */
   disconnect(lead: FakeLead): void {
     for (const client of [...lead.sockets]) {
       lead.sockets.delete(client);
-      client.closed();
+      client.closed(false);
     }
+  }
+
+  /** The API ends one connection itself. */
+  #close(lead: FakeLead, client: SocketClient): void {
+    lead.sockets.delete(client);
+    client.closed(true);
   }
 
   /** Event cursors of now are too old from here on. */

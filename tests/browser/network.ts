@@ -111,8 +111,8 @@ export class Network {
         const send = (text: string) => (server ? socket.send(text) : inbox.push(text));
         const result = this.api.connect(JSON.parse(data!), origin, {
           frame: (frame) => send(`42/webchat,${JSON.stringify([frame.event, frame])}`),
-          closed: () => {
-            socket.send("41/webchat,");
+          closed: (byServer) => {
+            if (byServer) socket.send("41/webchat,");
             cut();
           },
         });
