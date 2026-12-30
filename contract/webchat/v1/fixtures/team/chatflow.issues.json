@@ -69,5 +69,30 @@
         }
       ]
     }
+  },
+  "linked_flow_with_names": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "chatflow_id": 501,
+      "platform": "WEBCHAT",
+      "compatible": false,
+      "issues": [
+        {
+          "step_id": "stp_7",
+          "step_type": 106,
+          "code": "LINKED_CHATFLOW_INCOMPATIBLE",
+          "cause": "STEP_NOT_SUPPORTED",
+          "field": null,
+          "blocking": true,
+          "replacements": [110],
+          "chatflow_id": 502,
+          "chatflow_name": "Opening hours",
+          "parent_chatflow_id": 501,
+          "parent_chatflow_name": "Welcome"
+        }
+      ]
+    }
   }
 }

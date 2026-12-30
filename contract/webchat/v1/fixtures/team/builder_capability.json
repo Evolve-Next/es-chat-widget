@@ -423,6 +423,439 @@
         "row_description": 72,
         "text": 4096,
         "interactive_body": 1024,
+        "header_text": 60,
+        "footer_text": 60,
+        "list_button": 20,
+        "link_button": 20,
+        "caption": 1024,
+        "csat_options": 5
+      }
+    }
+  },
+  "older_api_without_new_limits": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "platform": "WEBCHAT",
+      "steps": [
+        {
+          "type": 100,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 101,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 102,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 103,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 104,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 105,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 107,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 108,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 109,
+          "supported": true,
+          "reason": null,
+          "sub_codes": [
+            {
+              "sub_code": "qrCode",
+              "supported": false,
+              "reason": "OTHER_CHANNEL_ONLY",
+              "replacements": []
+            }
+          ]
+        },
+        {
+          "type": 110,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 111,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 112,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 113,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 114,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 115,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 116,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 117,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 118,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 119,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 120,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 121,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 122,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 123,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 127,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 130,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 131,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 136,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 138,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 140,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 141,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 151,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 159,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 162,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 163,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 164,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 165,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 166,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 167,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 300,
+          "supported": true,
+          "reason": null
+        },
+        {
+          "type": 106,
+          "supported": false,
+          "reason": "WHATSAPP_TEMPLATE",
+          "replacements": [110]
+        },
+        {
+          "type": 129,
+          "supported": false,
+          "reason": "WHATSAPP_TEMPLATE",
+          "replacements": []
+        },
+        {
+          "type": 137,
+          "supported": false,
+          "reason": "WHATSAPP_FLOW",
+          "replacements": [101]
+        },
+        {
+          "type": 168,
+          "supported": false,
+          "reason": "WHATSAPP_FLOW",
+          "replacements": []
+        },
+        {
+          "type": 124,
+          "supported": false,
+          "reason": "CATALOGUE",
+          "replacements": [140]
+        },
+        {
+          "type": 126,
+          "supported": false,
+          "reason": "CATALOGUE",
+          "replacements": [140]
+        },
+        {
+          "type": 139,
+          "supported": false,
+          "reason": "PAYMENT",
+          "replacements": [140]
+        },
+        {
+          "type": 157,
+          "supported": false,
+          "reason": "CAMPAIGN_OR_SEQUENCE",
+          "replacements": []
+        },
+        {
+          "type": 158,
+          "supported": false,
+          "reason": "CALL",
+          "replacements": []
+        },
+        {
+          "type": 132,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 160,
+          "supported": false,
+          "reason": "NOT_AVAILABLE",
+          "replacements": []
+        },
+        {
+          "type": 161,
+          "supported": false,
+          "reason": "NOT_AVAILABLE",
+          "replacements": []
+        },
+        {
+          "type": 169,
+          "supported": false,
+          "reason": "NOT_AVAILABLE",
+          "replacements": []
+        },
+        {
+          "type": 172,
+          "supported": false,
+          "reason": "NOT_AVAILABLE",
+          "replacements": []
+        },
+        {
+          "type": 133,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 134,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 135,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 147,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 148,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 149,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 150,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 153,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 156,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 142,
+          "supported": false,
+          "reason": "CATALOGUE",
+          "replacements": []
+        },
+        {
+          "type": 144,
+          "supported": false,
+          "reason": "CATALOGUE",
+          "replacements": []
+        },
+        {
+          "type": 145,
+          "supported": false,
+          "reason": "CATALOGUE",
+          "replacements": []
+        },
+        {
+          "type": 146,
+          "supported": false,
+          "reason": "CATALOGUE",
+          "replacements": []
+        },
+        {
+          "type": 152,
+          "supported": false,
+          "reason": "CATALOGUE",
+          "replacements": []
+        },
+        {
+          "type": 143,
+          "supported": false,
+          "reason": "PAYMENT",
+          "replacements": []
+        },
+        {
+          "type": 155,
+          "supported": false,
+          "reason": "PAYMENT",
+          "replacements": []
+        },
+        {
+          "type": 171,
+          "supported": false,
+          "reason": "PAYMENT",
+          "replacements": []
+        },
+        {
+          "type": 200,
+          "supported": false,
+          "reason": "OTHER_CHANNEL_ONLY",
+          "replacements": [110]
+        },
+        {
+          "type": 202,
+          "supported": false,
+          "reason": "OTHER_CHANNEL_ONLY",
+          "replacements": [110]
+        },
+        {
+          "type": 301,
+          "supported": false,
+          "reason": "OTHER_CHANNEL_ONLY",
+          "replacements": []
+        }
+      ],
+      "limits": {
+        "buttons": 3,
+        "button_title": 20,
+        "list_rows_total": 10,
+        "section_title": 20,
+        "row_title": 24,
+        "row_description": 72,
+        "text": 4096,
+        "interactive_body": 1024,
         "caption": 1024,
         "csat_options": 5
       }

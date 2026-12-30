@@ -132,13 +132,13 @@
       }
     }
   ],
-  "success_with_text_as_id": [
+  "success_with_public_id_as_id": [
     null,
     {
       "status": 201,
       "success": true,
       "payload": {
-        "id": "9002",
+        "id": "msg_b001",
         "lead_id": 72,
         "message_id": "msg_b001",
         "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",

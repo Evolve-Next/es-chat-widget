@@ -42,7 +42,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 4096,
-      "description": "Lengths count Unicode code points, everywhere in this contract."
+      "description": "Lengths count Unicode code points, everywhere in this contract. A Visitor text of only spaces gets VALIDATION_FAILED."
     },
     "Caption": {
       "type": "string",
@@ -1376,7 +1376,8 @@
                   },
                   "minItems": 0,
                   "maxItems": 4,
-                  "uniqueItems": true
+                  "uniqueItems": true,
+                  "description": "Different also without regard to upper and lower case."
                 }
               }
             },
@@ -1790,7 +1791,8 @@
               "$ref": "#/$defs/PublicId"
             },
             "upload_url": {
-              "$ref": "#/$defs/HttpsUrl"
+              "$ref": "#/$defs/HttpsUrl",
+              "description": "HTTPS always. Only an API in development or test, without a bucket, gives `http://127.0.0.1:<port>/…`; a check against this schema then leaves this field out."
             },
             "method": {
               "const": "PUT"
@@ -2390,7 +2392,7 @@
       }
     },
     "SocketServerEvent": {
-      "description": "Socket.IO event name = `event`; its one argument is this whole object. Transient events have no sequence.",
+      "description": "Socket.IO event name = `event`; its one argument is this whole object. Transient events have no sequence. The end of a socket: after `conversation.revoked` access ended, do not connect again. \"io server disconnect\" without it: the place went to a newer tab (at most 5 sockets for each conversation) or a frame was over 16 KB; do not connect again by yourself, use GET /events, and connect when the Visitor comes back to this tab. A closed transport: a deploy or the network, reconnect with the waits of the live delivery decision. More than 20 events in 10 seconds from one socket are ignored without an answer.",
       "type": "object",
       "required": ["event", "data"],
       "properties": {
@@ -2659,7 +2661,7 @@
     },
     "SocketConnectError": {
       "type": "object",
-      "description": "The Socket.IO `connect_error`. Only SERVICE_UNAVAILABLE, or an error without `data.code`, may reconnect.",
+      "description": "The Socket.IO `connect_error`. Only SERVICE_UNAVAILABLE, or an error without `data.code`, may reconnect. SERVICE_UNAVAILABLE with `retry_after` can mean too many sockets for this address or business; HTTP goes on.",
       "required": ["message", "data"],
       "properties": {
         "message": {
@@ -3339,8 +3341,10 @@
             "SUPERBOT_NOT_ELIGIBLE",
             "SUPERBOT_NOT_CONFIGURED",
             "SUPERBOT_UNSUPPORTED",
-            "SUPERBOT_UNVERIFIED"
-          ]
+            "SUPERBOT_UNVERIFIED",
+            "BOT_CHECK_UNAVAILABLE"
+          ],
+          "description": "BOT_CHECK_UNAVAILABLE: EasySocial has not set up the bot check, so the business cannot fix it. Show “Please contact support.” Show the same for a code that the client does not know."
         },
         "field": {
           "type": ["string", "null"],
@@ -3535,7 +3539,8 @@
               },
               "minItems": 0,
               "maxItems": 4,
-              "uniqueItems": true
+              "uniqueItems": true,
+              "description": "Different also without regard to upper and lower case."
             }
           }
         },
@@ -3707,7 +3712,8 @@
               },
               "minItems": 0,
               "maxItems": 4,
-              "uniqueItems": true
+              "uniqueItems": true,
+              "description": "Different also without regard to upper and lower case."
             }
           }
         },
@@ -3866,6 +3872,19 @@
           "type": "integer",
           "minimum": 1,
           "description": "The live flow that the save would break."
+        },
+        "cause": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Only with LINKED_CHATFLOW_INCOMPATIBLE: the code of the issue in the linked flow."
+        },
+        "chatflow_name": {
+          "type": "string",
+          "description": "Name of `chatflow_id`."
+        },
+        "parent_chatflow_name": {
+          "type": "string",
+          "description": "Name of `parent_chatflow_id`."
         }
       }
     },
@@ -4121,8 +4140,25 @@
                 "csat_options": {
                   "type": "integer",
                   "minimum": 1
+                },
+                "header_text": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "footer_text": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "list_button": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "link_button": {
+                  "type": "integer",
+                  "minimum": 1
                 }
-              }
+              },
+              "description": "A limit that is absent comes from an older API: use `limits.json`."
             }
           }
         }
@@ -4354,7 +4390,7 @@
     },
     "LeadRow": {
       "type": "object",
-      "description": "The fields of an existing Lead row that this contract uses. `platform` is on every Lead.",
+      "description": "The fields of an existing Lead row that this contract uses. `platform` is on every Lead. An older API leaves it out of list rows: such a row is not loaded yet, so read the detail before you choose a channel. Only a loaded Lead without `platform` is an unsupported channel.",
       "required": ["id", "platform", "contact_number"],
       "properties": {
         "id": {
@@ -4902,8 +4938,7 @@
       "required": ["id", "lead_id", "message_id", "sent_by", "platform", "status", "created_at"],
       "properties": {
         "id": {
-          "type": "integer",
-          "minimum": 1
+          "$ref": "#/$defs/MessageRowId"
         },
         "lead_id": {
           "type": "integer",
@@ -5276,8 +5311,7 @@
           "required": ["id", "lead_id", "message_id", "status", "created_at"],
           "properties": {
             "id": {
-              "type": "integer",
-              "minimum": 1
+              "$ref": "#/$defs/MessageRowId"
             },
             "lead_id": {
               "type": "integer",
@@ -5537,7 +5571,7 @@
             "properties": {
               "data": {
                 "type": "object",
-                "description": "Existing event, a new row.",
+                "description": "Existing event, a new row. For a team send it goes to every socket that has the chat open except the sending one: a second device of the same person gets it. A repeat with the same client_message_id sends no second one.",
                 "required": ["leadId", "data"],
                 "properties": {
                   "leadId": {
@@ -5569,7 +5603,7 @@
             "properties": {
               "data": {
                 "type": "object",
-                "description": "Existing event, a change of a row: status Sent, Delivered or Read, or a reaction.",
+                "description": "Existing event, a change of a row: status Sent, Delivered or Read, or a reaction. For a team send it goes to every socket that has the chat open, also the sending one. It can come before the acknowledgement. Match by client_message_id, then by id.",
                 "required": ["leadId", "type", "data"],
                 "properties": {
                   "leadId": {
@@ -5585,8 +5619,7 @@
                     "required": ["id"],
                     "properties": {
                       "id": {
-                        "type": "integer",
-                        "minimum": 1
+                        "$ref": "#/$defs/MessageRowId"
                       },
                       "status": {
                         "type": "string"
@@ -5596,11 +5629,16 @@
                       },
                       "message_id": {
                         "$ref": "#/$defs/PublicId"
+                      },
+                      "client_message_id": {
+                        "$ref": "#/$defs/ClientId",
+                        "description": "Of a team send that had one."
                       }
                     }
                   },
                   "lastId": {
-                    "type": ["integer", "string"]
+                    "type": ["integer", "string"],
+                    "description": "The local number from the send. It means something only on the socket that sent: on another device it can equal another row."
                   }
                 }
               }
@@ -5925,7 +5963,7 @@
     },
     "ExcludedCount": {
       "type": "object",
-      "description": "Added to the answers of campaign, broadcast, sequence and bulk template previews and sends.",
+      "description": "Part of `payload` in the answers of campaign, broadcast, sequence and bulk template previews and sends: `payload.web_chat_excluded_count`. Absent: not counted, so show nothing.",
       "required": ["web_chat_excluded_count"],
       "properties": {
         "web_chat_excluded_count": {
@@ -5936,7 +5974,7 @@
     },
     "LeadFilter": {
       "type": "object",
-      "description": "Messaging channel, apart from the acquisition source. In the existing `filter` of Lead lists, segments and exports.",
+      "description": "Messaging channel, apart from the acquisition source. In the existing `filter` of Lead lists, bulk actions and exports. Send it with the bulk action too, not only with the list. A saved segment uses SegmentPlatformCondition.",
       "required": ["filter"],
       "properties": {
         "filter": {
@@ -5953,6 +5991,30 @@
               "uniqueItems": true
             }
           }
+        }
+      }
+    },
+    "SegmentPlatformCondition": {
+      "type": "object",
+      "description": "One of the `definitions` of a segment, next to the existing types. It joins the others with AND. Keep a condition of an unknown type when you save: without it the segment gets larger.",
+      "required": ["type", "evaluation", "platforms"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "platform"
+        },
+        "evaluation": {
+          "type": "string",
+          "enum": ["include", "exclude"]
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+          },
+          "minItems": 1,
+          "uniqueItems": true
         }
       }
     },
@@ -6633,6 +6695,12 @@
       "additionalProperties": {
         "type": ["integer", "array"]
       }
+    },
+    "MessageRowId": {
+      "type": ["integer", "string"],
+      "minimum": 1,
+      "pattern": "^[1-9][0-9]*$",
+      "description": "The internal ID of a message. Every channel sends it as text today (`\"9001\"`), because it is a 64-bit number. Compare IDs as text."
     }
   }
 }

@@ -276,5 +276,19 @@
       "code": "SUPERBOT_UNAVAILABLE",
       "reason": "SUSPENDED_FOR_BUSINESS"
     }
+  },
+  "ACTIVATION_REFUSED_bot_check_not_set_up": {
+    "status": 422,
+    "success": false,
+    "message": "Activation refused.",
+    "payload": {
+      "code": "ACTIVATION_REFUSED",
+      "issues": [
+        {
+          "code": "BOT_CHECK_UNAVAILABLE",
+          "field": null
+        }
+      ]
+    }
   }
 }

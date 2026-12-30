@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "EasySocial Web chat",
-    "version": "1.5.0",
-    "description": "Visitor API, team API and the internal file route of Web chat. Everything that is not HTTP is in `schemas.json`: sockets, inbox events, agents.\n\nVisitor API: `X-Widget-Key` and the browser's `Origin` on every call; the secret on every conversation call. An unknown or rotated key gives CHANNEL_DISABLED. Preflight succeeds for any origin and allows `Authorization, X-Widget-Key, Content-Type, Range`: it carries no key, so it cannot be refused per business. Every answer of the API, refusals included, has `Access-Control-Allow-Origin: <origin>` and `Vary: Origin`, no `Access-Control-Allow-Credentials`, and exposes `Retry-After, Content-Range, Accept-Ranges, Content-Length, Content-Disposition`. So the widget can read `payload.code` of ORIGIN_NOT_ALLOWED. The origin check itself still answers 403. An answer without these headers did not come from the API: treat it as a network error. A replay is answered before any limit.\n\nVisitor socket: namespace `/webchat`, path `/socket.io`, Socket.IO 4, websocket then polling, auth `SocketAuth`.\n\nValues: `platform` is uppercase on output, except in `LeadQueue`, which stays lowercase as today; inputs take any case; clients treat an unknown value as an unsupported channel. Lengths count Unicode code points (`limits.json`).\n\nUntil the API opens the channel, the request validators refuse `platform: WEBCHAT` with 422, without `payload.code`: create and search chatflows, a chatflow or template by tag, `chatbots/update-status`, the Superbot platforms and `leads/disengage/{id}`. The body is `TeamFrameworkError`, only `leads/disengage/{id}` answers `TeamFieldMessagesError`. `chatflow/make-default/{id}`, `chatflow/{id}/duplicate`, `chatbots/setting`, the chatflow list and the template list answer 403 WEB_CHAT_UNAVAILABLE instead. The capability read is absent or off then, so a client does not call them for Web chat.\n\n`platform=WEBCHAT` on `chatbots/setting`, the chatflow list and the template list: 403 WEB_CHAT_UNAVAILABLE while the reason is NOT_RELEASED or NOT_IN_BETA. With PLAN_NOT_ELIGIBLE or SUSPENDED_* they answer as if Web chat were on, so that a business can open its settings.\n\nExisting team reads that change:\n- Each Lead has `web_chat` (`LeadWebChat`); payloads with only a name and number (search results, follow-ups, escalations, push) get `visitor_code`. Lead search matches the code.\n- `is_chat_initiated` is true for a Web chat Lead, and `handler` does not fall back to chatbot after 24 hours: installed apps would hide the composer.\n- The takeover call `leads/disengage/{id}` needs `platform=WEBCHAT`: without it the API looks at the WhatsApp chatbot.\n- `filter.platforms` (`LeadFilter`), `webchat_sessions` (`UtilizationPoint`), a WEBCHAT row with `state` in platform-details (`PlatformDetailRow`), `web_chat_excluded_count` (`ExcludedCount`).\n- Chatflow list, search and templates take `platform=WEBCHAT`; templates can be an empty list.\n- `chatbots/update-status` without `platform` never changes the Web chat mode.\n- The integration with the slug `website-widget` is named “WhatsApp Widget”.\n- On a Web chat Lead, a contact_number write gives CONTACT_NUMBER_NOT_ALLOWED and outreach gives WEB_CHAT_OUTREACH_NOT_ALLOWED.\n- mark-read, bulk read and mark-unread never change a Visitor receipt."
+    "version": "1.9.0",
+    "description": "Visitor API, team API and the internal file route of Web chat. Everything that is not HTTP is in `schemas.json`: sockets, inbox events, agents.\n\nVisitor API: `X-Widget-Key` and the browser's `Origin` on every call; the secret on every conversation call. An unknown or rotated key gives CHANNEL_DISABLED. Preflight succeeds for any origin and allows `Authorization, X-Widget-Key, Content-Type, Range`: it carries no key, so it cannot be refused per business. Every answer of the API, refusals included, has `Access-Control-Allow-Origin: <origin>` and `Vary: Origin`, no `Access-Control-Allow-Credentials`, and exposes `Retry-After, Content-Range, Accept-Ranges, Content-Length, Content-Disposition`. So the widget can read `payload.code` of ORIGIN_NOT_ALLOWED. The origin check itself still answers 403. An answer without these headers did not come from the API: treat it as a network error. A replay is answered before any limit.\n\nVisitor socket: namespace `/webchat`, path `/socket.io`, Socket.IO 4, websocket then polling, auth `SocketAuth`.\n\nValues: `platform` is uppercase on output, except in `LeadQueue`, which stays lowercase as today; inputs take any case; clients treat an unknown value as an unsupported channel. Lengths count Unicode code points (`limits.json`).\n\nUntil the API opens the channel, the request validators refuse `platform: WEBCHAT` with 422, without `payload.code`: create and search chatflows, a chatflow or template by tag, `chatbots/update-status`, the Superbot platforms and `leads/disengage/{id}`. The body is `TeamFrameworkError`, only `leads/disengage/{id}` answers `TeamFieldMessagesError`. `chatflow/make-default/{id}`, `chatflow/{id}/duplicate`, `chatbots/setting`, the chatflow list and the template list answer 403 WEB_CHAT_UNAVAILABLE instead. The capability read is absent or off then, so a client does not call them for Web chat.\n\n`platform=WEBCHAT` on `chatbots/setting`, the chatflow list and the template list: 403 WEB_CHAT_UNAVAILABLE while the reason is NOT_RELEASED or NOT_IN_BETA. With PLAN_NOT_ELIGIBLE or SUSPENDED_* they answer as if Web chat were on, so that a business can open its settings.\n\nExisting team reads that change:\n- Each Lead has `web_chat` (`LeadWebChat`); payloads with only a name and number (search results, follow-ups, escalations, push) get `visitor_code`. Lead search matches the code.\n- `is_chat_initiated` is true for a Web chat Lead, and `handler` does not fall back to chatbot after 24 hours: installed apps would hide the composer.\n- The takeover call `leads/disengage/{id}` needs `platform=WEBCHAT`: without it the API looks at the WhatsApp chatbot.\n- `[given_number]` works in chatflow texts, conditions and webhooks of Web chat wherever `[contact_number]` works on other channels; it is empty without a Given number.\n- `filter.platforms` (`LeadFilter`), the segment condition `platform` (`SegmentPlatformCondition`), `webchat_sessions` (`UtilizationPoint`), a WEBCHAT row with `state` in platform-details (`PlatformDetailRow`), `web_chat_excluded_count` (`ExcludedCount`).\n- Chatflow list, search and templates take `platform=WEBCHAT`; templates can be an empty list.\n- `chatbots/update-status` without `platform` never changes the Web chat mode.\n- The integration with the slug `website-widget` is named “WhatsApp Widget”.\n- On a Web chat Lead, a contact_number write gives CONTACT_NUMBER_NOT_ALLOWED and outreach gives WEB_CHAT_OUTREACH_NOT_ALLOWED.\n- mark-read, bulk read and mark-unread never change a Visitor receipt."
   },
   "servers": [
     {
@@ -983,7 +983,7 @@
         "operationId": "createUpload",
         "tags": ["Visitor"],
         "summary": "Reserve space and get a write grant",
-        "description": "Needs an accepted text message first. The same client_upload_id reserves once. Every file limit answers UPLOAD_RATE_LIMITED; full storage answers UPLOAD_UNAVAILABLE. Only uploads in the state `pending` count for the two at once. A replay gives the same upload and address, also after it expired: then use a new client_upload_id. `retry_after` always comes with UPLOAD_RATE_LIMITED, for a daily limit until midnight of the business. The storage allows the PUT from any origin with the two headers; a refused PUT can be unreadable, so ask GET /uploads/{uploadId} before a repeat.",
+        "description": "Needs an accepted text message first. The same client_upload_id reserves once. Every file limit answers UPLOAD_RATE_LIMITED; full storage answers UPLOAD_UNAVAILABLE. Only uploads in the state `pending` count for the two at once. A replay gives the same upload and address, also after it expired: then use a new client_upload_id. `retry_after` always comes with UPLOAD_RATE_LIMITED, for a daily limit until midnight of the business. The storage allows the PUT from any origin with the two headers; a refused PUT can be unreadable, so ask GET /uploads/{uploadId} before a repeat. An image must also keep to `image_jpeg_scans`, `image_pixels` (all frames together) and `image_side` of limits.json; the processing finds it, so the upload ends as `rejected`. Superbot may not see a PNG, WebP, GIF or progressive JPEG above 25 million pixels; the Visitor and the team do.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1112,7 +1112,7 @@
             }
           },
           "503": {
-            "description": "SERVICE_UNAVAILABLE, UPLOAD_UNAVAILABLE",
+            "description": "SERVICE_UNAVAILABLE, UPLOAD_UNAVAILABLE, CHAT_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -1137,7 +1137,8 @@
           "VALIDATION_FAILED",
           "MESSAGE_ID_CONFLICT",
           "UPLOAD_RATE_LIMITED",
-          "UPLOAD_UNAVAILABLE"
+          "UPLOAD_UNAVAILABLE",
+          "CHAT_UNAVAILABLE"
         ]
       }
     },
@@ -1234,7 +1235,7 @@
             }
           },
           "503": {
-            "description": "SERVICE_UNAVAILABLE, UPLOAD_UNAVAILABLE",
+            "description": "SERVICE_UNAVAILABLE, UPLOAD_UNAVAILABLE, CHAT_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -1255,7 +1256,8 @@
           "CONVERSATION_REVOKED",
           "FILE_NOT_FOUND",
           "UPLOADS_DISABLED",
-          "UPLOAD_UNAVAILABLE"
+          "UPLOAD_UNAVAILABLE",
+          "CHAT_UNAVAILABLE"
         ],
         "description": "Idempotent: 202 with the current state, in every state. `pending` while the object is not in the storage."
       }
@@ -2898,6 +2900,66 @@
           "WEB_CHAT_NOT_CONFIGURED",
           "ACTIVATION_REFUSED",
           "SUPERBOT_UNAVAILABLE"
+        ]
+      }
+    },
+    "/api/v1/chatbots/{chatbotId}": {
+      "put": {
+        "operationId": "updateChatbotSettings",
+        "tags": ["Existing routes"],
+        "summary": "Reminders, reset keyword and session settings",
+        "description": "Works for the Web chat chatbot, with the body of today. Only for that chatbot the permission is checked. WEB_CHAT_UNAVAILABLE also during a suspension. A new Web chat chatbot has mode OFF and `auto_reminder.status` false. `meta.trigger_sequence_on_reset` has no effect on Web chat. An ID of another business changes nothing.",
+        "x-permission": "business_settings.manage_chatflows",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "As today."
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "As today."
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE"],
+        "parameters": [
+          {
+            "name": "chatbotId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
         ]
       }
     },
