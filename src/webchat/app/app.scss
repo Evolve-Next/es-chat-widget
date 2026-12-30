@@ -322,14 +322,14 @@ time,
   gap: 12px;
 }
 
-.messages {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+// Blocks, not one flex box with a gap: that would measure every message again for each new one
+.messages:empty {
+  display: none;
+}
 
-  &:empty {
-    display: none;
-  }
+.group + .group,
+.message + .message {
+  margin-top: 10px;
 }
 
 .message {

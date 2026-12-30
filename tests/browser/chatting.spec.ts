@@ -487,7 +487,7 @@ test("2,000 messages: a new one, typing and a key press stay quick, and no other
     tick();
     const drawn: string[] = ((window as unknown as { drawn: string[] }).drawn = []);
     const list = document.querySelector("es-webchat")!.shadowRoot!.querySelector(".messages")!;
-    const old = new Set(list.children);
+    const old = new Set(list.querySelectorAll(".message"));
     new MutationObserver((all) => {
       for (const { target } of all) {
         const row = (target instanceof Element ? target : target.parentElement)?.closest(".message");
