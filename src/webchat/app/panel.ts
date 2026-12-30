@@ -1,7 +1,7 @@
 import { h, icon } from "../../core/dom";
 import { WHATSAPP_PATH } from "../../core/icons";
 import type { WebChatFrame, WebChatPanel } from "../app-interface";
-import { paint } from "../colour";
+import { contrast, paint } from "../colour";
 import type { ChatItem, Conversation, ConversationState } from "../conversation";
 import { CHAT_PATH, CLOSE_PATH, DOWN_PATH } from "../icons";
 import type { WebChatSettings } from "../settings";
@@ -210,14 +210,18 @@ export const mountPanel = (
   const primary = paint(settings.primaryColor, DEFAULT_SETTINGS.primaryColor);
   const bubble = paint(settings.businessBubbleColor, DEFAULT_SETTINGS.businessBubbleColor);
   const own = paint(settings.visitorBubbleColor, DEFAULT_SETTINGS.primaryColor);
+  /** A bubble that nearly has the colour of the panel gets a thin line around it. */
+  const edge = (background: string) => (contrast(background, "#ffffff") < 1.1 ? "#d1d5db" : "transparent");
   for (const [name, value] of Object.entries({
     "--primary": primary.background,
     "--on-primary": primary.text,
     "--accent": primary.onWhite,
     "--bubble": bubble.background,
     "--on-bubble": bubble.text,
+    "--bubble-line": edge(bubble.background),
     "--own": own.background,
     "--on-own": own.text,
+    "--own-line": edge(own.background),
   })) {
     panel.style.setProperty(name, value);
   }

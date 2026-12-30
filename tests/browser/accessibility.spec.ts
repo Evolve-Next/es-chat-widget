@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import { contrast } from "../../src/webchat/colour.ts";
 import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
 import type { PageOptions } from "./harness.ts";
-import { chat, embedCode, findings, focused, html, newNetwork, SITE, visit } from "./harness.ts";
+import { chat, embedCode, findings, focused, html, newNetwork, SITE, startChat, visit } from "./harness.ts";
 
 /** The Visitor API of a business that takes no messages now. */
 const unavailableNow = () => {
@@ -398,3 +398,44 @@ test.describe("focus", () => {
     await expect(page.locator("#outer")).toHaveValue("my name", { timeout: 2000 });
   });
 });
+
+test("the labels of the menu start at the same place, with and without an icon", async ({ page }) => {
+  const { network } = await visit(page);
+  const { menuButton, menu } = await startChat(page, network);
+  await menuButton.click();
+  const starts = await menu.evaluate((list) =>
+    [...list.querySelectorAll(".menu-item > span:first-of-type")].map((label) => label.getBoundingClientRect().x),
+  );
+  expect(starts).toHaveLength(4);
+  expect(new Set(starts.map(Math.round)).size).toBe(1);
+  // Each on one line
+  for (const item of await menu.locator(".menu-item").all()) expect((await item.boundingBox())!.height).toBe(44);
+});
+
+for (const [side, field] of [
+  ["business", "business_bubble_color"],
+  ["visitor", "visitor_bubble_color"],
+] as const) {
+  test(`a bubble of the ${side} in the colour of the panel still has an edge`, async ({ page }) => {
+    const settings = {
+      ...wireFixtures.default,
+      appearance: { ...wireFixtures.default.appearance, [field]: "#FFFFFF" },
+    };
+    const { network } = await visit(page, { settings });
+    const { host, sent } = await startChat(page, network);
+    const bubble = side === "business" ? host.locator("#welcome") : sent.locator(".bubble");
+    const edge = await bubble.evaluate((element) => {
+      const { borderTopColor, backgroundColor, boxShadow } = getComputedStyle(element);
+      return { borderTopColor, backgroundColor, boxShadow };
+    });
+    expect(edge.backgroundColor).toBe("rgb(255, 255, 255)");
+    expect(edge).not.toEqual({
+      borderTopColor: "rgba(0, 0, 0, 0)",
+      backgroundColor: "rgb(255, 255, 255)",
+      boxShadow: "none",
+    });
+    // And one with a colour of its own needs none
+    const other = side === "business" ? sent.locator(".bubble") : host.locator("#welcome");
+    await expect(other).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+  });
+}

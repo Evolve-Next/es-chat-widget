@@ -554,6 +554,19 @@ describe("the menu", () => {
     expect(items[1]!.getAttribute("aria-checked")).toBe("false");
   });
 
+  it("sound is allowed by the first message", async () => {
+    const first = await show({});
+    expect(first.sound.allow).not.toHaveBeenCalled();
+    first.type("Hello");
+    first.submit();
+    expect(first.sound.allow).toHaveBeenCalledOnce();
+  });
+
+  it("sound is allowed when the Visitor opens a chat that is there already", async () => {
+    const { sound } = await show({ phase: "active" });
+    expect(sound.allow).toHaveBeenCalledOnce();
+  });
+
   it("asks before it starts a new chat", async () => {
     const { all, find, button } = await show({ phase: "active", items: [sampleItem("visitor", "Hello")] });
     all(".menu-item")[0]!.click();

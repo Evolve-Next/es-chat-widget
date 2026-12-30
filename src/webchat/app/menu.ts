@@ -16,6 +16,10 @@ export interface Menu {
 /** The header's menu: a button that opens a list of links and actions, by mouse or by keyboard (ARIA menu button pattern). */
 export const createMenu = (items: HTMLElement[]): Menu => {
   const list = h("div", { className: "menu", attrs: { id: "menu", role: "menu", "aria-label": APP_TEXT.menu } }, items);
+  list.classList.toggle(
+    "with-icons",
+    items.some((item) => item.querySelector("svg")),
+  );
   list.hidden = true;
   const button = h(
     "button",
