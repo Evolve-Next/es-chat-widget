@@ -68,6 +68,7 @@ export class World {
   api = new FakeApi({ now: this.clock.now, keys: [KEY], origins: [ORIGIN] });
   storage = new Map<string, string>();
   tabs: Tab[] = [];
+  tabsMade = 0;
   /** Web sockets and long-polling both fail when false. */
   socketsWork = true;
   /** The API is unreachable for everybody when false. */
@@ -127,6 +128,8 @@ export class Tab {
   current: VisitorContext = { page_url: "https://example.com/products/chair", page_title: "Office Chair" };
   challenges: string[] = [];
 
+  /** Makes this tab's random numbers its own. */
+  #number: number;
   #world: World;
   #options: TabOptions;
   /** Rises with each page load: what an older page still had under way reaches nobody. */
@@ -140,6 +143,7 @@ export class Tab {
 
   constructor(world: World, options: TabOptions) {
     this.#world = world;
+    this.#number = ++world.tabsMade;
     this.#options = options;
     this.landing = options.landing ?? { page_url: "https://example.com/pricing", page_title: "Plans and Pricing" };
     this.#load();
@@ -259,7 +263,7 @@ export class Tab {
       clock: { now: world.clock.now, after: (ms, run) => this.#later(ms, run) },
       random: world.random,
       randomBytes: (count) => {
-        const next = seeded((this.#page + 1) * 7919 + world.tabs.length * 104_729 + ++bytes * 31 + world.clock.time);
+        const next = seeded((this.#page + 1) * 7919 + this.#number * 104_729 + ++bytes * 31 + world.clock.time);
         return Uint8Array.from({ length: count }, () => Math.floor(next() * 256));
       },
       storage:

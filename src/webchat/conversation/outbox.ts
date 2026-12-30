@@ -85,7 +85,7 @@ export class Outbox {
       failure: null,
       resumes: false,
       owner: this.#tab,
-      leaseUntil: 0,
+      leaseUntil: this.#ports.clock.now() + LEASE_MS,
       accepted: null,
     };
     this.sends.push(send);
@@ -187,6 +187,7 @@ export class Outbox {
     send.failure = null;
     send.resumes = false;
     send.owner = this.#tab;
+    send.leaseUntil = this.#ports.clock.now() + LEASE_MS;
     this.#save(send);
     this.#host.changed();
   }
