@@ -55,8 +55,9 @@ export const mountPanel = (frame: WebChatFrame, settings: WebChatSettings, actio
     [icon(CLOSE_PATH, "0 0 24 24", "currentColor")],
   );
   closeButton.addEventListener("click", () => frame.requestClose());
+  // No <header>: outside an article or section that is a landmark of the whole page
   const header = h(
-    "header",
+    "div",
     { className: "header" },
     present([
       avatar,

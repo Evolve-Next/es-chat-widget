@@ -28,6 +28,8 @@ export interface Host {
 export const createHost = (content: HTMLElement, doc: Document = document): Host => {
   const element = doc.createElement("es-webchat");
   for (const [name, value] of Object.entries(HOST_STYLE)) element.style.setProperty(name, value, "important");
+  // Text spacing must stay adjustable for the reader (WCAG 1.4.12); `.frame` resets what the page would pass on
+  for (const name of ["letter-spacing", "word-spacing", "line-height"]) element.style.removeProperty(name);
   const shadow = element.attachShadow({ mode: "open" });
   shadow.append(content);
 
