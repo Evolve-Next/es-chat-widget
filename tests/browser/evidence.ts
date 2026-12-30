@@ -39,7 +39,7 @@ const shots: Record<string, Shot> = {
   "02-open": { act: open },
   "03-menu": { act: async (parts) => (await open(parts), parts.menuButton.click()) },
   "04-unavailable": { act: refuse },
-  "05-left-side": { page: { settings: "left" }, act: open },
+  "05-left-side": { page: { settings: "full" }, act: open },
   "06-rtl": { page: { settings: "arabic", html: { attributes: 'dir="rtl"' } }, act: open },
   "07-hostile-css": { page: { html: { css: HOSTILE_CSS } }, act: open },
   "08-phone-open": { context: PHONE, act: open },
@@ -65,8 +65,8 @@ const shots: Record<string, Shot> = {
   },
   "16-light-brand-colour": { page: { settings: "light-colour" }, act: open },
   "17-formatted-welcome": { page: { settings: "formatted" }, act: open },
-  "18-white-label": { page: { settings: "white-label", cdn: "https://cdn.msgmaker.in" }, act: open },
-  "19-business-picture": { page: { settings: "avatar" }, act: open },
+  "18-white-label": { page: { settings: "white_label", cdn: "https://cdn.msgmaker.in" }, act: open },
+  "19-business-picture": { page: { settings: "decision_example" }, act: open },
   "20-forced-colours": { context: { forcedColors: "active" }, act: open },
 };
 const theirs = (page: Page) => page.locator(".es-chat-iconButton");

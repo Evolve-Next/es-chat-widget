@@ -1,12 +1,15 @@
 import type { Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
+import errors from "../../contract/webchat/v1/fixtures/visitor/errors.json" with { type: "json" };
+import oldApi from "../../contract/webchat/v1/fixtures/visitor/old_api.json" with { type: "json" };
+import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
 import { API, CDN, chat, HOSTILE_CSS, SITE, visit } from "./harness.ts";
 
 const SETTINGS = `${API}/api/v1/webchat/settings`;
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "X-Widget-Key" };
-const envelope = (payload: unknown) => ({ status: 200, success: true, message: "success", payload });
+const reply = (answer: { status: number }) => (route: Route) =>
+  route.fulfill({ status: answer.status, headers: cors, json: answer });
 
 for (const [name, cdn] of Object.entries(CDN)) {
   test(`loads from the ${name} host, and app.js only when the chat is opened`, async ({ page }) => {
@@ -80,7 +83,7 @@ test.describe("nothing is kept before the first message", () => {
   });
 
   test("the business picture is the one other request, and waits until the chat is opened", async ({ page }) => {
-    const { requests } = await visit(page, { settings: "avatar" });
+    const { requests } = await visit(page, { settings: "decision_example" });
     await expect(chat(page).launcher).toBeVisible();
     expect(requests).toHaveLength(2);
     await chat(page).launcher.click();
@@ -112,7 +115,7 @@ test("works under a policy that allows only the CDN and the API", async ({ page 
     );
   });
   const csp = `default-src 'none'; script-src ${CDN.easysocial}; connect-src ${API}; style-src 'self'; require-trusted-types-for 'script'`;
-  const { errors } = await visit(page, { csp, settings: "avatar" });
+  const { errors } = await visit(page, { csp, settings: "decision_example" });
   const { launcher, dialog, host } = chat(page);
   await launcher.click();
   await expect(dialog).toBeVisible();
@@ -130,11 +133,12 @@ test("works under a policy that allows only the CDN and the API", async ({ page 
 
 test.describe("when the API does not say yes", () => {
   const answers: Record<string, (route: Route) => Promise<unknown>> = {
-    "403": (route) => route.fulfill({ status: 403, headers: cors, json: { payload: { code: "ORIGIN_NOT_ALLOWED" } } }),
-    "404": (route) => route.fulfill({ status: 404, headers: cors, body: "Not found" }),
+    "an API without Web chat": reply(oldApi.route_not_deployed),
+    ORIGIN_NOT_ALLOWED: reply(errors.ORIGIN_NOT_ALLOWED),
+    CHANNEL_DISABLED: reply(errors.CHANNEL_DISABLED),
+    WIDGET_UPDATE_REQUIRED: reply(errors.WIDGET_UPDATE_REQUIRED),
     garbage: (route) => route.fulfill({ headers: cors, contentType: "text/html", body: "<html>captive portal" }),
     "the wrong JSON": (route) => route.fulfill({ headers: cors, json: [1, 2, 3] }),
-    disabled: (route) => route.fulfill({ headers: cors, json: envelope(wireFixtures.disabled) }),
   };
   for (const [name, api] of Object.entries(answers)) {
     test(`${name}: hides at once and leaves the page alone`, async ({ page }) => {
@@ -150,7 +154,7 @@ test.describe("when the API does not say yes", () => {
 
   for (const [name, api] of Object.entries({
     down: (route: Route) => route.abort("connectionrefused"),
-    "answering 503": (route: Route) => route.fulfill({ status: 503, headers: cors, body: "" }),
+    SERVICE_UNAVAILABLE: reply(errors.SERVICE_UNAVAILABLE),
   })) {
     test(`${name}: retries five times, then hides`, async ({ page }) => {
       await page.clock.install();
@@ -173,7 +177,7 @@ test.describe("when the API does not say yes", () => {
       api: (route, call) =>
         call < 2
           ? route.fulfill({ status: 502, headers: cors, body: "Bad gateway" })
-          : route.fulfill({ headers: cors, json: envelope(wireFixtures.default) }),
+          : reply(answerSettings("default"))(route),
     });
     await expect(chat(page).launcher).toBeVisible();
     expect(errors).toEqual([]);
@@ -184,7 +188,7 @@ test.describe("when the API does not say yes", () => {
     const { errors } = await visit(page, {
       api: async (route) => {
         await new Promise<void>((resolve) => (answer = resolve));
-        await route.fulfill({ headers: cors, json: envelope(wireFixtures.default) });
+        await reply(answerSettings("default"))(route);
       },
     });
     // visit() has waited for the page's load event

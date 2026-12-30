@@ -3,7 +3,8 @@ import type { Locator, Page, Route } from "@playwright/test";
 import { expect } from "@playwright/test";
 
 import { fixtures as whatsappFixtures } from "../../src/dev/fixtures.ts";
-import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
+import type { WireFixtureName } from "../../src/webchat/contract/fixtures.ts";
+import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
 
 export const SITE = "https://shop.example.com/";
 export const CDN = { easysocial: "https://cdn.easysocial.in", msgmaker: "https://cdn.msgmaker.in" };
@@ -24,8 +25,8 @@ const BASE_CSS = `body{font:16px/1.6 Georgia,serif;margin:0;color:#222;backgroun
   main{max-width:640px;padding:16px 32px}`;
 
 export interface PageOptions {
-  /** Which GET /settings payload the API returns, or how it answers instead. */
-  settings?: keyof typeof wireFixtures | Record<string, unknown>;
+  /** Which sample settings the API returns, or how it answers instead. */
+  settings?: WireFixtureName;
   api?: (route: Route, call: number) => Promise<unknown>;
   cdn?: string;
   /** Put the WhatsApp widget on the page too, in this corner. */
@@ -99,8 +100,8 @@ export const visit = async (page: Page, options: PageOptions = {}): Promise<Visi
     }
     if (url.href === SETTINGS_URL) {
       if (options.api) return options.api(route, ++apiCalls);
-      const payload = typeof settings === "string" ? wireFixtures[settings] : settings;
-      return route.fulfill({ headers: cors, json: { status: 200, success: true, message: "success", payload } });
+      const answer = answerSettings(settings);
+      return route.fulfill({ status: answer.status, headers: cors, json: answer });
     }
     if (url.origin === API && url.pathname === "/api/v1/whatsapp-widget/data") {
       const payload = { ...whatsappFixtures[options.whatsapp === "left" ? "left" : "default"], businessLogo: null };

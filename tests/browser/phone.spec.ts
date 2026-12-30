@@ -75,13 +75,14 @@ test("shrinks to the space that the on-screen keyboard leaves", async ({ page })
   await expectBox(dialog, { x: 0, y: 0, ...SIZE });
 });
 
-for (const size of [
-  { width: 780, height: 360 },
-  { width: 320, height: 256 },
-]) {
-  test(`everything stays in reach at ${size.width}×${size.height}`, async ({ page }) => {
+for (const [size, settings] of [
+  [{ width: 780, height: 360 }, "long-text"],
+  [{ width: 320, height: 256 }, "long-text"],
+  [{ width: 320, height: 568 }, "unicode_at_limit"],
+] as const) {
+  test(`${settings}: everything stays in reach at ${size.width}×${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await visit(page, { settings: "long-text" });
+    await visit(page, { settings });
     const { launcher, dialog, field, starters } = chat(page);
     await launcher.tap();
     await expectBox(dialog, { x: 0, y: 0, ...size });
@@ -90,5 +91,9 @@ for (const size of [
     await expect(field).toBeInViewport();
     const overflow = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
     expect(overflow).toBe(0);
+    for (const starter of await starters.all()) {
+      const cut = await starter.evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(cut).toBeLessThanOrEqual(0);
+    }
   });
 }
