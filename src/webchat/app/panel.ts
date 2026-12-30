@@ -7,7 +7,7 @@ import type { WebChatSettings } from "../settings";
 import { DEFAULT_SETTINGS } from "../settings";
 import { APP_TEXT } from "../strings";
 import styles from "./app.scss?inline";
-import { createComposer } from "./composer";
+import { createComposer, isComposing } from "./composer";
 import { formatted } from "./format";
 import { createMenu } from "./menu";
 import { followVisualViewport, PHONE_QUERY } from "./viewport";
@@ -198,7 +198,7 @@ export const mountPanel = (frame: WebChatFrame, settings: WebChatSettings, actio
     },
     handleKey(event) {
       if (menu?.handleKey(event) || composer.handleKey(event)) return;
-      if (event.key === "Escape" && !event.isComposing) {
+      if (event.key === "Escape" && !isComposing(event)) {
         event.preventDefault();
         frame.requestClose();
       } else if (event.key === "Tab" && phone.matches) keepFocus(event);

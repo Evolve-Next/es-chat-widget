@@ -310,3 +310,36 @@ test("does not take focus from a field the Visitor went on to while app.js was l
   await page.keyboard.type("ps");
   await expect(page.locator("#search")).toHaveValue("lamps");
 });
+
+test("Enter that confirms an input method in Safari does not send", async ({ page }) => {
+  await visit(page);
+  const { launcher, field, unavailable } = chat(page);
+  await launcher.click();
+  await field.fill("こんにちは");
+  // Safari ends the composition first, then fires this keydown: isComposing is false, keyCode is 229 (WebKit bug 165004)
+  await field.evaluate((element) =>
+    element.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, composed: true, cancelable: true }),
+    ),
+  );
+  await page.waitForTimeout(300);
+  await expect(unavailable).toHaveCount(0);
+});
+
+test("Escape that cancels an input method in Safari does not close the chat", async ({ page }) => {
+  await visit(page);
+  const { launcher, field, dialog } = chat(page);
+  await launcher.click();
+  const escape = (keyCode: number) =>
+    field.evaluate(
+      (element, code) =>
+        element.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", keyCode: code, bubbles: true, composed: true }),
+        ),
+      keyCode,
+    );
+  await escape(229);
+  await expect(dialog).toBeVisible();
+  await escape(27);
+  await expect(dialog).toBeHidden();
+});
