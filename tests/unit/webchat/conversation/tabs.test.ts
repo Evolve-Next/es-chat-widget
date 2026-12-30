@@ -111,7 +111,9 @@ describe("a tab beside the one that writes", () => {
     one.chat.send("one");
     other.chat.send("other");
     // Long enough for each to find the other's text abandoned
+    const { ran } = world.clock;
     await world.advance(120_000);
+    expect(world.clock.ran - ran).toBeLessThan(50);
     one.goOnline();
     other.goOnline();
     await world.advance(5000);

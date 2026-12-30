@@ -24,6 +24,8 @@ const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 export class FakeClock {
   time = START;
+  /** How many timers ran: shows a loop that never rests. */
+  ran = 0;
   #timers = new Set<{ at: number; order: number; run: () => void }>();
   #order = 0;
 
@@ -43,6 +45,7 @@ export class FakeClock {
       if (!next || next.at > end) break;
       this.#timers.delete(next);
       this.time = Math.max(this.time, next.at);
+      this.ran++;
       next.run();
     }
     this.time = end;

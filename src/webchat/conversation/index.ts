@@ -470,9 +470,9 @@ export const createConversation = (options: ConversationOptions): Conversation =
       store.saveSeen(identity.id, { alerted: messageId });
       return true;
     };
-    void Promise.resolve(ports.exclusive ? ports.exclusive(`es-webchat:${identity.id}`, claim) : claim()).then(
-      (isMine) => isMine && options.onAlert?.(),
-    );
+    void Promise.resolve(ports.exclusive ? ports.exclusive(`es-webchat:${identity.id}`, claim) : claim())
+      .then((isMine) => isMine && options.onAlert?.())
+      .catch((error: unknown) => console.error("[Web chat]", error));
   }
 
   let cancelUnread = () => {};

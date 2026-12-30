@@ -28,7 +28,8 @@ const side = (value: unknown): Side | null => (value === "business" || value ===
 /** Bodies of POST /conversations and POST /messages, without the ID and the context that every one of them has. */
 export type Submission =
   | { type: "text"; text: { body: string } }
-  | { type: "image" | "video"; [media: string]: unknown }
+  | { type: "image"; image: { id: string; caption?: string } }
+  | { type: "video"; video: { id: string; caption?: string } }
   | { type: "audio"; audio: { id: string; voice: boolean } }
   | { type: "document"; document: { id: string; filename?: string; caption?: string } }
   | { type: "location"; location: { latitude: number; longitude: number; name?: string; address?: string } }
