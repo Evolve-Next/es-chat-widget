@@ -109,6 +109,9 @@ const run = async (seed: number) => {
     [3, "online", () => me.tab.goOnline()],
     [1, "off", () => (api.business.takesUploads = false)],
     [2, "on", () => (api.business.takesUploads = true)],
+    [1, "leave", () => me.leave()],
+    [1, "minimise", () => me.tab.chat.minimise()],
+    [2, "open", () => me.tab.chat.open()],
     [2, "ask", () => me.tab.chat.checkAvailability()],
     [3, "record", () => (chance(0.8) ? (me.voice.permission = "granted") : null, voice.start())],
     [1, "deny", () => me.voice.answer("NotAllowedError")],
@@ -147,6 +150,7 @@ const run = async (seed: number) => {
   api.files.isWriteOnce = me.stalls = false;
   api.business.takesUploads = true;
   me.tab.goOnline();
+  me.tab.chat.open();
   me.tab.chat.checkAvailability();
   await world.advance(120_000);
   for (let round = 0; round < 2; round++) {

@@ -40,7 +40,6 @@ export const createMedia = (options: {
 }): Media => {
   const { chat, features, ports } = options;
   const api = filesApi({ ...options, fetch: ports.fetch, clock: ports.clock });
-  const requests = new Requests(chat, ports);
 
   /** What belongs to the conversation of this moment. */
   let current: { session: Session; files: FileCache; queue: UploadQueue } | null = null;
@@ -48,10 +47,13 @@ export const createMedia = (options: {
   const now = () => {
     const session = sessions.current;
     if (current?.session !== session) {
-      current = session && {
+      if (current) uploads.lose(current.queue.unsent);
+      const requests = session && new Requests(chat, ports, session.secret);
+      const { publish: changed, switchOff: off } = uploads;
+      current = requests && {
         session,
         files: new FileCache({ session, api, ports, requests }),
-        queue: new UploadQueue({ session, api, ports, chat, requests, changed: () => uploads.publish() }),
+        queue: new UploadQueue({ session, api, ports, chat, requests, changed, off }),
       };
     }
     return current;
@@ -67,8 +69,14 @@ export const createMedia = (options: {
   const follow = () => {
     uploads.refresh();
     voice.refresh();
+    // Minimised
+    if (!chat.getState().connection) voice.settle();
   };
-  const unsubscribe = chat.subscribe(follow);
+  const leave = () => {
+    voice.settle();
+    current?.queue.leave();
+  };
+  const stops = [chat.subscribe(follow), ports.page.onLeave(leave)];
   follow();
 
   return {
@@ -76,7 +84,8 @@ export const createMedia = (options: {
     voice,
     files,
     destroy() {
-      unsubscribe();
+      for (const stop of stops) stop();
+      leave();
       sessions.close();
     },
   };

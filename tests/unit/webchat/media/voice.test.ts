@@ -193,8 +193,8 @@ describe("when it does not work", () => {
     expect(state()).toEqual({ phase: "refused", reason: "failed" });
   });
 
-  it("a recorder that breaks gives the microphone back", async () => {
-    await record();
+  it("a recorder that breaks before it recorded anything gives the microphone back", async () => {
+    await record(500);
     me.voice.events!.failed();
     expect(state()).toEqual({ phase: "refused", reason: "failed" });
     me.media.voice.discard();
@@ -245,6 +245,47 @@ describe("when it is not allowed", () => {
     expect(me.media.voice.send()).not.toBeNull();
     await world.advance(10_000);
     expect(sent()).toHaveLength(1);
+  });
+});
+
+describe("when nobody looks at the chat", () => {
+  it("minimising ends a recording and keeps it as a preview", async () => {
+    await record();
+    me.tab.chat.minimise();
+    await world.advance(10);
+    expect(me.voice.open).toBe(0);
+    expect(state()).toMatchObject({ phase: "preview", durationMs: 3000 });
+    await world.advance(10_000);
+    me.tab.chat.open();
+    await world.advance(1000);
+    expect(me.media.voice.send()).not.toBeNull();
+  });
+
+  it("minimising before the Visitor allowed the microphone keeps it closed", async () => {
+    me.voice.permission = null;
+    await record(100);
+    me.tab.chat.minimise();
+    expect(state()).toEqual({ phase: "idle" });
+    me.voice.answer("granted");
+    await world.advance(1000);
+    expect(me.voice.open).toBe(0);
+  });
+
+  it("a hidden tab goes on recording, also while the connection is lost", async () => {
+    await record();
+    me.tab.hide();
+    world.api.disconnect(world.api.lead);
+    await world.advance(20_000);
+    expect(state().phase).toBe("recording");
+    me.media.voice.discard();
+  });
+
+  it("a page that goes away gives the microphone back", async () => {
+    await record();
+    me.leave();
+    await world.advance(10);
+    expect(me.voice.open).toBe(0);
+    expect(state().phase).toBe("preview");
   });
 });
 

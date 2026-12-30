@@ -70,6 +70,7 @@ describe("a file", () => {
     await world.advance(1000);
     expect(seen).toEqual([{ state: "loading" }]);
     expect(me.urls.size).toBe(0);
+    expect(me.aborted).toEqual(["GET /files/:id"]);
   });
 
   it("one viewer that fails does not stop the others", async () => {

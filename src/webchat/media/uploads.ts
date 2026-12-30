@@ -1,9 +1,10 @@
-import type { FilesApi } from "../contract/files-api";
+import type { FilesApi, Grant } from "../contract/files-api";
 import type { FileKind } from "../contract/limits";
 import { LIMITS } from "../contract/limits";
 import type { Failure, Submission } from "../contract/visitor";
 import type { Answer } from "../contract/visitor-api";
 import { MAX_RETRIES } from "../conversation/backoff";
+import type { Capabilities } from "../conversation/message";
 import { Scope } from "../conversation/scope";
 import type { Attachment, Checked, CheckedFile, Refusal } from "./formats";
 import { checkFiles } from "./formats";
@@ -35,6 +36,8 @@ export interface Upload {
 }
 
 export interface UploadsState {
+  /** So many files went down with their conversation. Say so with `MEDIA_TEXT.unsent`, then `dismissUnsent`. */
+  unsent: number;
   /** In the order in which the Visitor sent them. */
   items: Upload[];
   /** The Visitor can send files now. Never before the first accepted text. */
@@ -51,8 +54,12 @@ export interface Uploads {
   retry(key: string): void;
   /** Stops a file, or takes a failed one off the list. */
   cancel(key: string): void;
+  /** The Visitor has read that files were not sent. */
+  dismissUnsent(): void;
 }
 
+/** How often a transfer without a readable answer is repeated. */
+const MAX_REPEATS = 2;
 /** A transfer that sends nothing for this long is started again. */
 const STALL_MS = 60_000;
 /** How often an upload starts from the beginning because its grant was no longer good. */
@@ -86,6 +93,9 @@ interface Item {
   isHandedOver: boolean;
 }
 
+/** What a stalled transfer resolves to, beside the HTTP status. */
+const STALLED = -1;
+
 type FailedOutcome = { code: string; resumes?: boolean; retryAt?: number; renew?: boolean };
 type Outcome = { mediaId: string } | FailedOutcome;
 
@@ -103,6 +113,11 @@ export class UploadQueue {
   private _requests: Requests;
   private _changed: () => void;
   private _transfers = 0;
+  private _off: () => void;
+  /** All that the API may still hold for a file without a message. */
+  private _reservations = new Set<Reservation>();
+  /** Messages with a file that the engine has not got accepted yet. */
+  private _sending = new Set<string>();
 
   constructor(options: {
     session: Session;
@@ -111,6 +126,8 @@ export class UploadQueue {
     chat: Chat;
     requests: Requests;
     changed: () => void;
+    /** The API says that Visitors can send no files. */
+    off: () => void;
   }) {
     this._session = options.session;
     this._api = options.api;
@@ -118,6 +135,7 @@ export class UploadQueue {
     this._chat = options.chat;
     this._requests = options.requests;
     this._changed = options.changed;
+    this._off = options.off;
     options.session.scope.onClose(() => {
       for (const { work } of this.items) work?.close();
     });
@@ -169,6 +187,26 @@ export class UploadQueue {
     this._changed();
   }
 
+  /** Files that would be lost if the conversation ended now. */
+  get unsent(): number {
+    return this.items.filter(({ isHandedOver }) => !isHandedOver).length + this._sending.size;
+  }
+
+  /** The page goes away, or the chat does: gives every place back at once. */
+  leave(): void {
+    const { scope } = this._session;
+    for (const reservation of this._reservations) {
+      void reservation
+        .abandon((request) => this._repeat(scope, request, Infinity))
+        .then(() => this._reservations.delete(reservation));
+    }
+    for (const item of this.items) {
+      if (item.view.state === "failed") item.reservation = null;
+      // Should the page come back, the Visitor can send it again
+      else this._fail(item, { code: "UPLOAD_EXPIRED" });
+    }
+  }
+
   /** Visitors can send no files any more, the ones that are under way included. */
   disable(): void {
     for (const item of this.items) if (item.view.state !== "failed") this._fail(item, { code: "UPLOADS_DISABLED" });
@@ -176,16 +214,23 @@ export class UploadQueue {
 
   /** Something changed in the chat: a file that is ready may be able to go now. */
   handOver(): void {
+    const { items } = this._chat.getState();
+    for (const key of this._sending) {
+      if (!items.some((item) => item.key === key && item.id === null)) this._sending.delete(key);
+    }
     for (const item of [...this.items]) {
       const { mediaId, file, view } = item;
       // The engine takes nothing while it asks the Visitor about unsent texts
       if (!mediaId || item.isHandedOver || this._chat.getState().ended || !this._session.scope.holds()) continue;
       // Sending changes the chat, which brings us here again
       item.isHandedOver = true;
-      if (this._chat.send(submissionOf(file, mediaId, view.isVoice)) === null) {
+      const key = this._chat.send(submissionOf(file, mediaId, view.isVoice));
+      if (key === null) {
         item.isHandedOver = false;
         continue;
       }
+      this._sending.add(key);
+      if (item.reservation) this._reservations.delete(item.reservation);
       this.items = this.items.filter((other) => other !== item);
       item.work?.close();
       this._changed();
@@ -253,10 +298,11 @@ export class UploadQueue {
       this._ports.clock.now,
     );
     const { reservation } = item;
+    this._reservations.add(reservation);
     const grant = await this._repeat(work, () => reservation.ask());
     if (!grant.ok) return this._refused(grant);
     if (!reservation.isStored) {
-      const problem = await this._store(item, work, reservation);
+      const problem = await this._store(item, work, reservation, grant.value);
       if (problem) return problem;
       reservation.isStored = true;
     }
@@ -265,7 +311,7 @@ export class UploadQueue {
 
   private _refused(failure: Failure): Outcome {
     if (failure.code === "UPLOADS_DISABLED") {
-      this._chat.checkAvailability();
+      this._off();
       this.disable();
     }
     const resumes = failure.verdict === "transient";
@@ -274,29 +320,58 @@ export class UploadQueue {
   }
 
   /** Writes the file into the storage. @returns null when it is there */
-  private async _store(item: Item, work: Scope, reservation: Reservation): Promise<Outcome | null> {
-    const { url, headers } = reservation.grant!;
+  private async _store(
+    item: Item,
+    work: Scope,
+    reservation: Reservation,
+    { url, headers, uploadId }: Grant,
+  ): Promise<Outcome | null> {
+    const { secret } = this._session;
+    let stalls = 0;
+    // A line that carries nothing for ten minutes will not carry it with a new grant either
+    const expired = (): Outcome =>
+      stalls ? { code: "NETWORK", resumes: true } : { code: "UPLOAD_EXPIRED", renew: true };
     for (let failures = 0; ;) {
       await this._requests.online(work);
-      if (this._ports.clock.now() >= reservation.expiresAt) return { code: "UPLOAD_EXPIRED", renew: true };
+      if (this._ports.clock.now() >= reservation.expiresAt) return expired();
       this._show(item, { state: "uploading", progress: 0 });
       const status = await work.settle(this._put(item, work, url, headers));
       // 412: an earlier attempt arrived, although its answer did not. The API checks what is there
       if ((status >= 200 && status < 300) || status === 412) return null;
-      if (status && status < 500 && status !== 408 && status !== 429) return { code: "STORAGE_REFUSED", renew: true };
-      if (++failures > MAX_RETRIES) return { code: "NETWORK", resumes: true };
-      await work.sleep(this._requests.waitAfter(failures));
+      if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
+        return { code: "STORAGE_REFUSED", renew: true };
+      }
+      if (status === STALLED) stalls++;
+      else failures++;
+      await work.sleep(this._requests.waitAfter(Math.max(failures, 1)));
+      // Even a refusal can be unreadable here. The API knows what became of the upload
+      const answer = await this._repeat(work, () => this._api.progress(secret, uploadId));
+      if (!answer.ok) return this._lost(answer);
+      const { state } = answer.value;
+      if (state === "expired") return expired();
+      if (state !== "pending") return null;
+      if (failures > MAX_REPEATS) return { code: "NETWORK", resumes: true };
     }
+  }
+
+  /** A refusal about one upload. */
+  private _lost(failure: Failure): Outcome {
+    // The API has no such upload any more
+    return failure.code === "FILE_NOT_FOUND" ? { code: "UPLOAD_EXPIRED", renew: true } : this._refused(failure);
   }
 
   private async _put(item: Item, work: Scope, url: string, headers: Record<string, string>): Promise<number> {
     const abort = new AbortController();
-    const giveUp = () => abort.abort();
-    const forget = work.onClose(giveUp);
+    const forget = work.onClose(() => abort.abort());
+    let hasStalled = false;
+    const giveUp = () => {
+      hasStalled = true;
+      abort.abort();
+    };
     let stopWatch = work.after(STALL_MS, giveUp);
     const { file } = item.file;
     try {
-      return await this._ports.put({
+      const status = await this._ports.put({
         url,
         headers,
         body: file,
@@ -308,6 +383,7 @@ export class UploadQueue {
           this._show(item, { progress: Math.min(sentBytes / file.size, 1) });
         },
       });
+      return hasStalled ? STALLED : status;
     } finally {
       stopWatch();
       forget();
@@ -324,11 +400,7 @@ export class UploadQueue {
         isNews = false;
         return tell ? this._api.complete(secret, uploadId) : this._api.progress(secret, uploadId);
       });
-      if (!answer.ok) {
-        // The API has no such upload any more
-        if (answer.code === "FILE_NOT_FOUND") return { code: "UPLOAD_EXPIRED", renew: true };
-        return this._refused(answer);
-      }
+      if (!answer.ok) return this._lost(answer);
       const { state, mediaId, reason } = answer.value;
       if (mediaId) return { mediaId };
       if (state === "rejected" || state === "failed") return { code: reason ?? "PROCESSING_FAILED" };
@@ -377,7 +449,9 @@ export class UploadQueue {
     item.mediaId = null;
     if (!reservation) return leave();
     const { scope } = this._session;
-    const released = reservation.release((request) => this._repeat(scope, request, Infinity));
+    const released = reservation
+      .release((request) => this._repeat(scope, request, Infinity))
+      .then(() => this._reservations.delete(reservation));
     item.cleared = Promise.race([released, scope.sleep(CLEARING_MS)]);
     void scope.settle(item.cleared).then(leave);
   }
@@ -425,21 +499,34 @@ export const createUploads = (options: {
   /** The queue of this moment. */
   queue: () => UploadQueue | null;
   chat: Chat;
-}): Uploads & { publish(): void; refresh(): UploadQueue | null; addVoice(file: File): string | null } => {
+}): Uploads & {
+  publish(): void;
+  refresh(): UploadQueue | null;
+  addVoice(file: File): string | null;
+  switchOff(): void;
+  /** A conversation ended with so many files that were not sent. */
+  lose(count: number): void;
+} => {
   const { chat } = options;
-  const state = new Observable<UploadsState>({ items: [], isAllowed: false, pausedUntil: null });
+  const state = new Observable<UploadsState>({ items: [], isAllowed: false, pausedUntil: null, unsent: 0 });
+  let unsent = 0;
+  /** What the engine believed when the API said that uploads are off. Its next word on it counts again. */
+  let outdated: Capabilities | null = null;
 
   const publish = () => {
     const queue = options.queue();
+    const { capabilities } = chat.getState();
     const before = state.getState();
     const next: UploadsState = {
       items: (queue?.items ?? []).map(({ view }) => view),
-      isAllowed: options.isEnabled && queue !== null && chat.getState().capabilities.canUpload,
+      isAllowed: options.isEnabled && queue !== null && capabilities.canUpload && capabilities !== outdated,
       pausedUntil: queue?.pausedUntil || null,
+      unsent,
     };
     const isSame =
       before.isAllowed === next.isAllowed &&
       before.pausedUntil === next.pausedUntil &&
+      before.unsent === unsent &&
       before.items.length === next.items.length &&
       before.items.every((item, index) => item === next.items[index]);
     if (!isSame) state.set(next);
@@ -471,7 +558,18 @@ export const createUploads = (options: {
       refresh();
       options.queue()?.cancel(key);
     },
+    dismissUnsent() {
+      unsent = 0;
+      publish();
+    },
     publish,
     refresh,
+    switchOff() {
+      outdated = chat.getState().capabilities;
+      chat.checkAvailability();
+    },
+    lose(count) {
+      unsent += count;
+    },
   };
 };

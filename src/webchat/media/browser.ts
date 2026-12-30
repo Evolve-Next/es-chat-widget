@@ -58,13 +58,14 @@ const blobUrls = (view: Window & typeof globalThis): BlobUrls => ({
 
 /** What files and voice notes need, from a real browser. `ports` are those of the conversation. */
 export const browserMediaPorts = (
-  ports: Pick<Ports, "clock" | "random" | "randomBytes" | "fetch">,
+  ports: Pick<Ports, "clock" | "random" | "randomBytes" | "fetch" | "page">,
   view: Window & typeof globalThis = window,
 ): MediaPorts => ({
   clock: ports.clock,
   random: ports.random,
   randomBytes: ports.randomBytes,
   fetch: ports.fetch,
+  page: ports.page,
   put: putFile(view),
   voice: voicePort(view),
   urls: blobUrls(view),

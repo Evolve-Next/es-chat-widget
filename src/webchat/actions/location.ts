@@ -47,7 +47,7 @@ const IDLE: LocationState = { phase: "idle" };
 
 /** @param options.geolocation `navigator.geolocation`; missing in some browsers and on pages over http */
 export const createLocation = (options: {
-  chat: Pick<Conversation, "getState" | "subscribe" | "send">;
+  chat: Pick<Conversation, "getState" | "subscribe" | "send" | "secret">;
   /** `readFeatures(settings).location` */
   isEnabled: boolean;
   geolocation: Pick<Geolocation, "getCurrentPosition"> | undefined;
@@ -56,6 +56,8 @@ export const createLocation = (options: {
   const state = new Observable<LocationState>(IDLE);
   /** Rises when an answer that is still to come no longer counts. */
   let asked = 0;
+  /** The secret of the conversation that the location is for. */
+  let owner: string | null = null;
 
   const isAllowed = () => {
     const { phase, capabilities } = chat.getState();
@@ -66,9 +68,15 @@ export const createLocation = (options: {
     if (state.getState() !== next) state.set(next);
   };
 
-  const unsubscribe = chat.subscribe(({ phase }) => {
-    // A new conversation gets nothing of the last one
-    if (phase !== "active" && phase !== "loading") go(IDLE);
+  /** False: another conversation has begun, here or in another tab. It gets nothing of the last one. */
+  const isOurs = () => {
+    const isSame = owner !== null && chat.secret() === owner;
+    if (!isSame) go(IDLE);
+    return isSame;
+  };
+  const unsubscribe = chat.subscribe(() => {
+    const { phase } = state.getState();
+    if (phase === "asking" || phase === "preview") isOurs();
   });
 
   return {
@@ -79,10 +87,11 @@ export const createLocation = (options: {
       if (phase === "asking" || phase === "preview") return;
       if (!isAllowed()) return go({ phase: "refused", reason: "disabled" });
       if (!geolocation) return go({ phase: "refused", reason: "unsupported" });
+      owner = chat.secret();
       go({ phase: "asking" });
       const mine = asked;
       const answer = (next: LocationState) => {
-        if (asked === mine) go(next);
+        if (asked === mine && isOurs()) go(next);
       };
       geolocation.getCurrentPosition(
         ({ coords: { latitude, longitude } }) => {
@@ -98,7 +107,7 @@ export const createLocation = (options: {
     send({ name = "", address = "" } = {}) {
       const place = state.getState();
       const words = { name: name.trim(), address: address.trim() };
-      if (place.phase !== "preview" || !isAllowed()) return null;
+      if (place.phase !== "preview" || !isOurs() || !isAllowed()) return null;
       if (Object.values(words).some((text) => [...text].length > WORDS)) return null;
       const { latitude, longitude } = place;
       const key = chat.send({

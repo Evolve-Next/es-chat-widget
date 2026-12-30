@@ -7,21 +7,24 @@ import type { Chat, MediaPorts } from "./ports";
 /** A limit that lasts longer than this is a failure, with the time when to try again. */
 const LONGEST_PAUSE_MS = 2 * 60_000;
 
-/** The conversation is over, or Web chat is: the engine has to find out for itself. */
-const OVER = new Set(["expired", "revoked", "credential", "hidden", "update"]);
+/** The longest that a grant can live. Nobody waits longer for a place, however often the API asks to. */
+const LONGEST_WAIT_MS = 10 * 60_000;
 
-/** Patience with the network, the same for every request about files. */
+/** Patience with the network, the same for every request about the files of one conversation. */
 export class Requests {
   private _chat: Chat;
   private _ports: MediaPorts;
+  private _secret: string;
 
-  constructor(chat: Chat, ports: MediaPorts) {
+  constructor(chat: Chat, ports: MediaPorts, secret: string) {
     this._chat = chat;
     this._ports = ports;
+    this._secret = secret;
   }
 
   /**
-   * Repeats a request that nobody answered, or that came too early.
+   * Repeats a request that nobody answered, or that came too early. A wait that the API asked for is no failed attempt:
+   * another tab may hold the places.
    *
    * @param onWait hears of each refusal that is waited for, and for how long
    */
@@ -30,13 +33,16 @@ export class Requests {
     request: () => Promise<Answer<T>>,
     { times = MAX_RETRIES, onWait }: { times?: number; onWait?: (failure: Failure, ms: number) => void } = {},
   ): Promise<Answer<T>> {
-    for (let failures = 0; ;) {
+    for (let failures = 0, waited = 0; ;) {
       await this.online(scope);
       const answer = await scope.settle(request());
       if (answer.ok) return answer;
-      if (OVER.has(answer.verdict)) this._chat.checkAvailability();
-      if (answer.verdict !== "transient" || answer.retryAfterMs > LONGEST_PAUSE_MS || ++failures > times) return answer;
-      const wait = this.waitAfter(failures, answer);
+      this._chat.reportFailure(answer, this._secret);
+      if (answer.verdict !== "transient" || answer.retryAfterMs > LONGEST_PAUSE_MS) return answer;
+      if (answer.retryAfterMs) waited += answer.retryAfterMs;
+      else failures++;
+      if (failures > times || waited > LONGEST_WAIT_MS) return answer;
+      const wait = this.waitAfter(Math.max(failures, 1), answer);
       onWait?.(answer, wait);
       await scope.sleep(wait);
     }

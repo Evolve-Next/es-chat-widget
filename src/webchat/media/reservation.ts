@@ -51,6 +51,20 @@ export class Reservation {
     return (this._released ??= this._release(repeat));
   }
 
+  /**
+   * As `release`, for a page that goes away: the first request goes out at once and outlives the page. If the page lives
+   * on after all, an answer that got lost is made up for.
+   */
+  abandon(repeat: Repeat): Promise<void> {
+    const cancel = ({ uploadId }: Grant) => this._api.cancel(this._secret, uploadId, true);
+    const cancelled = this.grant
+      ? cancel(this.grant)
+      : this._asking?.then((answer) => (answer.ok ? cancel(answer.value) : answer));
+    return (this._released = Promise.resolve(cancelled).then((answer) =>
+      answer && !answer.ok ? this._release(repeat) : undefined,
+    ));
+  }
+
   private async _release(repeat: Repeat): Promise<void> {
     if (!this._asking) return;
     let answer: Answer<Grant> | Failure = await this._asking;

@@ -38,6 +38,7 @@ export const MEDIA_TEXT = {
   waiting: "Waiting",
   uploading: "Uploading",
   checking: "Checking file…",
+  unsent: (count: number) => (count === 1 ? "1 file was not sent" : `${count} files were not sent`),
   fileUnavailable: "This attachment is no longer available",
   fileFailed: "This attachment could not be loaded. Please try again.",
 };

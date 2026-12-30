@@ -13,6 +13,8 @@ export { createLocation, locationProblem } from "./location";
 
 /** Shown at a prompt whose answer came too late. */
 export const STALE_TEXT = "This option is no longer available. Please use the latest options.";
+/** Shown at a message whose reaction has the notice `failed`. */
+export const REACTION_FAILED_TEXT = "Your reaction was not sent. Please try again.";
 
 export interface Choice {
   /**
@@ -39,6 +41,8 @@ export interface Actions {
   canReact(item: ChatItem): boolean;
   /** The Visitor's reaction to a message, also when it is still on its way. */
   reaction(item: ChatItem): string | null;
+  /** `failed`: the Visitor's last reaction was not sent. The same emoji again repeats it, if it still shows. */
+  reactionNotice(item: ChatItem): "failed" | null;
   /** Reacts, replaces the reaction, or removes it when it is the same emoji. @returns false when it is not possible */
   react(messageId: string, emoji: string): boolean;
   /** Hears when `choice` or `reaction` can have changed without a change of the conversation itself. */
@@ -100,19 +104,28 @@ interface PendingReaction {
   next: string | null;
   /** The message's reactions when it was sent. A new object means that the conversation has moved on. */
   before: ChatItem["reactions"];
+  /** The reaction that the API had before this one, as far as we know. The conversation may still have to show it. */
+  was: string;
 }
 
 export const createActions = (
-  chat: Pick<Conversation, "getState" | "subscribe" | "send" | "retry" | "discard">,
+  chat: Pick<Conversation, "getState" | "subscribe" | "send" | "retry" | "discard" | "secret">,
 ): Actions => {
   /** The API said that these can no longer be answered. The conversation itself may not know it yet. */
   const stale = new Set<string>();
   /** Prompts whose last answer was refused for another reason. */
   const refused = new Set<string>();
   const reactions = new Map<string, PendingReaction>();
+  /** Messages whose last reaction was refused. */
+  const unreacted = new Set<string>();
   const changes = new Observable(0);
 
-  const find = (id: string) => chat.getState().items.find((item) => item.id === id);
+  const find = (id: string) => {
+    // Another tab may have started a new conversation just now: the engine finds out here
+    chat.secret();
+    return chat.getState().items.find((item) => item.id === id);
+  };
+  const byKey = (key: string) => chat.getState().items.find((item) => item.key === key);
   const answerTo = (id: string) =>
     chat.getState().items.find((item) => item.replyTo === id && item.content.type === "outgoing");
 
@@ -162,23 +175,44 @@ export const createActions = (
     return (pending ? (pending.next ?? pending.emoji) : known.visitor) || null;
   };
 
-  const sendReaction = (messageId: string, emoji: string, before: ChatItem["reactions"]): boolean => {
+  const sendReaction = (item: ChatItem, messageId: string, emoji: string, was: string): boolean => {
     // In place before the engine announces the new message
-    const pending: PendingReaction = { key: "", emoji, next: null, before };
+    const pending: PendingReaction = { key: "", emoji, next: null, before: item.reactions, was };
     reactions.set(messageId, pending);
+    unreacted.delete(messageId);
     const key = chat.send({ type: "reaction", reaction: { message_id: messageId, emoji } });
     if (key) pending.key = key;
     else reactions.delete(messageId);
     return key !== null;
   };
 
+  const reactionNotice = ({ id }: ChatItem): "failed" | null => {
+    const pending = id ? reactions.get(id) : undefined;
+    const isFailed = pending ? byKey(pending.key)?.status === "failed" : Boolean(id && unreacted.has(id));
+    return isFailed ? "failed" : null;
+  };
+
   const react = (messageId: string, emoji: string): boolean => {
     const item = find(messageId);
     if (!item || !canReact(item) || !emoji || [...emoji].length > EMOJI_LENGTH) return false;
+    const shown = reaction(item);
     // The wanted state and not a toggle, so that a repeated request changes nothing
-    const wanted = reaction(item) === emoji ? "" : emoji;
+    const wanted = shown === emoji ? "" : emoji;
     const pending = reactions.get(messageId);
-    if (!pending) return sendReaction(messageId, wanted, item.reactions);
+    if (!pending) return sendReaction(item, messageId, wanted, item.reactions.visitor ?? "");
+    const carrier = byKey(pending.key);
+    if (carrier?.status === "failed") {
+      if (shown === emoji) {
+        chat.retry(carrier.key);
+        return true;
+      }
+      // Without its reaction it would be sorted out as one that is done
+      reactions.delete(messageId);
+      chat.discard(carrier.key);
+      return sendReaction(item, messageId, emoji, pending.was);
+    }
+    // Accepted, and only its event is not here yet
+    if (pending.key && !carrier) return sendReaction(item, messageId, wanted, pending.emoji);
     pending.next = wanted;
     changes.set(changes.getState() + 1);
     return true;
@@ -190,16 +224,23 @@ export const createActions = (
       stale.clear();
       refused.clear();
       reactions.clear();
+      unreacted.clear();
       return;
     }
     let isNews = false;
     for (const item of items) {
       const submission = submissionOf(item);
       if (item.status !== "failed" || !submission) continue;
-      if (submission.type === "interactive" && !item.canRetry) {
-        (item.failure === "STALE_INTERACTION" ? stale : refused).add(submission.reply_to);
-      } else if (submission.type === "reaction") {
+      if (submission.type === "interactive") {
+        const promptId = submission.reply_to;
+        const prompt = items.find(({ id }) => id === promptId)?.content;
+        const isOpen = prompt?.type !== "prompt" || prompt.state === "open";
+        if (item.canRetry && isOpen) continue;
+        if (!isOpen && prompt.selectedOptionId !== chosenIn(item)) stale.add(promptId);
+        if (isOpen) (item.failure === "STALE_INTERACTION" ? stale : refused).add(promptId);
+      } else if (submission.type === "reaction" && !item.canRetry) {
         reactions.delete(submission.reaction.message_id);
+        unreacted.add(submission.reaction.message_id);
       } else {
         continue;
       }
@@ -207,14 +248,26 @@ export const createActions = (
       chat.discard(item.key);
     }
     for (const [messageId, pending] of [...reactions]) {
-      if (!pending.key || items.some(({ key }) => key === pending.key)) continue;
+      if (!pending.key) continue;
       const item = items.find(({ id }) => id === messageId);
-      if (item && pending.next !== null && pending.next !== pending.emoji) {
-        sendReaction(messageId, pending.next, item.reactions);
-      } else if (!item || item.reactions !== pending.before) {
-        reactions.delete(messageId);
+      const now = item?.reactions.visitor ?? "";
+      const isThere = item !== undefined && item.reactions !== pending.before && now === pending.emoji;
+      const carrier = items.find(({ key }) => key === pending.key);
+      if (carrier && carrier.status !== "failed") continue;
+      if (carrier && !isThere && pending.next === null) {
+        // Not sent. It stays in sight, and the engine tries again when the connection is back
         isNews = true;
+        continue;
       }
+      if (item && pending.next !== null && pending.next !== pending.emoji) {
+        sendReaction(item, messageId, pending.next, carrier ? pending.was : pending.emoji);
+      } else if (!item || isThere || (item.reactions !== pending.before && now !== pending.was)) {
+        reactions.delete(messageId);
+      } else {
+        continue;
+      }
+      isNews = true;
+      if (carrier) chat.discard(carrier.key);
     }
     if (isNews) changes.set(changes.getState() + 1);
   };
@@ -224,6 +277,7 @@ export const createActions = (
     choose,
     canReact,
     reaction,
+    reactionNotice,
     react,
     subscribe: (listener) => changes.subscribe(() => listener()),
     destroy: chat.subscribe(follow),

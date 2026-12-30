@@ -33,7 +33,8 @@ export interface FilesApi {
   reserve(secret: string, upload: UploadRequest): Promise<Answer<Grant>>;
   complete(secret: string, uploadId: string): Promise<Answer<UploadProgress>>;
   progress(secret: string, uploadId: string): Promise<Answer<UploadProgress>>;
-  cancel(secret: string, uploadId: string): Promise<Answer<UploadProgress>>;
+  /** @param outlivesPage sent on even when the page goes away now */
+  cancel(secret: string, uploadId: string, outlivesPage?: boolean): Promise<Answer<UploadProgress>>;
   /** The content, with the type that the API names. `signal` gives up. */
   file(secret: string, fileId: string, signal: AbortSignal): Promise<Answer<Blob>>;
 }
@@ -81,7 +82,12 @@ export const filesApi = (options: {
     path: string,
     secret: string,
     read: (response: Response) => Promise<T | null>,
-    { body, signal, timeoutMs = TIMEOUT_MS }: { body?: unknown; signal?: AbortSignal; timeoutMs?: number } = {},
+    {
+      body,
+      signal,
+      timeoutMs = TIMEOUT_MS,
+      keepalive,
+    }: { body?: unknown; signal?: AbortSignal; timeoutMs?: number; keepalive?: boolean } = {},
   ): Promise<Answer<T>> => {
     const abort = new AbortController();
     const giveUp = () => abort.abort();
@@ -99,6 +105,7 @@ export const filesApi = (options: {
         body: body ? JSON.stringify(body) : undefined,
         credentials: "omit",
         cache: "no-store",
+        keepalive,
         signal: abort.signal,
       });
       if (!response.ok) {
@@ -128,7 +135,7 @@ export const filesApi = (options: {
       }),
     complete: (secret, id) => call("POST", `${upload(id)}/complete`, secret, payloadOf(readProgress)),
     progress: (secret, id) => call("GET", upload(id), secret, payloadOf(readProgress)),
-    cancel: (secret, id) => call("DELETE", upload(id), secret, payloadOf(readProgress)),
+    cancel: (secret, id, keepalive) => call("DELETE", upload(id), secret, payloadOf(readProgress), { keepalive }),
     file: (secret, id, signal) =>
       call(
         "GET",

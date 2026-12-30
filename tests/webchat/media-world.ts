@@ -97,6 +97,8 @@ export class MediaTab {
   stallsAfter: number | null = null;
   /** Requests that outlive the page. */
   keptAlive: string[] = [];
+  /** Requests that were given up before their answer. */
+  aborted: string[] = [];
   #leaveListeners = new Set<() => void>();
   #world: World;
   #made = 0;
@@ -177,7 +179,10 @@ export class MediaTab {
     );
     return new Promise((resolve, reject) => {
       const fail = () => reject(new TypeError("Failed to fetch"));
-      init.signal?.addEventListener("abort", fail);
+      init.signal?.addEventListener("abort", () => {
+        this.aborted.push(routeOf({ method, path: pathname }));
+        fail();
+      });
       if (!this.tab.online || !world.isUp) return void world.clock.after(1, fail);
       if (fault === "request") return void world.clock.after(world.latency(), fail);
       world.clock.after(world.latency(), () => {

@@ -15,6 +15,7 @@ export class Sessions {
   private _chat: Chat;
   private _clock: Clock;
   private _changed: () => void;
+  private _isClosed = false;
   private _unsubscribe: () => void;
 
   /** @param changed another conversation, or none. The old scope is closed by then */
@@ -27,13 +28,13 @@ export class Sessions {
 
   /** The session of this moment. Notices a change that nobody announced yet. */
   get current(): Session | null {
-    const secret = this._chat.secret();
-    const { phase } = this._chat.getState();
-    this._enter(phase === "hidden" || phase === "outdated" ? null : secret);
+    this._enter(this._isClosed ? null : this._chat.secret());
     return this._current;
   }
 
+  /** For good: there is no session after this. */
   close(): void {
+    this._isClosed = true;
     this._unsubscribe();
     this._enter(null);
   }

@@ -298,6 +298,75 @@ describe("reactions", () => {
     await world.advance(1000);
     expect(own(id)).toBeNull();
     expect(me.state.items).toHaveLength(2);
+    expect(actions.reactionNotice(itemOf(id))).toBe("failed");
+    actions.react(id, "👍");
+    expect(actions.reactionNotice(itemOf(id))).toBeNull();
+    await world.advance(1000);
+    expect(own(id)).toBe("👍");
+  });
+
+  describe("one that nobody answered", () => {
+    const fail = async (what: "request" | "response" = "request") => {
+      const id = await ask("text");
+      world.lose(what, "POST /messages", 6);
+      actions.react(id, "👍");
+      expect(actions.reactionNotice(itemOf(id))).toBeNull();
+      await world.advance(60_000);
+      return id;
+    };
+
+    it("stays in sight with a notice, and the same emoji sends it again", async () => {
+      const id = await fail();
+      expect([own(id), actions.reactionNotice(itemOf(id))]).toEqual(["👍", "failed"]);
+      expect(visibleItems(me.state)).toHaveLength(2);
+      expect(actions.react(id, "👍")).toBe(true);
+      expect(actions.reactionNotice(itemOf(id))).toBeNull();
+      await world.advance(1000);
+      expect(stored(id)).toEqual([{ sender: "visitor", emoji: "👍" }]);
+      expect([own(id), actions.reactionNotice(itemOf(id))]).toEqual(["👍", null]);
+    });
+
+    it("another emoji takes its place", async () => {
+      const id = await fail();
+      actions.react(id, "🙏");
+      expect([own(id), actions.reactionNotice(itemOf(id))]).toEqual(["🙏", null]);
+      await world.advance(1000);
+      expect(stored(id)).toEqual([{ sender: "visitor", emoji: "🙏" }]);
+      expect(me.state.items).toHaveLength(2);
+    });
+
+    it("goes by itself when the connection is back", async () => {
+      const id = await fail();
+      me.goOffline();
+      me.goOnline();
+      await world.advance(5000);
+      expect(stored(id)).toEqual([{ sender: "visitor", emoji: "👍" }]);
+      expect([own(id), actions.reactionNotice(itemOf(id))]).toEqual(["👍", null]);
+    });
+
+    it("has no notice when it had arrived after all", async () => {
+      const id = await fail("response");
+      expect([own(id), actions.reactionNotice(itemOf(id))]).toEqual(["👍", null]);
+      expect(me.state.items).toHaveLength(2);
+    });
+  });
+
+  it("a change between the acknowledgement and the event goes at once, and shows no old state", async () => {
+    const id = await ask("text");
+    world.socketsWork = false;
+    world.api.disconnect(lead);
+    await world.advance(20_000);
+    actions.react(id, "👍");
+    await world.advance(50);
+    expect(stored(id)).toHaveLength(1);
+    expect(itemOf(id).reactions).toEqual({});
+    const shown = new Set<string | null>();
+    me.chat.subscribe(() => shown.add(own(id)));
+    actions.react(id, "👍");
+    await world.advance(50);
+    expect(stored(id)).toEqual([]);
+    await world.advance(20_000);
+    expect([...shown]).toEqual([null]);
   });
 
   it("waits offline, and goes when the connection is back", async () => {

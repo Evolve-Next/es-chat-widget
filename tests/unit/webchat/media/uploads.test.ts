@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import states from "../../../../contract/webchat/v1/fixtures/visitor/upload.states.json";
-import { uploadProblem } from "../../../../src/webchat/media/text";
+import { MEDIA_TEXT, uploadProblem } from "../../../../src/webchat/media/text";
+import { examples } from "../../../webchat/fake-api";
 import { makeFile, MediaTab, pdf } from "../../../webchat/media-world";
 import { World } from "../../../webchat/world";
 
@@ -275,6 +276,22 @@ describe("cancelling", () => {
     settled();
   });
 
+  it("the next file waits for the place of a cancelled one", async () => {
+    await me.start();
+    me.stalls = true;
+    add("1.pdf", "2.pdf", "3.pdf");
+    await world.advance(45);
+    world.lose("request", "DELETE /uploads/:id", 1);
+    cancel("1.pdf");
+    // The first request to cancel is lost, and the second one follows a second later
+    await world.advance(900);
+    expect(count("POST /uploads")).toBe(2);
+    await world.advance(500);
+    expect(count("DELETE /uploads/:id")).toBe(1);
+    expect(count("POST /uploads")).toBe(3);
+    expect(files().overbooked).toBe(0);
+  });
+
   it("the next file starts only when the API knows that the place is free", async () => {
     await me.start();
     add("1.pdf", "2.pdf", "3.pdf");
@@ -293,18 +310,51 @@ describe("lost answers", () => {
     ["POST /uploads/:id/complete", "request"],
     ["POST /uploads/:id/complete", "response"],
     ["GET /uploads/:id", "response"],
-    ["PUT storage", "request"],
-    ["PUT storage", "response"],
+    ["PUT storage", "request", 2],
+    ["PUT storage", "response", 2],
     ["DELETE /uploads/:id", "response"],
-  ] as const)("%s (%s): one reservation and one message", async (route, what) => {
+  ] as [string, "request" | "response", number?][])(
+    "%s (%s): one reservation and one message",
+    async (route, what, times = 3) => {
+      await me.start();
+      world.lose(what, route, times);
+      add("a.pdf");
+      await world.advance(60_000);
+      expect(received()).toEqual(["a.pdf"]);
+      expect(files().uploads).toHaveLength(1);
+      expect(count("POST /messages")).toBe(1);
+      settled();
+    },
+  );
+
+  it("a transfer without an answer: asks the API each time, and repeats it twice at most", async () => {
     await me.start();
-    world.lose(what, route, 3);
+    world.lose("request", "PUT storage", 3);
     add("a.pdf");
-    await world.advance(60_000);
-    expect(received()).toEqual(["a.pdf"]);
+    await world.advance(2500);
+    expect(shown()).toEqual(["a.pdf uploading"]);
+    await world.advance(30_000);
+    expect(me.uploads).toMatchObject([{ failure: "NETWORK", canRetry: true }]);
+    expect(count("GET /uploads/:id")).toBe(3);
     expect(files().uploads).toHaveLength(1);
-    expect(count("POST /messages")).toBe(1);
     settled();
+  });
+
+  it("a transfer without an answer that the API has taken over is not repeated", async () => {
+    await me.start();
+    let puts = 0;
+    const put = files().put.bind(files());
+    files().put = (...request) => {
+      puts++;
+      const status = put(...request);
+      Object.assign(files().uploads[0]!, { state: "processing", completedAt: world.clock.time });
+      return status;
+    };
+    world.lose("response", "PUT storage");
+    add("a.pdf");
+    await world.advance(20_000);
+    expect(received()).toEqual(["a.pdf"]);
+    expect(puts).toBe(1);
   });
 
   it("a storage that takes each file once: its refusal of the second copy is fine", async () => {
@@ -334,7 +384,7 @@ describe("lost answers", () => {
 
   it("two files that failed do not keep the places from the others", async () => {
     await me.start();
-    world.lose("request", "PUT storage", 12);
+    world.lose("request", "PUT storage", 6);
     add("1.pdf", "2.pdf", "3.pdf", "4.pdf");
     await world.advance(60_000);
     expect(shown()).toEqual(["1.pdf NETWORK", "2.pdf NETWORK"]);
@@ -394,6 +444,32 @@ describe("lost answers", () => {
     await world.advance(60_000);
     expect(received()).toEqual(["a.pdf"]);
   });
+});
+
+it("starts a transfer again that stops halfway", async () => {
+  await me.start();
+  me.stallsAfter = 2;
+  add("a.pdf");
+  await world.advance(1000);
+  expect(me.uploads).toMatchObject([{ state: "uploading", progress: 0.5 }]);
+  me.stallsAfter = null;
+  await world.advance(50_000);
+  expect(received()).toEqual([]);
+  await world.advance(20_000);
+  expect(received()).toEqual(["a.pdf"]);
+  expect(files().uploads).toHaveLength(1);
+});
+
+it("gives up on a line that carries nothing for as long as the grant lives", async () => {
+  await me.start();
+  me.stalls = true;
+  add("a.pdf");
+  await world.advance(500_000);
+  expect(shown()).toEqual(["a.pdf uploading"]);
+  await world.advance(200_000);
+  expect(shown()).toEqual(["a.pdf NETWORK"]);
+  expect(files().uploads).toHaveLength(1);
+  settled();
 });
 
 describe("a grant that has expired", () => {
@@ -458,6 +534,21 @@ describe("limits", () => {
     await world.advance(30_000);
     expect(received()).toHaveLength(4);
     expect(me.media.uploads.getState().pausedUntil).toBeNull();
+  });
+
+  it("waits for a place that another tab keeps, but not for ever", async () => {
+    await me.start();
+    const { handle } = files();
+    files().handle = (route, ...rest) => {
+      if (route !== "POST /uploads") return handle.call(files(), route, ...rest);
+      const body = { ...examples("errors").UPLOAD_RATE_LIMITED! };
+      return { status: 429, body };
+    };
+    add("1.pdf");
+    await world.advance(590_000);
+    expect(shown()).toEqual(["1.pdf waiting"]);
+    await world.advance(60_000);
+    expect(shown()).toEqual(["1.pdf UPLOAD_RATE_LIMITED"]);
   });
 
   it("a limit for hours, such as the one per day: says so at once, and when to come back", async () => {
@@ -532,6 +623,23 @@ describe("the business switches uploads off", () => {
     world.api.business.takesUploads = true;
     me.tab.chat.checkAvailability();
     await world.advance(1000);
+    retry("1.pdf");
+    await world.advance(10_000);
+    expect(received()).toEqual(["1.pdf"]);
+  });
+
+  it("while the chat is minimised: believed until the engine hears something newer", async () => {
+    await me.start();
+    me.tab.chat.minimise();
+    world.api.business.takesUploads = false;
+    add("1.pdf", "2.pdf");
+    await world.advance(10_000);
+    expect(shown()).toEqual(["1.pdf UPLOADS_DISABLED", "2.pdf UPLOADS_DISABLED"]);
+    expect(me.media.uploads.getState().isAllowed).toBe(false);
+    world.api.business.takesUploads = true;
+    me.tab.chat.open();
+    await world.advance(1000);
+    expect(me.media.uploads.getState().isAllowed).toBe(true);
     retry("1.pdf");
     await world.advance(10_000);
     expect(received()).toEqual(["1.pdf"]);
@@ -627,6 +735,102 @@ describe("the end of the conversation", () => {
     await world.advance(60_000);
     expect(me.puts).toBe(0);
     expect(count("POST /messages")).toBe(0);
+  });
+});
+
+describe("the page goes away", () => {
+  it("cancels at once what is under way, with requests that outlive the page", async () => {
+    await me.start();
+    files().scannerWorks = false;
+    add("1.pdf");
+    await world.advance(5000);
+    add("2.pdf", "3.pdf", "4.pdf");
+    await world.advance(45);
+    const before = count("DELETE /uploads/:id");
+    me.leave();
+    await world.advance(15);
+    expect(count("DELETE /uploads/:id") - before).toBe(3);
+    expect(me.keptAlive).toEqual(Array(3).fill("DELETE /uploads/:id"));
+    expect(me.puts).toBe(0);
+    settled();
+    // It was only put aside, and comes back
+    await world.advance(5000);
+    expect(shown()).toEqual(["1.pdf", "2.pdf", "3.pdf", "4.pdf"].map((name) => `${name} UPLOAD_EXPIRED`));
+    files().scannerWorks = true;
+    for (const name of ["1.pdf", "2.pdf", "3.pdf", "4.pdf"]) retry(name);
+    await world.advance(30_000);
+    expect(received().sort()).toEqual(["1.pdf", "2.pdf", "3.pdf", "4.pdf"]);
+    settled();
+  });
+
+  it("cancels a reservation whose answer comes after the chat is gone", async () => {
+    await me.start();
+    add("1.pdf");
+    await world.advance(15);
+    expect(files().uploads).toHaveLength(1);
+    me.media.destroy();
+    await world.advance(1000);
+    settled();
+  });
+
+  it("never cancels a file whose message is on its way", async () => {
+    await me.start();
+    add("1.pdf");
+    await world.advance(2000);
+    world.lose("response", "POST /messages", 2);
+    await world.advance(1500);
+    expect(me.uploads).toEqual([]);
+    me.media.destroy();
+    await world.advance(10_000);
+    expect(count("DELETE /uploads/:id")).toBe(0);
+    expect(received()).toEqual(["1.pdf"]);
+  });
+});
+
+describe("files that go down with their conversation", () => {
+  const unsent = () => me.media.uploads.getState().unsent;
+
+  it.each(["CONVERSATION_EXPIRED", "CONVERSATION_REVOKED"] as const)("%s: their number is told", async (code) => {
+    const lead = await me.start();
+    files().verdicts.set("1.pdf", "FILE_UNSAFE");
+    add("1.pdf", "2.pdf", "3.pdf");
+    files().scanMs = 60_000;
+    await world.advance(5000);
+    expect(unsent()).toBe(0);
+    world.api.end(lead, code);
+    await world.advance(1000);
+    expect(me.uploads).toEqual([]);
+    expect(unsent()).toBe(3);
+    expect(MEDIA_TEXT.unsent(3)).toBe("3 files were not sent");
+    expect(MEDIA_TEXT.unsent(1)).toBe("1 file was not sent");
+    me.media.uploads.dismissUnsent();
+    expect(unsent()).toBe(0);
+  });
+
+  it("a file whose message was not accepted counts too, one that was does not", async () => {
+    const lead = await me.start();
+    add("1.pdf");
+    await world.advance(10_000);
+    expect(received()).toEqual(["1.pdf"]);
+    world.lose("request", "POST /messages", 6);
+    add("2.pdf");
+    await world.advance(5000);
+    expect(me.uploads).toEqual([]);
+    world.api.end(lead, "CONVERSATION_EXPIRED");
+    await world.advance(1000);
+    expect(unsent()).toBe(1);
+  });
+
+  it("a reset tells it as well, and nothing is told when there was nothing", async () => {
+    await me.start();
+    me.tab.chat.reset();
+    expect(unsent()).toBe(0);
+    me.tab.chat.send("Again");
+    await world.advance(1000);
+    add("1.pdf", "2.pdf");
+    await world.advance(45);
+    me.tab.chat.reset();
+    expect(unsent()).toBe(2);
   });
 });
 

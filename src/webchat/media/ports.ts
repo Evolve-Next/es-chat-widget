@@ -2,13 +2,10 @@
 import type { Conversation, Ports } from "../conversation";
 
 /** The part of the conversation engine that files build on. */
-export interface Chat extends Pick<Conversation, "getState" | "subscribe" | "send" | "checkAvailability"> {
-  /**
-   * The secret of the accepted conversation; null while there is none. True at this moment, also when another tab reset
-   * or started one just now. A change of it is announced to the subscribers.
-   */
-  secret(): string | null;
-}
+export type Chat = Pick<
+  Conversation,
+  "getState" | "subscribe" | "send" | "checkAvailability" | "secret" | "reportFailure"
+>;
 
 export interface PutRequest {
   url: string;
@@ -51,6 +48,7 @@ export interface VoicePort {
 }
 
 export interface MediaPorts extends Pick<Ports, "clock" | "random" | "randomBytes" | "fetch"> {
+  page: Pick<Ports["page"], "onLeave">;
   put: PutFile;
   voice: VoicePort;
   urls: BlobUrls;

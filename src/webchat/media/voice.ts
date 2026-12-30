@@ -56,7 +56,7 @@ export const createVoice = (options: {
   allowed: () => Session | null;
   upload: (file: File) => string | null;
   ports: MediaPorts;
-}): Voice & { refresh(): void } => {
+}): Voice & { refresh(): void; settle(): void } => {
   const { ports } = options;
   const { clock, urls } = ports;
   const state = new Observable<VoiceState>(IDLE);
@@ -64,6 +64,8 @@ export const createVoice = (options: {
   let work: Scope | null = null;
   let stop: (() => void) | null = null;
   let recorded: File | null = null;
+  /** The conversation that it was made in. */
+  let session: Session | null = null;
   let leaveSession = () => {};
 
   /** Ends whatever there is, and goes to `next`. */
@@ -71,7 +73,7 @@ export const createVoice = (options: {
     leaveSession();
     leaveSession = () => {};
     work?.close();
-    work = stop = recorded = null;
+    work = stop = recorded = session = null;
     const { phase } = state.getState();
     const { url } = { url: "", ...state.getState() };
     if (phase === "preview") urls.revoke(url);
@@ -86,12 +88,13 @@ export const createVoice = (options: {
     let stoppedBy: "visitor" | "limit" | "microphone" = "microphone";
     let stoppedAt = 0;
     const startedAt = clock.now();
+    const endsAt = startedAt + LIMITS.voiceNoteSeconds * 1000;
 
     const finish = () => {
       if (!scope.active) return;
       if (!bytes) return refuse("failed");
       const type = plainType(format.type);
-      const durationMs = (stoppedAt || clock.now()) - startedAt;
+      const durationMs = Math.min(stoppedAt || clock.now(), endsAt) - startedAt;
       work = stop = null;
       scope.close();
       recorded = new File(pieces, `voice-note.${format.ending}`, { type });
@@ -104,10 +107,12 @@ export const createVoice = (options: {
         bytes += piece.size;
         largest = Math.max(largest, piece.size);
         // Room for the piece that is being recorded, and for one more until the recorder has stopped
-        if (bytes + 2 * largest > LIMITS.fileBytes) stopFor("limit");
+        // The clock too: a browser holds the timers of a hidden page back, but not the recorder
+        if (bytes + 2 * largest > LIMITS.fileBytes || clock.now() >= endsAt) stopFor("limit");
       },
       stopped: finish,
-      failed: () => scope.active && refuse("failed"),
+      // What was recorded until then is still there
+      failed: finish,
     });
     const stopFor = (reason: "visitor" | "limit") => {
       if (stoppedAt) return;
@@ -122,22 +127,22 @@ export const createVoice = (options: {
       stoppedAt = clock.now();
       recorder.stop();
     });
-    const lengthMs = LIMITS.voiceNoteSeconds * 1000;
-    scope.after(lengthMs, () => stopFor("limit"));
-    state.set({ phase: "recording", startedAt, endsAt: startedAt + lengthMs });
+    scope.after(endsAt - startedAt, () => stopFor("limit"));
+    state.set({ phase: "recording", startedAt, endsAt });
   };
 
   const start = async () => {
     const { phase } = state.getState();
     if (phase !== "idle" && phase !== "refused") return;
-    const session = options.allowed();
-    if (!session) return refuse("disabled");
+    const allowed = options.allowed();
+    if (!allowed) return refuse("disabled");
     const format = RECORDED.find(({ type }) => ports.voice.supports(type));
     if (!format) return refuse("unsupported");
 
-    const scope = new Scope(clock, () => session.scope.holds());
+    const scope = new Scope(clock, () => allowed.scope.holds());
+    session = allowed;
     work = scope;
-    leaveSession = session.scope.onClose(() => end(IDLE));
+    leaveSession = allowed.scope.onClose(() => end(IDLE));
     state.set({ phase: "asking" });
     try {
       const microphone = await ports.voice.openMicrophone();
@@ -157,9 +162,16 @@ export const createVoice = (options: {
     stop: () => stop?.(),
     discard: () => end(IDLE),
     send() {
+      // Another tab may have started a new conversation just now: this one was not recorded for it
+      if (!session?.scope.holds()) return null;
       const key = recorded && options.upload(recorded);
       if (key) end(IDLE);
       return key;
+    },
+    /** Nobody looks at the chat any more: a recording ends and stays as a preview. */
+    settle() {
+      if (stop) stop();
+      else if (state.getState().phase === "asking") end(IDLE);
     },
     /** Something changed in the chat: is recording still allowed? */
     refresh() {
