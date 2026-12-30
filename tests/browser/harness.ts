@@ -227,6 +227,13 @@ export const startChat = async (page: Page, { api }: Network) => {
   return parts;
 };
 
+/** Has the Visitor read everything. With unread messages the chat opens at the first of them, and may load older ones. */
+export const readAll = async ({ jump }: Chat, { api }: Network) =>
+  expect(async () => {
+    if (await jump.isVisible()) await jump.click();
+    expect(api.lead.receipts.visitor.read).toBe(api.lead.messages.at(-1)!.id);
+  }).toPass();
+
 /** Waits until `part` is at rest at exactly this place: the chat slides in when it opens. */
 export const expectBox = (part: Locator, box: { x: number; y: number; width: number; height: number }) =>
   expect
