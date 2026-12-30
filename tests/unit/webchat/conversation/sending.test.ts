@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Submission } from "../../../../src/webchat/contract/visitor";
-import { examples } from "../../../webchat/fake-api";
+import { examples, without } from "../../../webchat/fake-api";
 import { KEY, ORIGIN, World } from "../../../webchat/world";
 
 let world: World;
@@ -382,25 +382,25 @@ describe("refusals", () => {
     expect(tab.state.phase).toBe("hidden");
   });
 
-  it.each(Object.entries(examples<{ request: Record<string, unknown>; response: { payload: { code: string } } }>("refusal_cases")))(
-    "pinned case %s",
-    async (_, { request, response }) => {
-      const tab = world.tab();
-      tab.chat.open();
-      tab.chat.send("Hello");
-      await world.advance(1000);
-      const { client_message_id: __, ...submission } = request;
-      const key = tab.chat.send(submission as Submission)!;
-      await world.advance(60_000);
-      expect(world.api.count("POST /messages")).toBe(1);
-      expect(tab.state.items.find((item) => item.key === key)).toMatchObject({
-        status: "failed",
-        failure: response.payload.code,
-        canRetry: false,
-        content: { type: "outgoing" },
-      });
-    },
-  );
+  it.each(
+    Object.entries(
+      examples<{ request: Record<string, unknown>; response: { payload: { code: string } } }>("refusal_cases"),
+    ),
+  )("pinned case %s", async (_, { request, response }) => {
+    const tab = world.tab();
+    tab.chat.open();
+    tab.chat.send("Hello");
+    await world.advance(1000);
+    const key = tab.chat.send(without(request, "client_message_id") as Submission)!;
+    await world.advance(60_000);
+    expect(world.api.count("POST /messages")).toBe(1);
+    expect(tab.state.items.find((item) => item.key === key)).toMatchObject({
+      status: "failed",
+      failure: response.payload.code,
+      canRetry: false,
+      content: { type: "outgoing" },
+    });
+  });
 
   it("knows every code of the contract", () => {
     // A new code gets a look before the widget meets it

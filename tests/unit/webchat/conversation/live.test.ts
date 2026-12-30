@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { ApiAnswer, ApiRequest } from "../../../webchat/fake-api";
-import { examples, FakeApi } from "../../../webchat/fake-api";
+import { examples, FakeApi, without } from "../../../webchat/fake-api";
 import type { Tab } from "../../../webchat/world";
 import { World } from "../../../webchat/world";
 
@@ -51,7 +51,10 @@ describe("pinned recovery scenarios", () => {
         created_at: "2026-12-29T10:30:00Z",
       }));
       steps.unshift(
-        { request: "GET /api/v1/webchat/conversation", response: { ...active, payload: { ...active.payload, ...position } } },
+        {
+          request: "GET /api/v1/webchat/conversation",
+          response: { ...active, payload: { ...active.payload, ...position } },
+        },
         {
           request: "GET /api/v1/webchat/messages",
           response: {
@@ -99,7 +102,10 @@ describe("pinned recovery scenarios", () => {
       return { status: step.response.status as number, body: step.response };
     };
     world.api = api;
-    world.storage.set("es-webchat:id:wc_7kP9mX2q", JSON.stringify({ id: "c1", secret: "s".repeat(43), accepted: true }));
+    world.storage.set(
+      "es-webchat:id:wc_7kP9mX2q",
+      JSON.stringify({ id: "c1", secret: "s".repeat(43), accepted: true }),
+    );
     const tab = world.tab();
     tab.chat.open();
     await world.advance(1000);
@@ -122,7 +128,13 @@ describe("pinned recovery scenarios", () => {
       event_id: `evt_x${sequence}`,
       sequence,
       occurred_at: "2026-12-29T10:36:00Z",
-      data: { id: `msg_x${sequence}`, type: "text", sender: "business", text: { body: "x" }, created_at: "2026-12-29T10:36:00Z" },
+      data: {
+        id: `msg_x${sequence}`,
+        type: "text",
+        sender: "business",
+        text: { body: "x" },
+        created_at: "2026-12-29T10:36:00Z",
+      },
     });
     client!.frame(event(scenario.expect.sequence + 1));
     await world.advance(100);
@@ -529,7 +541,11 @@ describe("typing", () => {
       tab.chat.typing(true);
       await world.advance(500);
     }
-    expect(sent(tab, "typing.changed").map(({ data }) => (data as { typing: boolean }).typing)).toEqual([true, true, true]);
+    expect(sent(tab, "typing.changed").map(({ data }) => (data as { typing: boolean }).typing)).toEqual([
+      true,
+      true,
+      true,
+    ]);
     await world.advance(4600);
     const frames = sent(tab, "typing.changed");
     expect(frames).toHaveLength(4);
@@ -648,8 +664,7 @@ describe("messages of every kind", () => {
       "unknown_interactive_type",
     ];
     for (const kind of kinds) {
-      const { id: _, created_at: __, sender: ___, ...content } = messages[kind]!;
-      world.api.say(world.api.lead, content);
+      world.api.say(world.api.lead, without(messages[kind]!, "id", "created_at", "sender"));
     }
     await world.advance(1000);
     const contents = tab.state.items.slice(1).map(({ content }) => content);
@@ -678,7 +693,11 @@ describe("messages of every kind", () => {
     });
     await world.advance(100);
     for (const { state } of [tab, other]) {
-      expect(state.items.at(-2)!.content).toMatchObject({ type: "prompt", state: "answered", selectedOptionId: "opt_72ad" });
+      expect(state.items.at(-2)!.content).toMatchObject({
+        type: "prompt",
+        state: "answered",
+        selectedOptionId: "opt_72ad",
+      });
       expect(state.items.at(-1)).toMatchObject({
         content: { type: "reply", kind: "button_reply", optionId: "opt_72ad", title: "Pro" },
         replyTo: prompt.id,

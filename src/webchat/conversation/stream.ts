@@ -29,14 +29,14 @@ export class Stream {
   /** How far the Visitor read here. The API follows once a socket is there to tell it. */
   viewed: string | null = null;
 
-  #unreadInAll = 0;
-  #newest = 0;
-  #early = new Map<number, Change>();
-  #applied = new Set<string>();
+  private _unreadInAll = 0;
+  private _newest = 0;
+  private _early = new Map<number, Change>();
+  private _applied = new Set<string>();
 
   /** Is there a change we heard of and do not have? */
   get behind(): boolean {
-    return this.#newest > this.sequence;
+    return this._newest > this.sequence;
   }
 
   /** The place to continue from, as of GET /conversation. The history must be read after it. */
@@ -45,8 +45,8 @@ export class Stream {
     this.checkpoint = conversation.eventCursor;
     this.sequence = conversation.eventSequence;
     this.receipts = { business: { ...conversation.receipts.business }, visitor: { ...conversation.receipts.visitor } };
-    this.#unreadInAll = conversation.unreadCount;
-    this.#dropEarly();
+    this._unreadInAll = conversation.unreadCount;
+    this._dropEarly();
   }
 
   load({ messages, older }: HistoryAnswer): void {
@@ -63,14 +63,14 @@ export class Stream {
 
   /** The API is at `sequence`. We are not there until the changes up to it are applied. */
   heardOf(sequence: number): void {
-    this.#newest = Math.max(this.#newest, sequence);
+    this._newest = Math.max(this._newest, sequence);
   }
 
   /** @returns the changes that could be applied now: this one and what waited for it, or none */
   receive(change: Change): Change[] {
     this.heardOf(change.sequence);
-    if (change.sequence > this.sequence || !this.loaded) this.#early.set(change.sequence, change);
-    return this.#catchUp();
+    if (change.sequence > this.sequence || !this.loaded) this._early.set(change.sequence, change);
+    return this._catchUp();
   }
 
   /**
@@ -83,11 +83,11 @@ export class Stream {
     for (const change of changes) {
       if (change.sequence <= this.sequence) continue;
       if (change.sequence !== this.sequence + 1) return null;
-      this.#apply(change);
+      this._apply(change);
       applied.push(change);
     }
     if (changes.length) this.checkpoint = after;
-    return [...applied, ...this.#catchUp()];
+    return [...applied, ...this._catchUp()];
   }
 
   has(clientMessageId: string): boolean {
@@ -117,7 +117,7 @@ export class Stream {
 
   /** The Visitor saw this message, and so the ones before it. Only moves forward. */
   view(messageId: string): boolean {
-    if (this.indexOf(messageId) <= this.#readIndex) return false;
+    if (this.indexOf(messageId) <= this._readIndex) return false;
     this.viewed = messageId;
     return true;
   }
@@ -134,51 +134,51 @@ export class Stream {
 
   /** Business messages after the Visitor's read position. */
   get unread(): number {
-    const read = this.#readIndex;
+    const read = this._readIndex;
     const loaded = this.messages.slice(read + 1).filter((message) => message.sender === "business").length;
     // With the read position in a part that is not loaded, the API knows of more unread messages than we do
-    return read === -1 && this.older ? Math.max(loaded, this.#unreadInAll) : loaded;
+    return read === -1 && this.older ? Math.max(loaded, this._unreadInAll) : loaded;
   }
 
   set unreadInAll(count: number) {
-    this.#unreadInAll = count;
+    this._unreadInAll = count;
   }
 
-  get #readIndex(): number {
+  private get _readIndex(): number {
     return Math.max(this.indexOf(this.viewed), this.indexOf(this.receipts.visitor.read));
   }
 
-  #catchUp(): Change[] {
+  private _catchUp(): Change[] {
     const applied: Change[] = [];
     if (!this.loaded) return applied;
-    for (let next; (next = this.#early.get(this.sequence + 1)); ) {
-      this.#apply(next);
+    for (let next; (next = this._early.get(this.sequence + 1));) {
+      this._apply(next);
       applied.push(next);
     }
-    this.#dropEarly();
+    this._dropEarly();
     return applied;
   }
 
-  #dropEarly(): void {
-    for (const sequence of this.#early.keys()) if (sequence <= this.sequence) this.#early.delete(sequence);
+  private _dropEarly(): void {
+    for (const sequence of this._early.keys()) if (sequence <= this.sequence) this._early.delete(sequence);
   }
 
-  #apply(change: Change): void {
+  private _apply(change: Change): void {
     this.sequence = change.sequence;
     this.heardOf(change.sequence);
-    if (this.#applied.has(change.eventId)) return;
-    this.#applied.add(change.eventId);
-    if (this.#applied.size > REMEMBERED) this.#applied.delete(this.#applied.values().next().value!);
+    if (this._applied.has(change.eventId)) return;
+    this._applied.add(change.eventId);
+    if (this._applied.size > REMEMBERED) this._applied.delete(this._applied.values().next().value!);
 
     const { what } = change;
     switch (what.kind) {
       case "created":
         if (this.indexOf(what.message.id) === -1) this.messages = [...this.messages, what.message];
-        if (what.message.sender === "business") this.#unreadInAll++;
-        for (const id of what.closedPrompts) this.#closePrompt(id, what.message);
+        if (what.message.sender === "business") this._unreadInAll++;
+        for (const id of what.closedPrompts) this._closePrompt(id, what.message);
         break;
       case "reaction":
-        this.#change(what.messageId, (message) => {
+        this._change(what.messageId, (message) => {
           const reactions = { ...message.reactions };
           if (what.emoji) reactions[what.sender] = what.emoji;
           else delete reactions[what.sender];
@@ -192,8 +192,8 @@ export class Stream {
     }
   }
 
-  #closePrompt(id: string, by: Message): void {
-    this.#change(id, (message) => {
+  private _closePrompt(id: string, by: Message): void {
+    this._change(id, (message) => {
       if (message.content.type !== "prompt") return message;
       const choice = by.replyTo === id && by.content.type === "reply" ? by.content.optionId : null;
       return {
@@ -204,7 +204,7 @@ export class Stream {
   }
 
   /** Messages are never changed in place, so that a listener can compare by identity. */
-  #change(id: string, change: (message: Message) => Message): void {
+  private _change(id: string, change: (message: Message) => Message): void {
     this.messages = this.messages.map((message) => (message.id === id ? change(message) : message));
   }
 }

@@ -10,8 +10,9 @@ import { seeded, World } from "../../../webchat/world";
  * Two tabs, and everything that can go wrong, in an order that nobody chose. A failure names its seed: run only that one
  * with WEBCHAT_SEED=<seed>. WEBCHAT_SEEDS=<count> runs more of them, from WEBCHAT_FIRST on.
  */
-const { WEBCHAT_SEED, WEBCHAT_SEEDS, WEBCHAT_FIRST } = (globalThis as unknown as { process: { env: Record<string, string> } }).process
-  .env;
+const { WEBCHAT_SEED, WEBCHAT_SEEDS, WEBCHAT_FIRST } = (
+  globalThis as unknown as { process: { env: Record<string, string> } }
+).process.env;
 const SEEDS = WEBCHAT_SEED
   ? [Number(WEBCHAT_SEED)]
   : Array.from({ length: Number(WEBCHAT_SEEDS ?? 200) }, (_, index) => Number(WEBCHAT_FIRST ?? 1) + index);
@@ -79,7 +80,8 @@ const run = async (seed: number) => {
   /** The page is gone: with it what was only in its memory. */
   const leave = (tab: Tab) => {
     for (const draft of tab.state.ended?.drafts ?? []) written.get(draft)!.isExcused = true;
-    for (const text of written.values()) if (text.tab === tab && world.clock.time - text.at < 250) text.isExcused = true;
+    for (const text of written.values())
+      if (text.tab === tab && world.clock.time - text.at < 250) text.isExcused = true;
   };
   const current = () => world.api.leads.filter(({ over }) => !over).pop();
   const awake = () => tabs.filter((tab) => !suspended.has(tab));
@@ -104,7 +106,11 @@ const run = async (seed: number) => {
     [2, "offline", () => pick(awake()).goOffline()],
     [3, "online", () => pick(awake()).goOnline()],
     [4, "lose request", () => world.lose("request", pick(["POST /messages", "POST /conversations", "GET /events"]))],
-    [4, "lose response", () => world.lose("response", pick(["POST /messages", "POST /conversations", "GET /messages"]))],
+    [
+      4,
+      "lose response",
+      () => world.lose("response", pick(["POST /messages", "POST /conversations", "GET /messages"])),
+    ],
     [2, "refuse", () => world.api.refuseNext(pick(["POST /messages", "GET /conversation"]), "SERVICE_UNAVAILABLE", 2)],
     [3, "disconnect", () => void (current() && world.api.disconnect(current()!))],
     [1, "sockets", () => void (world.socketsWork = !world.socketsWork)],
@@ -196,7 +202,7 @@ const run = async (seed: number) => {
   }
 
   // Everything works again, and the Visitor looks at both tabs
-  world.isUp = world.socketsWork = true;
+  world.heal();
   for (const tab of suspended) tab.resume();
   for (const tab of tabs) {
     tab.goOnline();

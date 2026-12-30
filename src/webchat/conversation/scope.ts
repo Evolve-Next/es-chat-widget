@@ -5,31 +5,31 @@ import type { Clock } from "./ports";
  * so code after an `await` needs no check of its own that it still matters.
  */
 export class Scope {
-  #cancels = new Set<() => void>();
-  #active = true;
-  #clock: Clock;
-  #stillHolds: () => boolean;
+  private _cancels = new Set<() => void>();
+  private _active = true;
+  private _clock: Clock;
+  private _stillHolds: () => boolean;
 
   /** @param stillHolds asked before anything continues: a chance to notice what another tab did in the meantime */
   constructor(clock: Clock, stillHolds: () => boolean = () => true) {
-    this.#clock = clock;
-    this.#stillHolds = stillHolds;
+    this._clock = clock;
+    this._stillHolds = stillHolds;
   }
 
   get active(): boolean {
-    return this.#active;
+    return this._active;
   }
 
   /** @returns a function that cancels the call */
   after(ms: number, run: () => void): () => void {
-    if (!this.#active) return () => {};
-    const cancel = this.#clock.after(ms, () => {
-      this.#cancels.delete(cancel);
+    if (!this._active) return () => {};
+    const cancel = this._clock.after(ms, () => {
+      this._cancels.delete(cancel);
       if (this.holds()) run();
     });
-    this.#cancels.add(cancel);
+    this._cancels.add(cancel);
     return () => {
-      this.#cancels.delete(cancel);
+      this._cancels.delete(cancel);
       cancel();
     };
   }
@@ -50,18 +50,18 @@ export class Scope {
 
   /** @returns a function that takes `run` off the list again */
   onClose(run: () => void): () => void {
-    this.#cancels.add(run);
-    return () => this.#cancels.delete(run);
+    this._cancels.add(run);
+    return () => this._cancels.delete(run);
   }
 
   close(): void {
-    this.#active = false;
-    for (const cancel of [...this.#cancels]) cancel();
-    this.#cancels.clear();
+    this._active = false;
+    for (const cancel of [...this._cancels]) cancel();
+    this._cancels.clear();
   }
 
   /** False once the scope is over, also when another tab ended it just now. */
   holds(): boolean {
-    return this.#active && this.#stillHolds() && this.#active;
+    return this._active && this._stillHolds() && this._active;
   }
 }

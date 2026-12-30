@@ -1,9 +1,9 @@
 /** Browser tabs, their storage, their clock and their network, for tests of the conversation with the fake API. */
+import type { VisitorContext, VisitorFrame } from "../../src/webchat/contract/visitor";
+import { NO_ANSWER, readFailure } from "../../src/webchat/contract/visitor";
 import type { Conversation, ConversationState, Ports } from "../../src/webchat/conversation";
 import { createConversation } from "../../src/webchat/conversation";
 import type { SocketEvents } from "../../src/webchat/conversation/ports";
-import type { VisitorContext, VisitorFrame } from "../../src/webchat/contract/visitor";
-import { NO_ANSWER, readFailure } from "../../src/webchat/contract/visitor";
 import type { ApiAnswer, ApiRequest, ServerSocket } from "./fake-api";
 import { FakeApi } from "./fake-api";
 
@@ -93,6 +93,13 @@ export class World {
   /** The next request to `route` never arrives, or its answer gets lost on the way back. */
   lose(what: Fault["what"], route: string, times = 1): void {
     for (let index = 0; index < times; index++) this.#faults.push({ what, route });
+  }
+
+  /** From here on nothing goes wrong: neither what was planned with `lose`, nor what the API was told to refuse. */
+  heal(): void {
+    this.#faults = [];
+    this.api.refuseNothing();
+    this.isUp = this.socketsWork = true;
   }
 
   takeFault(route: string): Fault["what"] | null {

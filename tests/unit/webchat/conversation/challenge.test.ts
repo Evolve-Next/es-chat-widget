@@ -93,7 +93,7 @@ describe("the bot check", () => {
   });
 
   it("a proof that comes after a reset starts nothing", async () => {
-    let solve = (_: string) => {};
+    let solve: (proof: string) => void = () => {};
     const tab = world.tab({ challenge: () => new Promise((resolve) => (solve = resolve)) });
     tab.chat.open();
     tab.chat.send("Hello");

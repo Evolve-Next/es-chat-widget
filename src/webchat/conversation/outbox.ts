@@ -49,89 +49,89 @@ export class Outbox {
   limitedUntil = 0;
   verifying = false;
 
-  #ports: Ports;
-  #api: VisitorApi;
-  #store: Store;
-  #scope: Scope;
-  #host: OutboxHost;
-  #tab: string;
-  #conversation: string | null = null;
-  #running = false;
-  #halted = false;
-  #wake: (() => void) | null = null;
-  #last = 0;
+  private _ports: Ports;
+  private _api: VisitorApi;
+  private _store: Store;
+  private _scope: Scope;
+  private _host: OutboxHost;
+  private _tab: string;
+  private _conversation: string | null = null;
+  private _running = false;
+  private _halted = false;
+  private _wake: (() => void) | null = null;
+  private _last = 0;
   /** What was in storage once. When it is missing there, another tab finished it. */
-  #saved = new Set<string>();
-  #stopWatching = () => {};
+  private _saved = new Set<string>();
+  private _stopWatching = () => {};
 
   constructor(options: { ports: Ports; api: VisitorApi; store: Store; scope: Scope; host: OutboxHost; tab: string }) {
-    this.#ports = options.ports;
-    this.#api = options.api;
-    this.#store = options.store;
-    this.#scope = options.scope;
-    this.#host = options.host;
-    this.#tab = options.tab;
+    this._ports = options.ports;
+    this._api = options.api;
+    this._store = options.store;
+    this._scope = options.scope;
+    this._host = options.host;
+    this._tab = options.tab;
   }
 
   add(id: string, submission: Submission, context: OutgoingRequest["context"] = {}): void {
     // Later than any send before it, also within the same millisecond
-    this.#last = Math.max(this.#last + 1, this.#ports.clock.now());
+    this._last = Math.max(this._last + 1, this._ports.clock.now());
     const send: Outgoing = {
       id,
       submission,
       context,
-      at: this.#last,
+      at: this._last,
       isStart: false,
       failure: null,
       resumes: false,
-      owner: this.#tab,
-      leaseUntil: this.#ports.clock.now() + LEASE_MS,
+      owner: this._tab,
+      leaseUntil: this._ports.clock.now() + LEASE_MS,
       accepted: null,
     };
     this.sends.push(send);
-    this.#save(send);
-    void this.#run();
+    this._save(send);
+    void this._run();
   }
 
   /** The conversation has an identity now: share the sends with the other tabs, and take over what lies there. */
   join(conversation: string): void {
-    this.#conversation = conversation;
-    for (const send of this.sends) this.#save(send);
+    this._conversation = conversation;
+    for (const send of this.sends) this._save(send);
     this.look();
   }
 
   /** Reads what other tabs did: sent, retried, discarded, or left behind. */
   look(): void {
-    this.#refresh();
-    void this.#run();
-    this.#watchLeases();
+    this._refresh();
+    void this._run();
+    this._watchLeases();
   }
 
   /** The connection may be better now: do not wait any longer, and send again what nobody answered. */
   resume(): void {
     for (const send of this.sends) {
-      if (send.failure && send.resumes && this.#mayTake(send)) this.#reopen(send);
+      if (send.failure && send.resumes && this._mayTake(send)) this._reopen(send);
     }
-    this.#wake?.();
-    void this.#run();
+    this._wake?.();
+    void this._run();
   }
 
   retry(id: string): void {
     const send = this.sends.find((candidate) => candidate.id === id);
     if (!send || !canRetry(send)) return;
-    this.#reopen(send);
-    void this.#run();
+    this._reopen(send);
+    void this._run();
   }
 
   discard(id: string): void {
     const send = this.sends.find((candidate) => candidate.id === id);
     if (!send?.failure) return;
-    this.#drop(send);
+    this._drop(send);
   }
 
   /** The API accepted these: their messages are in the conversation. */
   settle(isKnown: (send: Outgoing) => boolean): void {
-    for (const send of this.sends.filter(isKnown)) this.#drop(send);
+    for (const send of this.sends.filter(isKnown)) this._drop(send);
   }
 
   /**
@@ -139,9 +139,9 @@ export class Outbox {
    * there are none: it took them out of storage.
    */
   takeDrafts(): string[] {
-    this.#refresh();
-    const mine = this.sends.filter((send) => !send.accepted && this.#mayTake(send));
-    for (const send of mine) this.#drop(send);
+    this._refresh();
+    const mine = this.sends.filter((send) => !send.accepted && this._mayTake(send));
+    for (const send of mine) this._drop(send);
     this.sends = [];
     return mine.flatMap(({ submission }) => (submission.type === "text" ? submission.text.body : []));
   }
@@ -149,72 +149,71 @@ export class Outbox {
   /** The page is going away: let the next page, or another tab, continue at once. */
   release(): void {
     for (const send of this.sends) {
-      if (send.owner !== this.#tab || send.accepted || !this.#isStored(send)) continue;
+      if (send.owner !== this._tab || send.accepted || !this._isStored(send)) continue;
       send.leaseUntil = 0;
-      this.#save(send);
+      this._save(send);
     }
   }
 
   /** Web chat is over for this page. What was not sent stays, for a page where it is back. */
   halt(code: string): void {
-    this.#halted = true;
-    for (const send of this.sends) if (!send.accepted && send.owner === this.#tab) this.#fail(send, code);
+    this._halted = true;
+    for (const send of this.sends) if (!send.accepted && send.owner === this._tab) this._fail(send, code);
   }
 
-  #isStored(send: Outgoing): boolean {
-    return this.#conversation !== null && this.#store.pendingSend(this.#conversation, send.id) !== null;
+  private _isStored(send: Outgoing): boolean {
+    return this._conversation !== null && this._store.pendingSend(this._conversation, send.id) !== null;
   }
 
-  #refresh(): void {
-    if (!this.#conversation) return;
-    const stored = new Map(this.#store.pending(this.#conversation).map((send) => [send.id, send]));
-    this.sends = this.sends.filter((send) => send.accepted || !this.#saved.has(send.id) || stored.has(send.id));
+  private _refresh(): void {
+    if (!this._conversation) return;
+    const stored = new Map(this._store.pending(this._conversation).map((send) => [send.id, send]));
+    this.sends = this.sends.filter((send) => send.accepted || !this._saved.has(send.id) || stored.has(send.id));
     for (const theirs of stored.values()) {
       const known = this.sends.find((send) => send.id === theirs.id);
       if (!known) this.sends.push({ ...theirs, accepted: null });
-      else if (theirs.owner !== this.#tab && !known.accepted) Object.assign(known, theirs);
-      this.#saved.add(theirs.id);
+      else if (theirs.owner !== this._tab && !known.accepted) Object.assign(known, theirs);
+      this._saved.add(theirs.id);
     }
     this.sends.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
   }
 
-  #mayTake(send: PendingSend): boolean {
-    return send.owner === this.#tab || send.leaseUntil <= this.#ports.clock.now();
+  private _mayTake(send: PendingSend): boolean {
+    return send.owner === this._tab || send.leaseUntil <= this._ports.clock.now();
   }
 
-  #reopen(send: Outgoing): void {
+  private _reopen(send: Outgoing): void {
     // Refused as a start, not lost: by now the conversation may exist
     if (!send.resumes) send.isStart = false;
     send.failure = null;
     send.resumes = false;
-    send.owner = this.#tab;
-    send.leaseUntil = this.#ports.clock.now() + LEASE_MS;
-    this.#save(send);
-    this.#host.changed();
+    send.owner = this._tab;
+    send.leaseUntil = this._ports.clock.now() + LEASE_MS;
+    this._save(send);
+    this._host.changed();
   }
 
-  #drop(send: Outgoing): void {
+  private _drop(send: Outgoing): void {
     this.sends = this.sends.filter((other) => other !== send);
-    if (this.#conversation) this.#store.removePending(this.#conversation, send.id);
-    this.#host.changed();
+    if (this._conversation) this._store.removePending(this._conversation, send.id);
+    this._host.changed();
   }
 
   /** Only text outlives the page: an attachment lives in the memory of its tab, and a choice can be made again. */
-  #save(send: Outgoing): void {
-    if (!this.#conversation || send.submission.type !== "text") return;
-    const { accepted: _, ...pending } = send;
-    this.#store.savePending(this.#conversation, pending);
-    this.#saved.add(send.id);
+  private _save(send: Outgoing): void {
+    if (!this._conversation || send.submission.type !== "text") return;
+    this._store.savePending(this._conversation, send);
+    this._saved.add(send.id);
   }
 
   /** Looks again when a tab has not come back to its send in time. One whose time is up waits in our own line already. */
-  #watchLeases(): void {
-    this.#stopWatching();
+  private _watchLeases(): void {
+    this._stopWatching();
     const leases = this.sends
-      .filter((send) => !send.failure && !send.accepted && !this.#mayTake(send))
+      .filter((send) => !send.failure && !send.accepted && !this._mayTake(send))
       .map((send) => send.leaseUntil);
     if (!leases.length) return;
-    this.#stopWatching = this.#scope.after(Math.min(...leases) - this.#ports.clock.now(), () => this.look());
+    this._stopWatching = this._scope.after(Math.min(...leases) - this._ports.clock.now(), () => this.look());
   }
 
   /**
@@ -222,61 +221,61 @@ export class Outbox {
    *
    * @returns false when another tab sends it, has sent it, or gave it up
    */
-  async #claim(send: Outgoing, leaseMs: number): Promise<boolean> {
-    const conversation = this.#conversation;
+  private async _claim(send: Outgoing, leaseMs: number): Promise<boolean> {
+    const conversation = this._conversation;
     if (!conversation || send.submission.type !== "text") return true;
     const claim = () => {
-      const stored = this.#store.pendingSend(conversation, send.id);
+      const stored = this._store.pendingSend(conversation, send.id);
       if (!stored) return false;
-      if (!this.#mayTake(stored)) {
+      if (!this._mayTake(stored)) {
         Object.assign(send, stored);
         return false;
       }
-      send.owner = this.#tab;
-      send.leaseUntil = this.#ports.clock.now() + leaseMs;
-      this.#save(send);
+      send.owner = this._tab;
+      send.leaseUntil = this._ports.clock.now() + leaseMs;
+      this._save(send);
       return true;
     };
-    const { exclusive } = this.#ports;
+    const { exclusive } = this._ports;
     // Without locks two tabs may both send it. The API then answers both alike and stores it once
-    return this.#scope.settle(exclusive ? exclusive(`es-webchat:${conversation}`, claim) : Promise.resolve(claim()));
+    return this._scope.settle(exclusive ? exclusive(`es-webchat:${conversation}`, claim) : Promise.resolve(claim()));
   }
 
-  async #run(): Promise<void> {
-    if (this.#running || this.#halted) return;
-    this.#running = true;
-    for (let next; (next = this.sends.find((send) => !send.failure && !send.accepted && this.#mayTake(send))); ) {
-      await this.#deliver(next);
+  private async _run(): Promise<void> {
+    if (this._running || this._halted) return;
+    this._running = true;
+    for (let next; (next = this.sends.find((send) => !send.failure && !send.accepted && this._mayTake(send)));) {
+      await this._deliver(next);
     }
-    this.#running = false;
+    this._running = false;
   }
 
   /** Sends one until it is accepted, refused, or somebody else's. */
-  async #deliver(send: Outgoing): Promise<void> {
+  private async _deliver(send: Outgoing): Promise<void> {
     let proof: string | null = null;
-    for (let failures = 0; !send.failure; ) {
+    for (let failures = 0; !send.failure;) {
       // Comes before the wait for a connection: with an identity, the text is stored
-      let identity = await this.#scope.settle(this.#host.identity());
-      if (!("ok" in identity) && !this.#ports.page.state().online) {
-        await this.#scope.settle(this.#online());
-        identity = await this.#scope.settle(this.#host.identity());
+      let identity = await this._scope.settle(this._host.identity());
+      if (!("ok" in identity) && !this._ports.page.state().online) {
+        await this._scope.settle(this._online());
+        identity = await this._scope.settle(this._host.identity());
       }
       let answer: Answer<AcceptedAnswer>;
       if ("ok" in identity) {
         answer = identity;
       } else {
-        if (!(await this.#claim(send, LEASE_MS))) {
+        if (!(await this._claim(send, LEASE_MS))) {
           // Gone from storage: another tab finished it. The conversation will show the message
-          if (send.owner === this.#tab) this.sends = this.sends.filter((other) => other !== send);
-          this.#host.changed();
+          if (send.owner === this._tab) this.sends = this.sends.filter((other) => other !== send);
+          this._host.changed();
           return this.look();
         }
         if (!this.sends.includes(send) || send.failure) return;
         send.isStart ||= !identity.accepted;
-        this.#save(send);
+        this._save(send);
         const request = { client_message_id: send.id, ...send.submission, context: send.context };
-        answer = await this.#scope.settle(
-          send.isStart ? this.#api.start(identity.secret, request, proof) : this.#api.send(identity.secret, request),
+        answer = await this._scope.settle(
+          send.isStart ? this._api.start(identity.secret, request, proof) : this._api.send(identity.secret, request),
         );
         if (!this.sends.includes(send) || send.failure) return;
       }
@@ -284,88 +283,88 @@ export class Outbox {
       if (answer.ok) {
         this.limitedUntil = 0;
         send.accepted = answer.value;
-        if (this.#conversation) this.#store.removePending(this.#conversation, send.id);
-        return this.#host.accepted(send);
+        if (this._conversation) this._store.removePending(this._conversation, send.id);
+        return this._host.accepted(send);
       }
       switch (answer.verdict) {
         case "transient": {
           // A proof works once: the repeated request goes without, as it may have been accepted already
           proof = null;
-          if (++failures > MAX_RETRIES) return this.#fail(send, answer.code, true);
-          const wait = Math.max(backoff(failures, this.#ports.random), answer.retryAfterMs);
-          if (answer.code === "MESSAGE_RATE_LIMITED") this.limitedUntil = this.#ports.clock.now() + wait;
-          send.leaseUntil = this.#ports.clock.now() + wait + LEASE_MS;
-          this.#save(send);
-          this.#host.changed();
-          await this.#pause(wait, answer.retryAfterMs);
+          if (++failures > MAX_RETRIES) return this._fail(send, answer.code, true);
+          const wait = Math.max(backoff(failures, this._ports.random), answer.retryAfterMs);
+          if (answer.code === "MESSAGE_RATE_LIMITED") this.limitedUntil = this._ports.clock.now() + wait;
+          send.leaseUntil = this._ports.clock.now() + wait + LEASE_MS;
+          this._save(send);
+          this._host.changed();
+          await this._pause(wait, answer.retryAfterMs);
           this.limitedUntil = 0;
-          this.#host.changed();
+          this._host.changed();
           break;
         }
         case "verify":
-          if (proof || !answer.siteKey) return this.#fail(send, "VERIFICATION_FAILED");
-          send.leaseUntil = this.#ports.clock.now() + CHALLENGE_TIMEOUT_MS + LEASE_MS;
-          this.#save(send);
-          proof = await this.#prove(answer.siteKey);
-          if (!proof) return this.#fail(send, "VERIFICATION_FAILED");
+          if (proof || !answer.siteKey) return this._fail(send, "VERIFICATION_FAILED");
+          send.leaseUntil = this._ports.clock.now() + CHALLENGE_TIMEOUT_MS + LEASE_MS;
+          this._save(send);
+          proof = await this._prove(answer.siteKey);
+          if (!proof) return this._fail(send, "VERIFICATION_FAILED");
           break;
         case "unavailable":
           // The next ones would be refused as well
           for (const other of this.sends) {
-            if (other !== send && !other.accepted && other.owner === this.#tab) this.#fail(other, answer.code);
+            if (other !== send && !other.accepted && other.owner === this._tab) this._fail(other, answer.code);
           }
-          this.#fail(send, answer.code);
-          return this.#host.unavailable();
+          this._fail(send, answer.code);
+          return this._host.unavailable();
         case "expired":
         case "revoked":
         case "credential":
         case "hidden":
         case "update":
-          return this.#host.over(answer);
+          return this._host.over(answer);
         default:
-          return this.#fail(send, answer.code);
+          return this._fail(send, answer.code);
       }
     }
   }
 
-  #fail(send: Outgoing, code: string, resumes = false): void {
+  private _fail(send: Outgoing, code: string, resumes = false): void {
     if (send.failure) return;
     send.failure = code;
     send.resumes = resumes;
     send.leaseUntil = 0;
-    if (this.sends.includes(send)) this.#save(send);
-    this.#host.changed();
+    if (this.sends.includes(send)) this._save(send);
+    this._host.changed();
   }
 
-  async #prove(siteKey: string): Promise<string | null> {
+  private async _prove(siteKey: string): Promise<string | null> {
     this.verifying = true;
-    this.#host.changed();
+    this._host.changed();
     const proof = await Promise.race([
-      this.#scope.settle(this.#ports.challenge(siteKey)).catch(() => null),
-      this.#scope.sleep(CHALLENGE_TIMEOUT_MS).then(() => null),
+      this._scope.settle(this._ports.challenge(siteKey)).catch(() => null),
+      this._scope.sleep(CHALLENGE_TIMEOUT_MS).then(() => null),
     ]);
     this.verifying = false;
-    this.#host.changed();
+    this._host.changed();
     return proof;
   }
 
   /** Waits, but no longer than until the connection returns. The time that the API asked for always passes. */
-  async #pause(ms: number, atLeastMs: number): Promise<void> {
-    await this.#scope.sleep(atLeastMs);
+  private async _pause(ms: number, atLeastMs: number): Promise<void> {
+    await this._scope.sleep(atLeastMs);
     if (ms <= atLeastMs) return;
     await new Promise<void>((resolve) => {
-      this.#wake = resolve;
-      this.#scope.after(ms - atLeastMs, resolve);
+      this._wake = resolve;
+      this._scope.after(ms - atLeastMs, resolve);
     });
-    this.#wake = null;
+    this._wake = null;
   }
 
-  async #online(): Promise<void> {
-    while (!this.#ports.page.state().online) {
+  private async _online(): Promise<void> {
+    while (!this._ports.page.state().online) {
       await new Promise<void>((resolve) => {
-        this.#wake = resolve;
+        this._wake = resolve;
       });
     }
-    this.#wake = null;
+    this._wake = null;
   }
 }

@@ -1,0 +1,115 @@
+// @vitest-environment node
+/** The real Socket.IO client against a real Socket.IO server, for what the simulated socket cannot prove. */
+import { createServer } from "node:http";
+import { Server } from "socket.io";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { socketIoSocket } from "../../../../src/webchat/contract/live-socket";
+import type { LiveSocket } from "../../../../src/webchat/conversation/ports";
+import { examples, problem } from "../../../webchat/fake-api";
+
+const PORT = 5534;
+const SECRET = "s".repeat(43);
+type Transport = "websocket" | "polling";
+
+let stop: () => Promise<void>;
+let sockets: LiveSocket[];
+beforeEach(() => {
+  sockets = [];
+  stop = async () => {};
+});
+afterEach(async () => {
+  for (const socket of sockets) socket.close();
+  await stop();
+});
+
+const serve = async (transports: Transport[], refuse?: string) => {
+  const http = createServer();
+  const io = new Server(http, { path: "/socket.io", transports, cors: { origin: "*" } });
+  const auths: unknown[] = [];
+  const received: unknown[] = [];
+  const used: string[] = [];
+  const namespace = io.of("/webchat");
+  namespace.use((socket, next) => {
+    auths.push(socket.handshake.auth);
+    if (!refuse) return next();
+    const { message, data } = examples<{ message: string; data: unknown }>("socket.connect_errors")[refuse]!;
+    next(Object.assign(new Error(message), { data }));
+  });
+  namespace.on("connection", (socket) => {
+    used.push(socket.conn.transport.name);
+    socket.onAny((name: string, frame: unknown) => received.push([name, frame]));
+    for (const frame of Object.values(examples("socket.server_events"))) socket.emit(frame.event as string, frame);
+  });
+  await new Promise<void>((resolve, reject) => {
+    http.once("error", reject);
+    http.listen(PORT, "127.0.0.1", resolve);
+  });
+  stop = () => io.close();
+  return { url: `http://127.0.0.1:${PORT}`, auths, received, used, namespace };
+};
+
+const connect = (url: string) => {
+  const events: [string, unknown?][] = [];
+  const socket = socketIoSocket(url, "wc_7kP9mX2q")(SECRET, {
+    connected: () => events.push(["connected"]),
+    frame: (frame) => events.push(["frame", frame]),
+    refused: (failure) => events.push(["refused", failure]),
+    lost: () => events.push(["lost"]),
+  });
+  sockets.push(socket);
+  return { socket, events };
+};
+
+describe("the Visitor socket", () => {
+  it.each<[string, Transport[], string]>([
+    ["a WebSocket", ["websocket", "polling"], "websocket"],
+    ["long-polling where WebSockets do not get through", ["polling"], "polling"],
+  ])("uses %s", async (_, transports, expected) => {
+    const server = await serve(transports);
+    const { socket, events } = connect(server.url);
+    const frames = Object.values(examples("socket.server_events"));
+    await expect.poll(() => events.length).toBe(frames.length + 1);
+    expect(events).toEqual([["connected"], ...frames.map((frame) => ["frame", frame])]);
+    expect(server.used).toEqual([expected]);
+    expect(server.auths).toEqual([{ widget_key: "wc_7kP9mX2q", visitor_secret: SECRET }]);
+    expect(problem("SocketAuth", server.auths[0])).toBeNull();
+
+    socket.send({ event: "message.read", data: { through_message_id: "msg_8f31" } });
+    await expect
+      .poll(() => server.received)
+      .toEqual([["message.read", examples("socket.visitor_events").message_read]]);
+
+    server.namespace.disconnectSockets(true);
+    await expect.poll(() => events.at(-1)).toEqual(["lost"]);
+  });
+
+  it.each([
+    ["CONVERSATION_EXPIRED", { verdict: "expired", retryAfterMs: 0 }],
+    ["SERVICE_UNAVAILABLE", { verdict: "transient", retryAfterMs: 5000 }],
+  ])("passes on the refusal %s", async (code, expected) => {
+    const server = await serve(["websocket"], code);
+    const { events } = connect(server.url);
+    await expect.poll(() => events).toEqual([["refused", expect.objectContaining({ code, ...expected })]]);
+  });
+
+  it("says that nobody answered, once, and does not try again by itself", async () => {
+    const server = await serve(["websocket"]);
+    await stop();
+    stop = async () => {};
+    const { events } = connect(server.url);
+    await expect.poll(() => events.length).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(events).toEqual([["refused", expect.objectContaining({ verdict: "transient", code: "NETWORK" })]]);
+  });
+
+  it("is silent once it is closed", async () => {
+    const server = await serve(["websocket"]);
+    const { socket, events } = connect(server.url);
+    await expect.poll(() => events.length).toBeGreaterThan(1);
+    const before = events.length;
+    socket.close();
+    await expect.poll(() => server.namespace.sockets.size).toBe(0);
+    expect(events).toHaveLength(before);
+  });
+});

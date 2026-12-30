@@ -323,7 +323,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
     if (isRevoking) return wakeRevoke?.();
     isRevoking = true;
     const givenUp = new Set<string>();
-    for (let failures = 0; ; ) {
+    for (let failures = 0; ;) {
       const next = store.revocations().find(({ id }) => !givenUp.has(id));
       if (!next) break;
       const answer = await life.settle(api.revoke(next.secret));

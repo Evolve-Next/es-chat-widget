@@ -102,8 +102,7 @@ export const visitorApi = (options: {
       }),
     send: (secret, message) => call("POST", "/messages", secret, readAccepted, message),
     conversation: (secret) => call("GET", "/conversation", secret, readConversation),
-    history: (secret, older) =>
-      call("GET", `/messages${older ? query("before", older) : ""}`, secret, readHistory),
+    history: (secret, older) => call("GET", `/messages${older ? query("before", older) : ""}`, secret, readHistory),
     events: (secret, after) => call("GET", `/events${query("after", after)}`, secret, readEvents),
     availability: (secret) =>
       call("GET", "/availability", secret, (payload) => (payload ? readAvailability(payload) : null)),

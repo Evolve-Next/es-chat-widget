@@ -10,13 +10,14 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ValidateFunction } from "ajv/dist/2020.js";
 import { Ajv2020 } from "ajv/dist/2020.js";
 
 type Json = Record<string, unknown>;
 
-const contract = fileURLToPath(new URL("../../contract/webchat/v1/", import.meta.url));
+const contract = join(dirname(fileURLToPath(import.meta.url)), "../../contract/webchat/v1/");
 const load = (file: string): Json => JSON.parse(readFileSync(contract + file, "utf8")) as Json;
 /** The pinned examples of one file, by name. */
 export const examples = <T = Json>(file: string): Record<string, T> =>
@@ -156,6 +157,10 @@ export class FakeApi {
   refuseNext(route: string, name: string, times = 1): void {
     if (!errors[name]) throw new Error(`No example ${name}`);
     for (let index = 0; index < times; index++) this.#refusals.push({ route, name });
+  }
+
+  refuseNothing(): void {
+    this.#refusals = [];
   }
 
   /** `route` as in "GET /messages", without a query. */
@@ -392,9 +397,9 @@ export class FakeApi {
   }
 
   #accept(lead: FakeLead, body: Json): ApiAnswer {
-    const { client_message_id: clientId, context: _, verification: __, ...content } = body as Json & {
-      client_message_id: string;
-    };
+    const clientId = body.client_message_id as string;
+    // Neither counts when two requests are compared
+    const content = without(body, "client_message_id", "context", "verification");
     const known = lead.accepted.get(clientId);
     if (known) {
       return known.content === JSON.stringify(content) ? known.answer : refusal("MESSAGE_ID_CONFLICT");
@@ -586,6 +591,10 @@ const unknownField = (body: Json): string | null => {
   ];
   return extra.length ? `unknown fields ${extra.join(", ")}` : null;
 };
+
+/** A copy of `value` without some fields. */
+export const without = (value: Json, ...names: string[]): Json =>
+  Object.fromEntries(Object.entries(value).filter(([name]) => !names.includes(name)));
 
 const titleOf = (interactive: Json, optionId: string): string => {
   const found = JSON.stringify(interactive).match(new RegExp(`"id":"${optionId}","title":"([^"]+)"`));

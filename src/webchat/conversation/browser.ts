@@ -12,7 +12,8 @@ const sharedStorage = (window: Window): SharedStorage | null => {
       get: (key) => storage.getItem(key),
       set: (key, value) => storage.setItem(key, value),
       remove: (key) => storage.removeItem(key),
-      keys: () => Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter((key) => key !== null),
+      keys: () =>
+        Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter((key) => key !== null),
       onChange(listener) {
         // Fires for what other tabs write, never for our own
         const changed = (event: StorageEvent) => event.storageArea === storage && listener();
@@ -51,7 +52,11 @@ const listen = (target: EventTarget, names: string[], listener: () => void) => {
 };
 
 /** What a conversation needs, from a real browser. */
-export const browserPorts = (options: { apiBase: string; widgetKey: string; window?: Window & typeof globalThis }): Ports => {
+export const browserPorts = (options: {
+  apiBase: string;
+  widgetKey: string;
+  window?: Window & typeof globalThis;
+}): Ports => {
   const { apiBase, widgetKey, window: view = window } = options;
   const { document, navigator } = view;
   return {

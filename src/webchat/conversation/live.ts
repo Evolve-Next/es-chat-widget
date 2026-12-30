@@ -43,37 +43,37 @@ export class Live {
   connection: Connection = "connecting";
   businessTyping = false;
 
-  #ports: Ports;
-  #api: VisitorApi;
-  #secret: string;
-  #stream: Stream;
-  #scope: Scope;
-  #host: LiveHost;
+  private _ports: Ports;
+  private _api: VisitorApi;
+  private _secret: string;
+  private _stream: Stream;
+  private _scope: Scope;
+  private _host: LiveHost;
 
-  #resumed = false;
+  private _resumed = false;
   /** Ask for events even if we heard of none: at the start, and when polling. */
-  #ask = true;
-  #syncing = false;
-  #wakeSync: (() => void) | null = null;
+  private _ask = true;
+  private _syncing = false;
+  private _wakeSync: (() => void) | null = null;
 
-  #socket: LiveSocket | null = null;
+  private _socket: LiveSocket | null = null;
   /** The API said `conversation.ready` on this socket. */
-  #isReady = false;
-  #socketFailures = 0;
-  #cancelReconnect = () => {};
-  #pollPlanned = false;
-  #cancelPoll = () => {};
-  #cancelNotice = () => {};
-  #cancelHeartbeat = () => {};
-  #cancelReadyTimeout = () => {};
+  private _isReady = false;
+  private _socketFailures = 0;
+  private _cancelReconnect = () => {};
+  private _pollPlanned = false;
+  private _cancelPoll = () => {};
+  private _cancelNotice = () => {};
+  private _cancelHeartbeat = () => {};
+  private _cancelReadyTimeout = () => {};
 
   /** Positions sent on this socket. */
-  #told: Record<"delivered" | "read", string | null> = { delivered: null, read: null };
+  private _told: Record<"delivered" | "read", string | null> = { delivered: null, read: null };
 
-  #typing = false;
-  #typingSentAt = 0;
-  #cancelTypingIdle = () => {};
-  #cancelBusinessTyping = () => {};
+  private _typing = false;
+  private _typingSentAt = 0;
+  private _cancelTypingIdle = () => {};
+  private _cancelBusinessTyping = () => {};
 
   constructor(options: {
     ports: Ports;
@@ -83,300 +83,300 @@ export class Live {
     scope: Scope;
     host: LiveHost;
   }) {
-    this.#ports = options.ports;
-    this.#api = options.api;
-    this.#secret = options.secret;
-    this.#stream = options.stream;
-    this.#scope = options.scope;
-    this.#host = options.host;
-    this.#scope.onClose(() => {
+    this._ports = options.ports;
+    this._api = options.api;
+    this._secret = options.secret;
+    this._stream = options.stream;
+    this._scope = options.scope;
+    this._host = options.host;
+    this._scope.onClose(() => {
       this.typing(false);
-      this.#socket?.close();
-      this.#socket = null;
+      this._socket?.close();
+      this._socket = null;
     });
   }
 
   start(): void {
-    this.#noticeLater();
-    void this.#sync();
+    this._noticeLater();
+    void this._sync();
   }
 
   /** The page became visible or hidden, went online or offline. */
   pageChanged(): void {
-    const { visible, online } = this.#ports.page.state();
-    this.#beat();
+    const { visible, online } = this._ports.page.state();
+    this._beat();
     if (!visible) this.typing(false);
     if (!online) return;
-    this.#wakeSync?.();
-    if (!this.#resumed || this.#isReady) return;
-    this.#connect();
-    if (this.#socketFailures) this.#poll();
+    this._wakeSync?.();
+    if (!this._resumed || this._isReady) return;
+    this._connect();
+    if (this._socketFailures) this._poll();
   }
 
   /** Tells the API how far the Visitor received and read, as far as it does not know. */
   tellPositions(): void {
-    if (!this.#isReady || !this.#socket) return;
-    const untold = this.#stream.untold;
+    if (!this._isReady || !this._socket) return;
+    const untold = this._stream.untold;
     for (const kind of ["delivered", "read"] as const) {
       const id = untold[kind];
-      if (!id || id === this.#told[kind]) continue;
-      this.#told[kind] = id;
-      this.#send({ event: `message.${kind}`, data: { through_message_id: id } });
+      if (!id || id === this._told[kind]) continue;
+      this._told[kind] = id;
+      this._send({ event: `message.${kind}`, data: { through_message_id: id } });
     }
   }
 
   /** Called on each input with true, and with false when the field is empty, sent or closed. */
   typing(active: boolean): void {
-    this.#cancelTypingIdle();
+    this._cancelTypingIdle();
     if (!active) {
-      if (this.#typing) this.#send({ event: "typing.changed", data: { typing: false } });
-      this.#typing = false;
+      if (this._typing) this._send({ event: "typing.changed", data: { typing: false } });
+      this._typing = false;
       return;
     }
-    if (!this.#isReady) return;
-    const now = this.#ports.clock.now();
-    if (!this.#typing || now - this.#typingSentAt >= TYPING_REFRESH_MS) {
-      this.#typing = true;
-      this.#typingSentAt = now;
-      this.#send({ event: "typing.changed", data: { typing: true } });
+    if (!this._isReady) return;
+    const now = this._ports.clock.now();
+    if (!this._typing || now - this._typingSentAt >= TYPING_REFRESH_MS) {
+      this._typing = true;
+      this._typingSentAt = now;
+      this._send({ event: "typing.changed", data: { typing: true } });
     }
-    this.#cancelTypingIdle = this.#scope.after(TYPING_IDLE_MS, () => this.typing(false));
+    this._cancelTypingIdle = this._scope.after(TYPING_IDLE_MS, () => this.typing(false));
   }
 
   /** History can no longer be continued: start over with the latest page. */
   reload(): void {
-    this.#stream.loaded = false;
-    this.#resumed = false;
-    this.#ask = true;
-    this.#wakeSync?.();
-    void this.#sync();
+    this._stream.loaded = false;
+    this._resumed = false;
+    this._ask = true;
+    this._wakeSync?.();
+    void this._sync();
   }
 
   // Synchronisation over HTTP
 
-  async #sync(): Promise<void> {
-    if (this.#syncing) return;
-    this.#syncing = true;
-    for (let failures = 0; this.#incomplete; ) {
-      const before = this.#progress;
-      const failure = await this.#step();
-      if (failure && TERMINAL.has(failure.verdict)) return this.#host.over(failure);
+  private async _sync(): Promise<void> {
+    if (this._syncing) return;
+    this._syncing = true;
+    for (let failures = 0; this._incomplete;) {
+      const before = this._progress;
+      const failure = await this._step();
+      if (failure && TERMINAL.has(failure.verdict)) return this._host.over(failure);
       if (failure?.verdict === "cursor") {
-        this.#stream.loaded = false;
-        this.#resumed = false;
-        this.#ask = true;
+        this._stream.loaded = false;
+        this._resumed = false;
+        this._ask = true;
       }
       // Nothing new, although we know of more: the event is on its way, or something is wrong. Do not hurry
-      const stuck = !failure && this.#incomplete && this.#progress === before;
+      const stuck = !failure && this._incomplete && this._progress === before;
       if (!failure && !stuck) {
         failures = 0;
         continue;
       }
       failures++;
       if (failure?.verdict === "cursor" && failures === 1) continue;
-      if (failure && this.connection === "polling") this.#setConnection("reconnecting");
-      const slowest = this.#socketFailures ? POLL_MS : 0;
-      await this.#pause(Math.max(backoff(failures, this.#ports.random), failure?.retryAfterMs ?? 0, slowest));
+      if (failure && this.connection === "polling") this._setConnection("reconnecting");
+      const slowest = this._socketFailures ? POLL_MS : 0;
+      await this._pause(Math.max(backoff(failures, this._ports.random), failure?.retryAfterMs ?? 0, slowest));
     }
-    this.#syncing = false;
+    this._syncing = false;
     this.tellPositions();
-    this.#pollLater();
+    this._pollLater();
   }
 
-  get #incomplete(): boolean {
-    return !this.#resumed || !this.#stream.loaded || this.#ask || this.#stream.behind;
+  private get _incomplete(): boolean {
+    return !this._resumed || !this._stream.loaded || this._ask || this._stream.behind;
   }
 
-  get #progress(): string {
-    return [this.#resumed, this.#stream.loaded, this.#stream.checkpoint, this.#stream.sequence].join();
+  private get _progress(): string {
+    return [this._resumed, this._stream.loaded, this._stream.checkpoint, this._stream.sequence].join();
   }
 
   /** The next request that is missing, in the order of the contract. */
-  async #step(): Promise<Failure | null> {
-    const stream = this.#stream;
-    while (!this.#ports.page.state().online) await this.#pause(null);
+  private async _step(): Promise<Failure | null> {
+    const stream = this._stream;
+    while (!this._ports.page.state().online) await this._pause(null);
 
-    if (!this.#resumed) {
-      const answer = await this.#scope.settle(this.#api.conversation(this.#secret));
+    if (!this._resumed) {
+      const answer = await this._scope.settle(this._api.conversation(this._secret));
       if (!answer.ok) return answer;
-      this.#resumed = true;
+      this._resumed = true;
       if (!stream.loaded) stream.begin(answer.value);
-      this.#host.resumed(answer.value);
-      this.#connect();
+      this._host.resumed(answer.value);
+      this._connect();
       return null;
     }
     if (!stream.loaded) {
-      const answer = await this.#scope.settle(this.#api.history(this.#secret));
+      const answer = await this._scope.settle(this._api.history(this._secret));
       if (!answer.ok) return answer;
       stream.load(answer.value);
-      this.#host.changed();
+      this._host.changed();
       return null;
     }
-    const answer = await this.#scope.settle(this.#api.events(this.#secret, stream.checkpoint ?? ""));
+    const answer = await this._scope.settle(this._api.events(this._secret, stream.checkpoint ?? ""));
     if (!answer.ok) return answer;
     const changes = stream.receivePage(answer.value);
     if (!changes) return { ok: false, verdict: "cursor", code: "GAP", retryAfterMs: 0, siteKey: null };
-    this.#ask = answer.value.hasMore;
-    if (!this.#isReady && this.#socketFailures) this.#setConnection("polling");
-    this.#host.changed(changes);
+    this._ask = answer.value.hasMore;
+    if (!this._isReady && this._socketFailures) this._setConnection("polling");
+    this._host.changed(changes);
     return null;
   }
 
   /** Waits for `ms`, or with null until something wakes us: the connection returned, or the page is seen again. */
-  async #pause(ms: number | null): Promise<void> {
-    await this.#scope.settle(
+  private async _pause(ms: number | null): Promise<void> {
+    await this._scope.settle(
       new Promise<void>((resolve) => {
-        this.#wakeSync = resolve;
-        if (ms !== null) this.#scope.after(ms, resolve);
+        this._wakeSync = resolve;
+        if (ms !== null) this._scope.after(ms, resolve);
       }),
     );
-    this.#wakeSync = null;
+    this._wakeSync = null;
   }
 
   // Without a socket
 
-  #pollLater(): void {
-    if (this.#pollPlanned || !this.#socketFailures || this.#isReady) return;
-    this.#pollPlanned = true;
-    const cancel = this.#scope.after(POLL_MS, () => {
-      this.#pollPlanned = false;
-      this.#poll();
+  private _pollLater(): void {
+    if (this._pollPlanned || !this._socketFailures || this._isReady) return;
+    this._pollPlanned = true;
+    const cancel = this._scope.after(POLL_MS, () => {
+      this._pollPlanned = false;
+      this._poll();
     });
-    this.#cancelPoll = () => {
-      this.#pollPlanned = false;
+    this._cancelPoll = () => {
+      this._pollPlanned = false;
       cancel();
     };
   }
 
   /** A page that nobody sees asks for nothing. It asks when it is seen again. */
-  #poll(): void {
-    if (this.#isReady || !this.#ports.page.state().visible) return;
-    this.#cancelPoll();
-    this.#ask = true;
-    void this.#sync();
+  private _poll(): void {
+    if (this._isReady || !this._ports.page.state().visible) return;
+    this._cancelPoll();
+    this._ask = true;
+    void this._sync();
   }
 
   // The socket
 
-  #connect(): void {
-    if (this.#socket || !this.#scope.active || !this.#ports.page.state().online) return;
-    this.#cancelReconnect();
+  private _connect(): void {
+    if (this._socket || !this._scope.active || !this._ports.page.state().online) return;
+    this._cancelReconnect();
     /** Late words of a socket that was replaced, or of a conversation that is over, count for nothing. */
-    const current = () => this.#socket === socket && this.#scope.holds();
-    const socket: LiveSocket = this.#ports.openSocket(this.#secret, {
+    const current = () => this._socket === socket && this._scope.holds();
+    const socket: LiveSocket = this._ports.openSocket(this._secret, {
       connected: () => {
-        if (current()) this.#cancelReadyTimeout = this.#scope.after(READY_TIMEOUT_MS, () => this.#lost(0));
+        if (current()) this._cancelReadyTimeout = this._scope.after(READY_TIMEOUT_MS, () => this._lost(0));
       },
       frame: (frame) => {
-        if (current()) this.#receive(frame);
+        if (current()) this._receive(frame);
       },
       refused: (failure) => {
         if (!current()) return;
-        if (TERMINAL.has(failure.verdict)) this.#host.over(failure);
-        else this.#lost(failure.retryAfterMs);
+        if (TERMINAL.has(failure.verdict)) this._host.over(failure);
+        else this._lost(failure.retryAfterMs);
       },
       lost: () => {
-        if (current()) this.#lost(0);
+        if (current()) this._lost(0);
       },
     });
-    this.#socket = socket;
+    this._socket = socket;
   }
 
-  #lost(retryAfterMs: number): void {
-    this.#socket?.close();
-    this.#socket = null;
-    this.#isReady = false;
-    this.#told = { delivered: null, read: null };
-    this.#typing = false;
-    this.#cancelTypingIdle();
-    this.#cancelReadyTimeout();
-    this.#cancelHeartbeat();
-    this.#setBusinessTyping(false);
-    this.#socketFailures++;
+  private _lost(retryAfterMs: number): void {
+    this._socket?.close();
+    this._socket = null;
+    this._isReady = false;
+    this._told = { delivered: null, read: null };
+    this._typing = false;
+    this._cancelTypingIdle();
+    this._cancelReadyTimeout();
+    this._cancelHeartbeat();
+    this._setBusinessTyping(false);
+    this._socketFailures++;
     if (this.connection === "live") {
-      this.#setConnection("connecting");
-      this.#noticeLater();
+      this._setConnection("connecting");
+      this._noticeLater();
     }
-    const wait = Math.max(backoff(this.#socketFailures, this.#ports.random), retryAfterMs);
-    this.#cancelReconnect = this.#scope.after(wait, () => this.#connect());
-    if (!this.#syncing) this.#pollLater();
+    const wait = Math.max(backoff(this._socketFailures, this._ports.random), retryAfterMs);
+    this._cancelReconnect = this._scope.after(wait, () => this._connect());
+    if (!this._syncing) this._pollLater();
   }
 
-  #receive(frame: unknown): void {
+  private _receive(frame: unknown): void {
     const received = readFrame(frame);
     if (!received) return;
     if (!("kind" in received)) {
-      const changes = this.#stream.receive(received);
+      const changes = this._stream.receive(received);
       if (changes.some(({ what }) => what.kind === "created" && what.message.sender === "business")) {
-        this.#setBusinessTyping(false);
+        this._setBusinessTyping(false);
       }
-      if (changes.length) this.#host.changed(changes);
+      if (changes.length) this._host.changed(changes);
       this.tellPositions();
-      if (this.#stream.behind) void this.#sync();
+      if (this._stream.behind) void this._sync();
       return;
     }
     switch (received.kind) {
       case "ready":
-        this.#cancelReadyTimeout();
-        this.#isReady = true;
-        this.#socketFailures = 0;
-        this.#cancelPoll();
-        this.#cancelNotice();
-        this.#stream.heardOf(received.sequence);
-        this.#setConnection("live");
-        this.#beat();
+        this._cancelReadyTimeout();
+        this._isReady = true;
+        this._socketFailures = 0;
+        this._cancelPoll();
+        this._cancelNotice();
+        this._stream.heardOf(received.sequence);
+        this._setConnection("live");
+        this._beat();
         this.tellPositions();
-        if (this.#resumed) void this.#sync();
+        if (this._resumed) void this._sync();
         break;
       case "typing":
-        this.#setBusinessTyping(received.typing);
+        this._setBusinessTyping(received.typing);
         break;
       case "unread":
-        this.#stream.unreadInAll = received.unreadCount;
-        this.#host.changed();
+        this._stream.unreadInAll = received.unreadCount;
+        this._host.changed();
         break;
       case "availability":
-        this.#host.availability(received);
+        this._host.availability(received);
         break;
       case "over":
-        this.#host.over(received.failure);
+        this._host.over(received.failure);
         break;
     }
   }
 
-  #send(frame: VisitorFrame): void {
-    if (this.#isReady) this.#socket?.send(frame);
+  private _send(frame: VisitorFrame): void {
+    if (this._isReady) this._socket?.send(frame);
   }
 
   /** Presence: now, and every 30 seconds while the chat can be seen. */
-  #beat(): void {
-    this.#cancelHeartbeat();
-    if (!this.#isReady || !this.#ports.page.state().visible) return;
-    this.#send({ event: "presence.heartbeat", data: { chat_open: true, visible: true } });
-    this.#cancelHeartbeat = this.#scope.after(HEARTBEAT_MS, () => this.#beat());
+  private _beat(): void {
+    this._cancelHeartbeat();
+    if (!this._isReady || !this._ports.page.state().visible) return;
+    this._send({ event: "presence.heartbeat", data: { chat_open: true, visible: true } });
+    this._cancelHeartbeat = this._scope.after(HEARTBEAT_MS, () => this._beat());
   }
 
-  #noticeLater(): void {
-    this.#cancelNotice();
-    this.#cancelNotice = this.#scope.after(NOTICE_MS, () => {
-      if (this.connection === "connecting") this.#setConnection("reconnecting");
+  private _noticeLater(): void {
+    this._cancelNotice();
+    this._cancelNotice = this._scope.after(NOTICE_MS, () => {
+      if (this.connection === "connecting") this._setConnection("reconnecting");
     });
   }
 
-  #setConnection(connection: Connection): void {
+  private _setConnection(connection: Connection): void {
     if (this.connection === connection) return;
     this.connection = connection;
-    this.#host.changed();
+    this._host.changed();
   }
 
   /** The API ends it after eight seconds. This is for the case that its word does not reach us. */
-  #setBusinessTyping(typing: boolean): void {
-    this.#cancelBusinessTyping();
+  private _setBusinessTyping(typing: boolean): void {
+    this._cancelBusinessTyping();
     if (typing) {
-      this.#cancelBusinessTyping = this.#scope.after(TYPING_EXPIRES_MS, () => this.#setBusinessTyping(false));
+      this._cancelBusinessTyping = this._scope.after(TYPING_EXPIRES_MS, () => this._setBusinessTyping(false));
     }
     if (this.businessTyping === typing) return;
     this.businessTyping = typing;
-    this.#host.changed();
+    this._host.changed();
   }
 }
