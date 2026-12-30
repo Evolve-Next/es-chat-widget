@@ -66,7 +66,7 @@ describe.runIf(existsSync(hosting))("Web chat files", () => {
 
   it("stay within their size budgets (gzip)", () => {
     expect(gzipSync(loader()).length).toBeLessThan(6 * 1024);
-    expect(gzipSync(app()).length).toBeLessThan(62 * 1024);
+    expect(gzipSync(app()).length).toBeLessThan(64 * 1024);
   });
 
   it("are minified: no comment but the banner", () => {

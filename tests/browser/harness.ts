@@ -202,8 +202,15 @@ export const findings = async (page: Page) => {
       .slice(1)
       .map((part) => Number(part).toString(16).padStart(2, "0"))
       .join("")}`;
-  // Whether a video has captions depends on who sent it. The chat gets none to show, so axe can only ask
-  const forPeople = ["video-caption"];
+  // Whether a video in a message has captions depends on who sent it. The chat gets none to show, so axe can only ask
+  const isSentVideo = ({ target }: (typeof incomplete)[number]["nodes"][number]) =>
+    page.evaluate((path) => {
+      const [outer, inner] = [path].flat(2);
+      const root = document.querySelector(outer!)?.shadowRoot;
+      return Boolean(inner && root?.querySelector(inner)?.matches(".message video"));
+    }, target as string[]);
+  const isForPeople = async (id: string, node: (typeof incomplete)[number]["nodes"][number]) =>
+    id === "video-caption" && (await isSentVideo(node));
   const isDecided = (node: (typeof incomplete)[number]["nodes"][number]) => {
     const reason = node.any[0]?.data?.messageKey;
     if (reason === "bgOverlap") return isMenuOpen;
@@ -211,9 +218,12 @@ export const findings = async (page: Page) => {
       return false;
     return contrast(hex(questionColours[0]!), hex(questionColours[1]!)) >= 4.5;
   };
-  const undecided = incomplete
-    .filter(({ id }) => !forPeople.includes(id))
-    .map(({ id, nodes }) => ({ id, nodes: nodes.filter((node) => !isDecided(node)) }));
+  const undecided = [];
+  for (const { id, nodes } of incomplete) {
+    const open = [];
+    for (const node of nodes) if (!isDecided(node) && !(await isForPeople(id, node))) open.push(node);
+    undecided.push({ id, nodes: open });
+  }
   return [...violations, ...undecided]
     .filter(({ nodes }) => nodes.length > 0)
     .map(({ id, nodes }) => [id, nodes.map((node) => node.html)] as const);

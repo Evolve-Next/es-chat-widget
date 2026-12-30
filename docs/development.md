@@ -57,7 +57,7 @@ src/
   webchat/            Web chat, see below
 stories/              Storybook stories (inline mount + fixtures)
 tests/unit            mount / config / embed behaviour; webchat/ for Web chat
-tests/dist            public file contract (4 files, no maps, classic script, size budget); Web chat files and hosting/
+tests/dist            public file contract (4 files, no maps, classic script, size budget); Web chat files (gzip: chat.js under 6 KB, app.js under 64 KB) and hosting/
 tests/browser         Web chat in real browsers (Playwright)
 reference/v0          the pre-Vite files as served on 2026-11-29, for compare.html
 ```
@@ -169,7 +169,7 @@ src/webchat/
   into elements: one entry of `RENDERERS` per type. `scroller.ts` decides what is in view and calls `markViewed`.
 - **Kinds of messages**: a renderer gives a `Shown`: its elements, what is heard, and what to do when something changes or
   the message goes. `attachment.ts` has the files, `prompt.ts` the questions with `calendar-view.ts`, `place.ts` the
-  locations (a drawn map: nobody is asked for a real one), `player.ts` every sound. A picture loads when it comes into
+  locations (a drawn map, the same for every place and hidden from screen readers: nobody is asked for a real one), `player.ts` every sound. A picture loads when it comes into
   view, by its small image if it has one; a video, a sound and a document load when the Visitor asks for them.
 - **Sending files, voice notes and locations** (`tools.ts`): the buttons before the message field, shown only when the
   settings and the API allow it, and the sheet that takes the place of the field: `tray.ts`, `recorder.ts` and
@@ -177,7 +177,7 @@ src/webchat/
 - **In front of the chat** (`overlay.ts`): a list, a calendar or a picture. Escape closes that and not the chat, Tab stays
   inside, and focus goes back. Keys reach the panel only through `handleKey`: the loader keeps them from every listener.
 - **Speaking up**: only `announcer.ts` is a live region of the open chat. The message list is not one, or a screen reader
-  would read out the history. `news.ts` says each new message once. While minimised the loader's status line says the count.
+  would read out the history. It is outside of the panel, which is `inert` while a picture covers it. `news.ts` says each new message once. While minimised the loader's status line says the count.
 - **Loader and app of two releases** (`app-interface.ts`): what was added after the first release is optional on both sides.
   `tests/browser/versions.spec.ts` pairs each with the first one.
 - **Conversation engine**: `createConversation` (`conversation/index.ts`) gives a state to read, a subscription and what a

@@ -242,6 +242,29 @@ describe("received files", () => {
     expect(container.querySelector(".map img, iframe")).toBeNull();
   });
 
+  it.each([
+    ["India Gate", "New Delhi", ["Location: India Gate", "New Delhi"], "Location: India Gate: New Delhi"],
+    ["India Gate", null, ["Location: India Gate", "28.6129, 77.2295"], "Location: India Gate: 28.6129, 77.2295"],
+    [null, "New Delhi", ["Location: Location", "New Delhi"], "Location: New Delhi"],
+    [null, null, ["Location: Location", "28.6129, 77.2295"], "Location: 28.6129, 77.2295"],
+  ])("a place named %s at %s: words say where it is, the drawing nothing", async (name, address, lines, heard) => {
+    const conversation = active([sampleItem("business", "Hi!")]);
+    const { all, find, said } = await mount(conversation);
+    const place = received({ type: "location", latitude: 28.6129, longitude: 77.2295, name, address });
+    conversation.set({ items: [...conversation.getState().items, place] });
+    await settle();
+    const map = find(".map")!;
+    expect(map.getAttribute("aria-hidden")).toBe("true");
+    expect(map.textContent).toBe("");
+    expect(map.matches("[aria-label], [title], [role], :has([aria-label], [title], title)")).toBe(false);
+    expect(
+      all(".bubble p")
+        .map((line) => line.textContent)
+        .slice(-2),
+    ).toEqual(lines);
+    expect(said()).toContain(`Acme Support: ${heard}`);
+  });
+
   it("a message that cannot be drawn leaves the others usable", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const broken = received({ type: "location" } as unknown as Content);

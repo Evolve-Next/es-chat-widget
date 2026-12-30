@@ -2,6 +2,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
+import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
 import type { Chat, PageOptions } from "./harness.ts";
 import { findings, startChat, visit } from "./harness.ts";
 import type { Network } from "./network.ts";
@@ -214,6 +215,75 @@ for (const height of [340, 280]) {
     });
   });
 }
+
+/** As many characters as the contract allows, without a place to break the line. */
+const long = (count: number) => "Wohnungsbesichtigungstermine".repeat(40).slice(0, count);
+const LONG: Record<string, State> = {
+  messages: async ({ received }, { api }) => {
+    const titles = (count: number) => Array.from({ length: count }, (_, at) => ({ id: `opt_long${at}`, title: long(20) }));
+    const ask = (type: string, action: unknown) => ({
+      type: "interactive",
+      interactive: { type, header: { text: long(60) }, body: { text: long(200) }, action, footer: { text: long(60) } },
+    });
+    api.say(api.lead, ask("button", { buttons: titles(3).map((reply) => ({ type: "reply", reply })) }));
+    api.say(api.lead, ask("csat", { options: titles(5) }));
+    api.say(api.lead, ask("list", { button: long(20), sections: [{ title: long(20), rows: titles(2) }] }));
+    api.say(api.lead, giveDocument(api, { filename: `${long(120)}.pdf` }));
+    api.say(api.lead, { type: "location", location: { ...PLACE.location, name: long(90), address: long(200) } });
+    await expect(received).toHaveCount(5);
+  },
+  "an open list": async ({ received, host }, { api }) => {
+    const rows = Array.from({ length: 5 }, (_, at) => ({ id: `opt_long${at}`, title: long(24), description: long(72) }));
+    api.say(api.lead, {
+      ...PROMPTS.list,
+      interactive: {
+        ...PROMPTS.list.interactive,
+        action: {
+          button: long(20),
+          sections: [1, 2].map((id) => ({
+            title: long(20),
+            rows: rows.map((row) => ({ ...row, id: `${row.id}_${id}` })),
+          })),
+        },
+      },
+    });
+    await received.getByRole("button", { name: long(20) }).click();
+    await expect(host.locator(".row")).toHaveCount(10);
+  },
+  "files to send": async (parts) => {
+    await pick(parts, pdf(`${long(120)}.pdf`), pdf("b.pdf"), { ...pdf(`${long(80)}.html`), mimeType: "text/html" });
+    await expect(parts.host.locator(".picked li")).toHaveCount(2);
+  },
+};
+test.describe("a wide font, 360 px, the longest words", () => {
+  test.use({ viewport: { width: 360, height: 640 } });
+  for (const [name, state] of Object.entries(LONG)) {
+    test(`everything fits: ${name}`, async ({ page }) => {
+      const settings = { ...wireFixtures.default, display_name: long(60) };
+      const parts = await begin(page, { settings });
+      // Every letter as wide as a W, whatever fonts this computer has
+      await parts.host.evaluate((host) => {
+        const style = document.createElement("style");
+        style.textContent = "* { font-family: 'Liberation Mono', 'Courier New', monospace !important }";
+        host.shadowRoot!.append(style);
+      });
+      await state(parts, parts.network, page);
+      const isWide = await parts.host.locator(".name").evaluate((element) => {
+        const widthOf = (text: string) => {
+          const probe = document.createElement("span");
+          probe.textContent = text;
+          element.append(probe);
+          const { width } = probe.getBoundingClientRect();
+          probe.remove();
+          return width;
+        };
+        return Math.abs(widthOf("iiiiiiii") - widthOf("WWWWWWWW")) < 1;
+      });
+      expect(isWide).toBe(true);
+      expect(await problems(page)).toEqual([]);
+    });
+  }
+});
 
 test("right to left: files, choices and the sheet follow, the calendar and a recording do not", async ({ page }) => {
   const { host, received, network } = await reach(page, STATES["open choices"]!, LOOKS["arabic, right to left"]);

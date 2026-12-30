@@ -12,7 +12,7 @@ import { APP_TEXT } from "../strings";
 import { captionOf, createAttachments } from "./attachment";
 import { formatted } from "./format";
 import type { Overlay } from "./overlay";
-import { locationCard } from "./place";
+import { coordinates, locationCard } from "./place";
 import { createPrompt } from "./prompt";
 import type { Shown } from "./shown";
 import { glyph, newTabNote } from "./ui";
@@ -82,7 +82,7 @@ export const createContent = (options: ContentOptions): ((item: ChatItem) => Sho
     document: ({ media }) => attachments.document(media),
     location: (place) => ({
       nodes: locationCard(place),
-      heard: [APP_TEXT.location, place.name, place.address].filter(Boolean).join(": "),
+      heard: [APP_TEXT.location, place.name, place.address || coordinates(place)].filter(Boolean).join(": "),
     }),
     prompt: (content, item) => createPrompt(item, content, options),
     link({ header, body, footer, label, url }) {

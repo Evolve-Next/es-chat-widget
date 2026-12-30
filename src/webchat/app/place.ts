@@ -4,7 +4,10 @@ import { PIN_PATH } from "../icons";
 import { APP_TEXT } from "../strings";
 import { glyph, newTabNote } from "./ui";
 
-/** A drawn map with a pin: a real one would tell a map service who looks at which place. */
+/**
+ * A drawn map with a pin: a real one would tell a map service who looks at which place. It is the same for every place, so
+ * it is only decoration: the name, the address or the coordinates beside it are what counts.
+ */
 export const mapPicture = () => h("div", { className: "map", attrs: { "aria-hidden": "true" } }, [glyph(PIN_PATH)]);
 
 /** Opens the place in a map of the Visitor's choice; null for a place that does not exist. */
