@@ -111,7 +111,10 @@ export const createPrompt = (first: ChatItem, content: PromptContent, options: P
 
   const group = h(
     "div",
-    { className: `options ${question.kind}`, attrs: { role: "group", "aria-label": APP_TEXT.answers } },
+    {
+      className: `options${question.kind === "csat" ? " in-rows" : ""}`,
+      attrs: { role: "group", "aria-label": APP_TEXT.answers },
+    },
     isInline ? [...buttons.values()] : [opener, picked],
   );
 

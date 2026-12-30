@@ -32,15 +32,12 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 4px 4px 8px;
+  padding: 4px;
+  padding-inline-start: 8px;
   border: 1px solid $line;
   border-radius: 10px;
   background: #fff;
   color: #111827;
-
-  [dir="rtl"] & {
-    padding: 4px 8px 4px 4px;
-  }
 }
 
 .file-icon {
@@ -298,7 +295,7 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   gap: 8px;
   margin-top: 8px;
 
-  &.csat {
+  &.in-rows {
     flex-flow: row wrap;
   }
 }
@@ -666,12 +663,9 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   flex: none;
   display: flex;
   align-items: center;
-  padding: 4px 4px 4px 16px;
+  padding: 4px;
+  padding-inline-start: 16px;
   border-bottom: 1px solid $line;
-
-  [dir="rtl"] & {
-    padding: 4px 16px 4px 4px;
-  }
 
   h2 {
     flex: 1;

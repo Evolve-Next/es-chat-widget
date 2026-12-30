@@ -223,6 +223,16 @@ describe("received files", () => {
     expect(media.calls).toEqual(["retry file file"]);
   });
 
+  it("says no length that it does not know", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const sound = received({ type: "audio", media: file({ voice: true, durationSeconds: null }) });
+    const { button, find } = await mount(active([sound]));
+    expect(find(".time")!.textContent).toBe("");
+    button("Play: Voice message")!.click();
+    expect(find(".time")!.textContent).toBe("0:00");
+    expect(find(".seek")!.getAttribute("aria-valuetext")).toBe("0:00");
+  });
+
   it("shows a place on a drawn map, and asks nobody for a real one", async () => {
     const place = { latitude: 28.6129, longitude: 77.2295, name: "India Gate", address: "New Delhi" };
     const { find, container } = await mount(active([received({ type: "location", ...place })]));

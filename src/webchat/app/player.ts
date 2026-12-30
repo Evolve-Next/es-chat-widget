@@ -58,10 +58,15 @@ export const createPlayer = (options: {
     button.classList.toggle("busy", isWanted && !isLoaded());
     const length = total();
     const now = Math.min(position(), length || Infinity);
-    slider.max = String(length || 1);
+    // Until the length is known, the slider goes on slowly
+    slider.max = String(length || now + 60);
     slider.value = String(now);
-    slider.setAttribute("aria-valuetext", APP_TEXT.positionOf(timeText(now), timeText(length)));
-    time.textContent = isActive || now > 0 ? `${timeText(now)} / ${timeText(length)}` : timeText(length);
+    slider.setAttribute(
+      "aria-valuetext",
+      length ? APP_TEXT.positionOf(timeText(now), timeText(length)) : timeText(now),
+    );
+    const times = [...(isActive || now > 0 ? [now] : []), ...(length ? [length] : [])];
+    time.textContent = times.map(timeText).join(" / ");
   };
   const play = () => {
     if (playing !== audio) playing?.pause();
