@@ -64,6 +64,8 @@ export interface WorldOptions {
   /** One way, in milliseconds. */
   latency?: () => number;
   locks?: boolean;
+  /** How long a tab reads the old value after another one wrote, in milliseconds. */
+  storageLag?: number;
 }
 
 export class World {
@@ -79,12 +81,41 @@ export class World {
   random: () => number;
   latency: () => number;
   locks: boolean;
+  /** The website filled the storage: nothing more can be written, by any tab. */
+  isFull = false;
+  storageLag: number;
+  /** What each key had before, for the tabs that do not know better yet. */
+  #writes: { key: string; before: string | null; at: number; by: Tab }[] = [];
   #faults: Fault[] = [];
 
   constructor(options: WorldOptions = {}) {
     this.random = options.random ?? (() => 0);
     this.latency = options.latency ?? (() => 10);
     this.locks = options.locks ?? true;
+    this.storageLag = options.storageLag ?? 0;
+  }
+
+  write(by: Tab, key: string, value: string | null): void {
+    if (this.storageLag) this.#writes.push({ key, before: this.storage.get(key) ?? null, at: this.clock.time, by });
+    if (value === null) this.storage.delete(key);
+    else this.storage.set(key, value);
+    for (const tab of this.tabs) if (tab !== by) tab.storageChanged(key);
+  }
+
+  /** What `tab` sees: its own writes at once, and what came after them once it had time to arrive. */
+  read(tab: Tab, key: string): string | null {
+    let value = this.storage.get(key) ?? null;
+    for (const { before, at, by } of this.#writes.filter((write) => write.key === key).reverse()) {
+      if (by === tab || at + this.storageLag <= this.clock.time) break;
+      value = before;
+    }
+    return value;
+  }
+
+  /** The website clears everything. `by` is the tab in which it does: only the others hear of it. */
+  clearStorage(by: Tab): void {
+    this.storage.clear();
+    for (const tab of this.tabs) if (tab !== by) tab.storageChanged(null);
   }
 
   tab(options: TabOptions = {}): Tab {
@@ -117,6 +148,8 @@ export interface TabOptions {
   /** `blocked`: no access at all. `full`: reading works, writing throws. */
   storage?: "works" | "blocked" | "full";
   widgetKey?: string;
+  /** What the API told in the settings. */
+  scope?: string;
   origin?: string;
   landing?: VisitorContext;
   challenge?: Ports["challenge"];
@@ -148,7 +181,7 @@ export class Tab {
   #waiting: (() => void)[] = [];
   #pageListeners = new Set<() => void>();
   #leaveListeners = new Set<() => void>();
-  #storageListeners = new Set<() => void>();
+  #storageListeners = new Set<(key: string | null) => void>();
   #closers = new Set<() => void>();
 
   constructor(world: World, options: TabOptions) {
@@ -189,8 +222,10 @@ export class Tab {
     this.#pageChanged();
   }
 
-  reload(): void {
+  /** @param options what the page is embedded with from now on */
+  reload(options: TabOptions = {}): void {
     this.close();
+    this.#options = { ...this.#options, ...options };
     this.#world.tabs.push(this);
     this.#load();
   }
@@ -219,9 +254,9 @@ export class Tab {
     this.show();
   }
 
-  storageChanged(): void {
-    this.#later(1, () => {
-      for (const listener of [...this.#storageListeners]) listener();
+  storageChanged(key: string | null): void {
+    this.#later(Math.max(this.#world.storageLag, 1), () => {
+      for (const listener of [...this.#storageListeners]) listener(key);
     });
   }
 
@@ -234,6 +269,7 @@ export class Tab {
     this.chat = createConversation({
       apiBase: "https://api.easysocial.in",
       widgetKey: this.#options.widgetKey ?? KEY,
+      scope: this.#options.scope,
       ports: this.#ports(),
       onAlert: () => this.alerts++,
     });
@@ -260,13 +296,12 @@ export class Tab {
   #ports(): Ports {
     const world = this.#world;
     const { storage: mode = "works", origin = ORIGIN } = this.#options;
-    const listen = (listeners: Set<() => void>) => (listener: () => void) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    };
-    const tellOthers = () => {
-      for (const tab of world.tabs) if (tab !== this) tab.storageChanged();
-    };
+    const listen =
+      <T>(listeners: Set<T>) =>
+      (listener: T) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      };
     let bytes = 0;
     return {
       clock: { now: world.clock.now, after: (ms, run) => this.#later(ms, run) },
@@ -279,14 +314,13 @@ export class Tab {
         mode === "blocked"
           ? null
           : {
-              get: (key) => world.storage.get(key) ?? null,
+              get: (key) => world.read(this, key),
               set: (key, value) => {
-                if (mode === "full") throw new Error("QuotaExceededError");
-                world.storage.set(key, value);
-                tellOthers();
+                if (mode === "full" || world.isFull) throw new Error("QuotaExceededError");
+                world.write(this, key, value);
               },
               remove: (key) => {
-                if (world.storage.delete(key)) tellOthers();
+                if (world.storage.has(key)) world.write(this, key, null);
               },
               keys: () => [...world.storage.keys()],
               onChange: listen(this.#storageListeners),

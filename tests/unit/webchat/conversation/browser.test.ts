@@ -141,12 +141,25 @@ describe("in a browser", () => {
     window.dispatchEvent(new Event("online"));
     document.dispatchEvent(new Event("visibilitychange"));
     window.dispatchEvent(new Event("pagehide"));
-    window.dispatchEvent(new StorageEvent("storage", { key: "x", storageArea: localStorage }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "es-webchat:x", storageArea: localStorage }));
     expect(listener).toHaveBeenCalledTimes(4);
     stops.forEach((stop) => stop());
     window.dispatchEvent(new Event("online"));
-    window.dispatchEvent(new StorageEvent("storage", { key: "x", storageArea: localStorage }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "es-webchat:x", storageArea: localStorage }));
     expect(listener).toHaveBeenCalledTimes(4);
+  });
+
+  it("hears only of its own keys, and of a storage that was cleared", () => {
+    const listener = vi.fn();
+    const stop = browserPorts(options).storage!.onChange(listener);
+    for (const key of ["cart", "webchat:x", "es-webcha"]) {
+      window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage }));
+    }
+    window.dispatchEvent(new StorageEvent("storage", { key: null, storageArea: sessionStorage }));
+    expect(listener).not.toHaveBeenCalled();
+    window.dispatchEvent(new StorageEvent("storage", { key: null, storageArea: localStorage }));
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
   });
 });
 

@@ -264,6 +264,21 @@ describe("when nobody answers", () => {
 });
 
 describe("refusals", () => {
+  it("a send during which Web chat turns out to be disabled leaves nothing running", async () => {
+    // The answer about the availability comes while the send waits for the lock
+    world = new World({ latency: () => 25 });
+    world.api.business.enabled = false;
+    const tab = world.tab();
+    tab.chat.open();
+    await world.advance(48);
+    tab.chat.send("Hello");
+    await world.advance(5000);
+    expect(tab.state.phase).toBe("hidden");
+    const { ran } = world.clock;
+    await world.advance(60_000);
+    expect(world.clock.ran - ran).toBeLessThan(5);
+  });
+
   const errors = examples("errors");
   const PERMANENT = ["INVALID_REQUEST", "VALIDATION_FAILED", "MESSAGE_ID_CONFLICT"];
   const LATER = ["CHAT_UNAVAILABLE"];

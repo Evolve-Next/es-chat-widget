@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Tab } from "../../../webchat/world";
-import { World } from "../../../webchat/world";
+import { ORIGIN, World } from "../../../webchat/world";
 
 let world: World;
 beforeEach(() => {
@@ -13,6 +13,14 @@ afterEach(() => expect(world.api.violations).toEqual([]));
 const open = (options = {}): Tab => {
   const tab = world.tab(options);
   tab.chat.open();
+  return tab;
+};
+const talking = async (options = {}): Promise<Tab> => {
+  const tab = open(options);
+  tab.chat.send("Hello");
+  await world.advance(1000);
+  world.api.say(world.api.lead, "Hi!");
+  await world.advance(1000);
   return tab;
 };
 /** Two tabs with the same open conversation. */
@@ -69,6 +77,31 @@ describe("first messages at the same moment", () => {
 });
 
 describe("a tab beside the one that writes", () => {
+  it("an unsent text for one business is not offered in the chat of another (I1)", async () => {
+    world.api.addBusiness(["wc_other"], [ORIGIN]);
+    const one = await talking();
+    const two = open();
+    await world.advance(1000);
+    world.isUp = false;
+    one.chat.send("Private, for the first business");
+    await world.advance(100);
+    one.close(true);
+    world.isUp = true;
+    world.api.end(world.api.leads[0]!, "CONVERSATION_EXPIRED");
+    await world.advance(1000);
+    two.close();
+    const other = open({ widgetKey: "wc_other" });
+    await world.advance(60_000);
+    const { ended } = other.state;
+    other.chat.confirmNewChat();
+    await world.advance(1000);
+    const sent = world.api.leads.filter(({ business }) => business.keys.includes("wc_other"));
+    expect({ ended, sent: sent.flatMap(({ messages }) => messages.map(({ text }) => text)) }).toEqual({
+      ended: null,
+      sent: [],
+    });
+  });
+
   it("joins the conversation when it starts", async () => {
     const [one, other] = [open(), open()];
     await world.advance(1000);
@@ -193,6 +226,16 @@ describe("a reset in one tab", () => {
 });
 
 describe("read state", () => {
+  it("no sound while the Visitor looks at the chat in another window (L7, L8)", async () => {
+    const watching = await talking();
+    const behind = open();
+    behind.hide();
+    await world.advance(1000);
+    world.api.say(world.api.lead, "News");
+    await world.advance(1000);
+    expect([watching.alerts, behind.alerts]).toEqual([0, 0]);
+  });
+
   it("is shared: reading in one tab clears the number in the other", async () => {
     const [one, other] = await two();
     other.chat.minimise();

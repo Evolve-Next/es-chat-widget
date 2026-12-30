@@ -1,6 +1,7 @@
 import { socketIoSocket } from "../contract/live-socket";
 import { currentPage, firstContact } from "./context";
 import type { Exclusive, Ports, SharedStorage } from "./ports";
+import { STORAGE_PREFIX } from "./store";
 import { turnstileChallenge } from "./turnstile";
 
 const sharedStorage = (window: Window): SharedStorage | null => {
@@ -16,7 +17,10 @@ const sharedStorage = (window: Window): SharedStorage | null => {
         Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter((key) => key !== null),
       onChange(listener) {
         // Fires for what other tabs write, never for our own
-        const changed = (event: StorageEvent) => event.storageArea === storage && listener();
+        const changed = ({ storageArea, key }: StorageEvent) => {
+          // No key: everything was cleared
+          if (storageArea === storage && (key === null || key.startsWith(STORAGE_PREFIX))) listener(key);
+        };
         window.addEventListener("storage", changed);
         return () => window.removeEventListener("storage", changed);
       },

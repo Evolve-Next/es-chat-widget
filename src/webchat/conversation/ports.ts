@@ -14,8 +14,8 @@ export interface SharedStorage {
   set(key: string, value: string): void;
   remove(key: string): void;
   keys(): string[];
-  /** Another tab changed something. */
-  onChange(listener: () => void): () => void;
+  /** Another tab changed something of Web chat, or cleared everything: then without a key. */
+  onChange(listener: (key: string | null) => void): () => void;
 }
 
 /**

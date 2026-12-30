@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Tab } from "../../../webchat/world";
-import { World } from "../../../webchat/world";
+import { KEY, ORIGIN, World } from "../../../webchat/world";
 
 const DAY = 86_400_000;
 let world: World;
@@ -11,6 +11,13 @@ beforeEach(() => {
 });
 afterEach(() => expect(world.api.violations).toEqual([]));
 
+const open = (options = {}): Tab => {
+  const tab = world.tab(options);
+  tab.chat.open();
+  return tab;
+};
+const shownTexts = (tab: Tab, from = 0) =>
+  tab.states.slice(from).flatMap(({ items }) => items.map(({ content }) => (content as { text?: string }).text));
 /** A tab with an open conversation: "Hello" from the Visitor, "Hi!" from the business. */
 const talking = async (options = {}): Promise<Tab> => {
   const tab = world.tab(options);
@@ -25,6 +32,18 @@ const talking = async (options = {}): Promise<Tab> => {
 const stored = () => [...world.storage.keys()].map((key) => key.split(":")[1]);
 
 describe("coming back", () => {
+  it("a 401 that does not come from Web chat does not cost the Visitor the conversation (H15)", async () => {
+    const tab = await talking();
+    tab.reload();
+    const { handle } = world.api;
+    world.api.handle = () => ({ status: 401, body: { message: "proxy authentication" } });
+    tab.chat.open();
+    await world.advance(1000);
+    world.api.handle = handle;
+    await world.advance(60_000);
+    expect(tab.texts).toEqual(["Hello", "Hi!"]);
+  });
+
   it("resumes after a reload, when the chat is opened", async () => {
     const tab = await talking();
     tab.reload();
@@ -189,6 +208,20 @@ describe("older messages", () => {
 });
 
 describe("a conversation that expired", () => {
+  it("the website clears localStorage: the text under way is not lost without a word (I9)", async () => {
+    const tab = await talking();
+    world.isUp = false;
+    tab.chat.send("Important");
+    await world.advance(100);
+    world.storage.clear();
+    world.isUp = true;
+    await world.advance(60_000);
+    const isStored = world.api.leads.some(({ messages }) => JSON.stringify(messages).includes("Important"));
+    const isGivenBack = tab.state.ended?.drafts.includes("Important") ?? false;
+    const isShown = tab.texts.some((text) => text.startsWith("Important"));
+    expect(isStored || isGivenBack || isShown).toBe(true);
+  });
+
   it("while the tab was idle for 31 days: asks before the text starts a new chat", async () => {
     const tab = await talking();
     tab.goOffline();
@@ -273,6 +306,46 @@ describe("a conversation that expired", () => {
 });
 
 describe("start new chat", () => {
+  it("a late answer to the trial of another key does not undo a reset (I11, H29)", async () => {
+    (await talking()).close();
+    world.api.business.keys = [KEY, "wc_new"];
+    const late = open({ widgetKey: "wc_new" });
+    await world.advance(15);
+    late.suspend();
+    const tab = open({ widgetKey: "wc_new" });
+    await world.advance(1000);
+    expect(tab.texts).toEqual(["Hello", "Hi!"]);
+    world.api.refuseNext("DELETE /conversation", "SERVICE_UNAVAILABLE", 20);
+    tab.chat.reset();
+    await world.advance(1000);
+    expect(tab.state).toMatchObject({ phase: "welcome", isResetIncomplete: true });
+    const [a, b] = [tab.states.length, late.states.length];
+    late.resume();
+    await world.advance(3000);
+    expect([...shownTexts(tab, a), ...shownTexts(late, b)]).toEqual([]);
+  });
+
+  it("a reset with full storage keeps the secret for the revocation (H29)", async () => {
+    const tab = await talking();
+    // The website filled what was left: only what is no longer than before can be written
+    const { storage } = world;
+    const size = () => [...storage].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
+    const quota = size() + 10;
+    const set = storage.set.bind(storage);
+    storage.set = (key, value) => {
+      const before = storage.has(key) ? key.length + storage.get(key)!.length : 0;
+      if (size() - before + key.length + value.length > quota) throw new Error("QuotaExceededError");
+      return set(key, value);
+    };
+    world.isUp = false;
+    tab.chat.reset();
+    await world.advance(100);
+    tab.reload();
+    world.isUp = true;
+    await world.advance(60_000);
+    expect(world.api.lead.over).toBe("CONVERSATION_REVOKED");
+  });
+
   it("clears at once, revokes the secret, and the next send makes a new Lead", async () => {
     const tab = await talking();
     tab.chat.send("On its way");
@@ -422,6 +495,21 @@ describe("revoked by the API", () => {
 });
 
 describe("a regenerated widget key", () => {
+  it("the first text, written offline beside a chat with another business, survives a reload (I9)", async () => {
+    (await talking()).close();
+    world.api.addBusiness(["wc_other"], [ORIGIN]);
+    const tab = world.tab({ widgetKey: "wc_other" });
+    tab.goOffline();
+    tab.chat.open();
+    tab.chat.send("Written offline");
+    await world.advance(5000);
+    tab.reload();
+    tab.goOnline();
+    tab.chat.open();
+    await world.advance(10_000);
+    expect(tab.texts).toEqual(["Written offline"]);
+  });
+
   const regenerate = () => (world.api.business.keys = ["wc_new"]);
 
   it("keeps the conversation of the business, with what was not sent", async () => {
