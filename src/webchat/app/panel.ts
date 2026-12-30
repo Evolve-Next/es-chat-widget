@@ -189,7 +189,10 @@ export const mountPanel = (
       conversation.reset();
       focusHome();
     },
-    onCancel: () => menu.button.focus(),
+    onCancel() {
+      menu.button.focus();
+      scroller.uncovered();
+    },
   });
 
   const panel = h(

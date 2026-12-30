@@ -10,6 +10,8 @@ export interface Scroller {
   hasNewsBelow(): boolean;
   /** The chat was opened: starts at the news again. */
   opened(): void;
+  /** Nothing is in front of the messages any more: those in view count as seen. */
+  uncovered(): void;
   /** Goes back to where it was after the browser forgot the position. */
   restore(): void;
 }
@@ -46,6 +48,18 @@ export const createScroller = (options: {
   const topOf = (item: ChatItem | undefined) => {
     const row = item && list.find(item.key);
     return row ? row.getBoundingClientRect().top - view.getBoundingClientRect().top : null;
+  };
+
+  /** The first message whose top is in view. By halves: there can be thousands. */
+  const firstInView = (items: ChatItem[]) => {
+    let from = 0;
+    let to = items.length;
+    while (from < to) {
+      const middle = (from + to) >> 1;
+      if ((topOf(items[middle]) ?? 0) >= 0) to = middle;
+      else from = middle + 1;
+    }
+    return items[from];
   };
 
   const toEnd = () => {
@@ -88,8 +102,11 @@ export const createScroller = (options: {
   new ResizeObserver(() => {
     if (!view.clientHeight) return;
     if (isAtEnd && state.items.length) toEnd();
-    look();
-    options.onMove();
+    // Both can change the size again. In here the browser would report that to the page as an error
+    requestAnimationFrame(() => {
+      look();
+      options.onMove();
+    });
   }).observe(view);
 
   return {
@@ -98,13 +115,14 @@ export const createScroller = (options: {
     opened() {
       isPlaced = false;
     },
+    uncovered: look,
     restore() {
       view.scrollTop = position;
     },
     update(next, draw) {
       const before = state;
       // What the Visitor looks at: the first message that is in view
-      const anchor = isAtEnd ? undefined : before.items.find((item) => (topOf(item) ?? -1) >= 0);
+      const anchor = isAtEnd ? undefined : firstInView(before.items);
       const anchorTop = topOf(anchor);
       const last = next.items[next.items.length - 1];
       const isOwnNew = last?.status === "sending" && last.key !== before.items[before.items.length - 1]?.key;

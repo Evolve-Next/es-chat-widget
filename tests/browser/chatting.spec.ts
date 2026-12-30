@@ -1,4 +1,5 @@
 /** The conversation on the screen, from the first message on, against the built files and the API in memory. */
+import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import messages from "../../contract/webchat/v1/fixtures/visitor/messages.json" with { type: "json" };
@@ -116,7 +117,7 @@ test("no empty band under the last message", async ({ page }) => {
 test("long history: older pages without a jump, at the end only if the Visitor is there", async ({ page }) => {
   const { network } = await visit(page);
   const { api } = network;
-  const { message, received, host, jump, field } = await startChat(page, network);
+  const { message, received, host, jump, field, dialog } = await startChat(page, network);
   for (let index = 1; index <= 70; index++) api.say(api.lead, pad(index));
   await expect(received.last()).toHaveText(pad(70));
   await page.reload();
@@ -125,11 +126,21 @@ test("long history: older pages without a jump, at the end only if the Visitor i
   await expect(received.last()).toBeInViewport({ ratio: 1 });
   await expect(host.locator("#welcome")).toBeHidden();
 
-  // Up to the top by hand: the older page comes in above, and what is in view stays where it is
+  // Up to the top by hand: the older page comes in above, and what is in view stays where it is. Measured with the chat
+  // at rest and before the page arrives
+  await expectBox(dialog, { x: 880, y: 140, width: 380, height: 640 });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/webchat\/messages\?.*before=/, async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.fallback();
+  });
   const view = host.locator(".conversation");
   const first = received.filter({ hasText: pad(41) });
   await view.evaluate((element) => (element.scrollTop = 150));
+  await expect(host.getByText("Loading earlier messages…").first()).toBeVisible();
   const before = (await first.boundingBox())!.y;
+  release();
   await expect(received).toHaveCount(60);
   expect(Math.abs((await first.boundingBox())!.y - before)).toBeLessThanOrEqual(1);
 
@@ -155,6 +166,25 @@ test("long history: older pages without a jump, at the end only if the Visitor i
   await field.press("Enter");
   await expect(message.last()).toBeInViewport({ ratio: 1 });
   expect(api.violations).toEqual([]);
+});
+
+test("a message that came behind the reset question is read once the question is gone", async ({ page }) => {
+  const { network } = await visit(page);
+  const { api } = network;
+  const { menuButton, menu, host, received, close, badge } = await startChat(page, network);
+  await menuButton.click();
+  await menu.getByRole("menuitem", { name: "Start new chat" }).click();
+  const answer = api.say(api.lead, "Wait, I have it");
+  await expect(received).toHaveCount(1);
+  await page.waitForTimeout(500);
+  expect(api.lead.receipts.visitor.read).toBeNull();
+  await host.getByRole("button", { name: "Cancel" }).click();
+  await expect(received).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(1500);
+  const read = api.lead.receipts.visitor.read;
+  await close.click();
+  await page.waitForTimeout(300);
+  expect({ read, badge: await badge.textContent() }).toEqual({ read: answer.id, badge: "" });
 });
 
 test("a hidden tab reads nothing", async ({ page }) => {
@@ -344,4 +374,141 @@ test.describe("on a phone", () => {
     const [last, composer] = [await received.last().boundingBox(), await host.locator(".composer").boundingBox()];
     expect(last!.y + last!.height).toBeLessThanOrEqual(composer!.y);
   });
+});
+
+test.describe("no error on the website when sizes change", () => {
+  test.beforeEach(({ page }) =>
+    page.addInitScript(() => {
+      const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+      window.addEventListener("error", (event) => seen.push(event.message));
+    }),
+  );
+  const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+
+  test("a phone keyboard closes over news below", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 440 });
+    const { network } = await visit(page);
+    const { api } = network;
+    const { received, jump, host } = await startChat(page, network);
+    for (let index = 1; index <= 12; index++) api.say(api.lead, `Message ${index}`);
+    await expect(received).toHaveCount(12);
+    await host.locator(".conversation").evaluate((view) => (view.scrollTop = view.scrollHeight));
+    await page.waitForTimeout(200);
+    await host.locator(".conversation").evaluate((view) => (view.scrollTop -= 90));
+    await page.waitForTimeout(200);
+    api.say(api.lead, "News");
+    await expect(jump).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.waitForTimeout(500);
+    await expect(jump).toBeHidden();
+    expect(await seen(page)).toEqual([]);
+  });
+
+  test("an ordinary chat on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    const { network } = await visit(page);
+    const { api } = network;
+    const { received, field, close, launcher } = await startChat(page, network);
+    const errors = async () => (await seen(page)).length;
+    const steps: Record<string, number> = {};
+    for (let index = 1; index <= 12; index++) api.say(api.lead, `Message ${index}`);
+    await expect(received).toHaveCount(12);
+    await page.waitForTimeout(200);
+    steps.messages = await errors();
+    await field.fill("one\ntwo\nthree\nfour");
+    await page.waitForTimeout(200);
+    steps.draft = await errors();
+    await page.setViewportSize({ width: 390, height: 440 });
+    await page.waitForTimeout(200);
+    steps.keyboard = await errors();
+    await field.fill("");
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.waitForTimeout(200);
+    steps.keyboardGone = await errors();
+    await close.click();
+    for (let index = 1; index <= 12; index++) api.say(api.lead, `More ${index}`);
+    await launcher.click();
+    await page.waitForTimeout(700);
+    steps.reopened = await errors();
+    expect(steps).toEqual({ messages: 0, draft: 0, keyboard: 0, keyboardGone: 0, reopened: 0 });
+  });
+});
+
+test("long, mixed and unbroken text stays inside at 320 px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 600 });
+  const { network } = await visit(page);
+  const { api } = network;
+  const { received, dialog } = await startChat(page, network);
+  api.say(api.lead, "w".repeat(600));
+  api.say(api.lead, "`" + "code".repeat(200) + "`");
+  api.say(api.lead, `https://example.com/${"a".repeat(400)}`);
+  api.say(api.lead, "Order 12\nمرحبا، طلبك رقم 4711 جاهز.\nThanks!");
+  await expect(received).toHaveCount(4);
+  const wide = await dialog.evaluate((panel) =>
+    [...panel.querySelectorAll<HTMLElement>("*")]
+      .filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1 && !e.closest(".sr-only, .name"))
+      .map((e) => e.className || e.tagName),
+  );
+  expect(wide).toEqual([]);
+});
+
+test("2,000 messages: a new one, typing and a key press stay quick, and no other row is drawn again", async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(110_000);
+  const { network } = await visit(page);
+  const { api } = network;
+  const { launcher, received, host, field, message } = await startChat(page, network);
+  await chat(page).close.click();
+  for (let index = 1; index < 2000; index++) api.say(api.lead, `Message ${index}, *with* some text`);
+  await page.reload();
+  await launcher.click();
+  await expect(received).toHaveCount(30);
+  const older = host.getByRole("button", { name: "Show earlier messages", includeHidden: true });
+  const from = Date.now();
+  await older.evaluate(async (button: HTMLElement) => {
+    while (!button.hidden) {
+      if (button.textContent === "Show earlier messages") button.click();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  });
+  const loadMs = Date.now() - from;
+  await expect(message).toHaveCount(2000);
+  await page.evaluate(() => {
+    const tasks: number[] = ((window as unknown as { tasks: number[] }).tasks = []);
+    let last = performance.now();
+    const tick = () => {
+      const now = performance.now();
+      tasks.push(now - last);
+      last = now;
+      setTimeout(tick);
+    };
+    tick();
+    const drawn: string[] = ((window as unknown as { drawn: string[] }).drawn = []);
+    const list = document.querySelector("es-webchat")!.shadowRoot!.querySelector(".messages")!;
+    const old = new Set(list.children);
+    new MutationObserver((all) => {
+      for (const { target } of all) {
+        const row = (target instanceof Element ? target : target.parentElement)?.closest(".message");
+        if (row && old.has(row)) drawn.push(row.textContent!);
+      }
+    }).observe(list, { childList: true, subtree: true, attributes: true, characterData: true });
+  });
+  const longest = () =>
+    page.evaluate(() => Math.round(Math.max(...(window as unknown as { tasks: number[] }).tasks.splice(0))));
+  await page.waitForTimeout(500);
+  const result: Record<string, number> = { loadMs, idle: await longest() };
+  for (const text of ["a", "b", "c"]) api.say(api.lead, text);
+  await page.waitForTimeout(1000);
+  result.message = await longest();
+  api.signal(api.lead, { event: "typing.changed", data: { typing: true } });
+  await page.waitForTimeout(500);
+  result.typing = await longest();
+  await field.press("x");
+  await page.waitForTimeout(300);
+  result.key = await longest();
+  console.info("Longest task with 2,000 messages, ms:", browserName, JSON.stringify(result));
+  expect(await page.evaluate(() => (window as unknown as { drawn: string[] }).drawn)).toEqual([]);
+  expect(Math.max(result.message!, result.typing!, result.key!)).toBeLessThan(200);
 });

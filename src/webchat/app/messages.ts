@@ -24,9 +24,18 @@ interface Row {
   element: HTMLElement;
   body: HTMLElement;
   meta: HTMLElement;
-  content: string;
-  state: string;
+  /** What it shows. */
+  item: ChatItem | null;
+  canAct: boolean;
 }
+
+/** The engine makes new items each time, but keeps the content of a message that did not change. */
+const sameContent = ({ content }: ChatItem, other: ChatItem) =>
+  content === other.content || JSON.stringify(content) === JSON.stringify(other.content);
+const sameMeta = (item: ChatItem, other: ChatItem) =>
+  (["createdAt", "status", "failure", "canRetry"] as const).every((name) => item[name] === other[name]) &&
+  item.reactions.visitor === other.reactions.visitor &&
+  item.reactions.business === other.reactions.business;
 
 /** Only the time for today, else with the date: a chat can go on for weeks. */
 const when = (createdAt: string): HTMLElement | null => {
@@ -48,7 +57,7 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
   const element = h("div", { className: "messages" });
   const rows = new Map<string, Row>();
 
-  const create = (item: ChatItem): Row => {
+  const create = (item: ChatItem, canAct: boolean): Row => {
     // Who wrote it: seen by its side and colour, and heard
     const author = item.sender === "visitor" ? APP_TEXT.you : options.businessName;
     const body = h("div", { className: "bubble", attrs: { dir: "auto", lang: "" } });
@@ -58,7 +67,7 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
       body,
       meta,
     ]);
-    return { element: row, body, meta, content: "", state: "" };
+    return { element: row, body, meta, item: null, canAct };
   };
 
   const drawMeta = (item: ChatItem, canAct: boolean): Node[] => {
@@ -106,22 +115,20 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
         row.element.remove();
         rows.delete(key);
       }
-      items.forEach((item, index) => {
+      let place = element.firstElementChild;
+      for (const item of items) {
         let row = rows.get(item.key);
-        if (!row) rows.set(item.key, (row = create(item)));
-        const content = JSON.stringify(item.content);
-        if (content !== row.content) {
-          row.content = content;
-          row.body.replaceChildren(...renderContent(item.content));
-        }
-        const { createdAt, status, failure, canRetry, reactions } = item;
-        const state = JSON.stringify([createdAt, status, failure, canRetry, reactions, canAct]);
-        if (state !== row.state) {
-          row.state = state;
+        if (!row) rows.set(item.key, (row = create(item, canAct)));
+        const { item: shownItem } = row;
+        if (!shownItem || !sameContent(item, shownItem)) row.body.replaceChildren(...renderContent(item.content));
+        if (!shownItem || row.canAct !== canAct || !sameMeta(item, shownItem)) {
           row.meta.replaceChildren(...drawMeta(item, canAct));
         }
-        if (element.children[index] !== row.element) element.insertBefore(row.element, element.children[index] ?? null);
-      });
+        row.item = item;
+        row.canAct = canAct;
+        if (place === row.element) place = place.nextElementSibling;
+        else element.insertBefore(row.element, place);
+      }
     },
   };
 };
