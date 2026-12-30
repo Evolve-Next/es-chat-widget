@@ -329,7 +329,7 @@ export const seconds = (value: unknown): number => {
  * - `transient` — nobody answered, or not for now: try the same again
  * - `expired`, `revoked` — the conversation is over for this browser
  * - `credential` — the API does not know this secret
- * - `hidden` — Web chat is not for this page: disabled, another website, or an API without it
+ * - `hidden` — Web chat is not for this page: disabled, or another website
  * - `update` — this widget is too old
  * - `cursor` — reload the history
  * - `verify` — a check that the Visitor is a person comes first
@@ -395,8 +395,8 @@ export const NO_ANSWER: Failure = { ok: false, verdict: "transient", code: "NETW
  * between here and the API may have answered, and the secret would be gone for good.
  */
 const byStatus = (status: number, code: string | null): Verdict => {
-  // Without a code it is not Web chat that answered: the API has no such route
-  if (status === 404 && !code) return "hidden";
+  // An API without this one route. Whether it has Web chat at all is what GET /settings told the loader
+  if (status === 404 && !code) return "transient";
   if (status === 426) return "update";
   return status >= 500 || [401, 408, 410, 429].includes(status) ? "transient" : "refused";
 };

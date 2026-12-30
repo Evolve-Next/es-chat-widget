@@ -25,6 +25,8 @@ export const examples = <T = Json>(file: string): Record<string, T> =>
 
 const errors = examples("errors");
 const connectErrors = examples("socket.connect_errors");
+/** What an API answers for a route that it does not have, without a code. Also for `refuseNext`. */
+export const NO_ROUTE = "route_not_deployed";
 
 interface Operation {
   parameters?: { name: string; in: string; required: boolean }[];
@@ -116,6 +118,8 @@ export class FakeApi {
   requests: (ApiRequest & { at: number; status: number })[] = [];
   leads: FakeLead[] = [];
   businesses: Business[];
+  /** Routes that this API is too old for, such as "GET /unread", and "socket". */
+  missing = new Set<string>();
   proofs = new Set<string>();
   usedProofs = new Set<string>();
 
@@ -155,7 +159,7 @@ export class FakeApi {
 
   /** Answers the next requests to `route`, such as "POST /messages", with a pinned example of errors.json. */
   refuseNext(route: string, name: string, times = 1): void {
-    if (!errors[name]) throw new Error(`No example ${name}`);
+    if (!errors[name] && name !== NO_ROUTE) throw new Error(`No example ${name}`);
     for (let index = 0; index < times; index++) this.#refusals.push({ route, name });
   }
 
@@ -172,7 +176,7 @@ export class FakeApi {
     const answer = this.#answer(request);
     this.requests.push({ ...request, at: this.#now(), status: answer.status });
     const operation = this.#operation(request);
-    if (operation) {
+    if (operation && answer.body !== noRoute.body) {
       const schema = operation.responses[answer.status]?.content?.["application/json"]?.schema.$ref;
       const code = (answer.body.payload as Json | undefined)?.code;
       if (!schema) throw new Error(`The contract has no ${answer.status} for ${request.method} ${request.path}`);
@@ -192,6 +196,7 @@ export class FakeApi {
     if (wrong) this.violations.push(wrong);
     const { widget_key: key, visitor_secret: secret } = auth as Record<string, string>;
     const business = this.businesses.find(({ keys }) => keys.includes(key!));
+    if (this.missing.has("socket")) return { message: "Not found", data: { status: 404 } };
     const refused = this.#access(business, origin) ?? this.#find(business!, origin, secret!);
     if (typeof refused === "string") return connectErrors[refused]!;
     const lead = refused;
@@ -279,7 +284,7 @@ export class FakeApi {
     };
     if (!operation) {
       this.violations.push(`${method} ${request.path}: no such route`);
-      return { status: 404, body: examples("old_api").route_not_deployed! };
+      return noRoute;
     }
     const url = new URL(request.path, "https://api.test");
     for (const name of Object.keys(headers)) {
@@ -305,6 +310,7 @@ export class FakeApi {
       if (headers["content-type"] !== "application/json") return complain("content type");
     } else if (request.body !== undefined) return complain("a body");
 
+    if (this.missing.has(route)) return noRoute;
     const planned = this.#refusals.findIndex((next) => next.route === route);
     if (planned !== -1) return refusal(this.#refusals.splice(planned, 1)[0]!.name);
 
@@ -571,7 +577,9 @@ const success = (status: number, payload: Json): ApiAnswer => ({
   status,
   body: { status, success: true, message: "success", payload },
 });
-const refusal = (name: string): ApiAnswer => ({ status: errors[name]!.status as number, body: errors[name]! });
+const noRoute: ApiAnswer = { status: 404, body: examples("old_api")[NO_ROUTE]! };
+const refusal = (name: string): ApiAnswer =>
+  name === NO_ROUTE ? noRoute : { status: errors[name]!.status as number, body: errors[name]! };
 const pinned = (file: string, name: string): ApiAnswer => {
   const body = examples(file)[name]!;
   return { status: body.status as number, body };
