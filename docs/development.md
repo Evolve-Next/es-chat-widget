@@ -126,6 +126,21 @@ nothing unless the API says `enabled`.
 
 `data-api` overrides the API origin, as for the widget.
 
+**Google Tag Manager** may drop `data-widget-key` from a pasted `<script src>` tag. Use a Custom HTML tag that creates the
+element in JavaScript. Not tried in a real container yet:
+
+```html
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.src = "https://cdn.easysocial.in/webchat/v1/chat.js";
+    script.async = true;
+    script.setAttribute("data-widget-key", "wc_…");
+    document.head.appendChild(script);
+  })();
+</script>
+```
+
 ```
 src/webchat/
   contract/           the ONLY place that knows the API's paths, headers, envelope and field names
