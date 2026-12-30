@@ -462,6 +462,61 @@ describe("receipts", () => {
 });
 
 describe("presence", () => {
+  it("GET /events says that somebody looks: a hidden chat does not ask, and catches up when it is seen", async () => {
+    const tab = await talking();
+    world.socketsWork = false;
+    world.api.disconnect(world.api.lead);
+    await world.advance(20_000);
+    tab.hide();
+    await world.advance(5000);
+    const asked = world.api.count("GET /events");
+    world.api.say(world.api.lead, "While away");
+    await world.advance(120_000);
+    expect(world.api.count("GET /events")).toBe(asked);
+    tab.show();
+    await world.advance(100);
+    expect(world.api.count("GET /events")).toBe(asked + 1);
+    expect(tab.texts).toEqual(["Hello", "While away"]);
+  });
+
+  it("a chat that opens in a hidden page, or misses an event there, does not ask either", async () => {
+    const tab = await talking();
+    tab.reload();
+    tab.hide();
+    tab.chat.open();
+    await world.advance(1000);
+    expect(tab.texts).toEqual(["Hello"]);
+    const asked = world.api.count("GET /events");
+    const { lead } = world.api;
+    world.api.say(lead, "Next");
+    await world.advance(100);
+    expect(tab.texts).toEqual(["Hello", "Next"]);
+    // One event is lost on the way
+    const { signal } = world.api;
+    world.api.signal = () => {};
+    world.api.say(lead, "Lost");
+    world.api.signal = signal;
+    world.api.say(lead, "Later");
+    await world.advance(60_000);
+    expect(world.api.count("GET /events")).toBe(asked);
+    tab.show();
+    await world.advance(1000);
+    expect(tab.texts).toEqual(["Hello", "Next", "Lost", "Later"]);
+  });
+
+  it("looking away and back does not ask for the unread count each time", async () => {
+    const tab = await talking();
+    tab.chat.minimise();
+    await world.advance(40_000);
+    const asked = world.api.count("GET /unread");
+    for (let index = 0; index < 10; index++) {
+      tab.hide();
+      tab.show();
+      await world.advance(100);
+    }
+    expect(world.api.count("GET /unread") - asked).toBeLessThanOrEqual(1);
+  });
+
   it("open and visible: a heartbeat every 30 seconds", async () => {
     const tab = await talking();
     await world.advance(119_000);
@@ -646,6 +701,19 @@ describe("availability", () => {
 describe("messages of every kind", () => {
   const messages = examples<Json & { id: string }>("messages");
 
+  it("an event that comes again under a new number is not applied twice", async () => {
+    const tab = await talking();
+    const { lead } = world.api;
+    const message = world.api.say(lead, "Nice");
+    world.api.react(lead, message.id, "👍");
+    const first = structuredClone(lead.events.at(-1)!) as Json;
+    world.api.react(lead, message.id, "🙏");
+    await world.advance(100);
+    world.api.signal(lead, { ...first, sequence: lead.events.length + 1 });
+    await world.advance(10);
+    expect(tab.state.items.at(-1)!.reactions).toEqual({ business: "🙏" });
+  });
+
   it("pass through, and what is unknown keeps its place", async () => {
     const tab = await talking();
     const kinds = [
@@ -747,6 +815,32 @@ describe("messages of every kind", () => {
 });
 
 describe("a connection that breaks", () => {
+  it("a lost connection comes back at once with the network, but not before the time that the API asked for", async () => {
+    const tab = await talking();
+    world.socketsWork = false;
+    world.api.disconnect(world.api.lead);
+    await world.advance(100_000);
+    const opened = tab.socketsOpened;
+    world.socketsWork = true;
+    tab.goOffline();
+    tab.goOnline();
+    await world.advance(100);
+    expect(tab.socketsOpened).toBe(opened + 1);
+    expect(tab.state.connection).toBe("live");
+
+    world.api.refuseNext("GET /events", "SERVICE_UNAVAILABLE_with_retry_after");
+    tab.goOffline();
+    await world.advance(5000);
+    world.socketsWork = false;
+    tab.goOnline();
+    await world.advance(3000);
+    const asked = world.api.count("GET /events");
+    tab.goOffline();
+    tab.goOnline();
+    await world.advance(1000);
+    expect(world.api.count("GET /events")).toBe(asked);
+  });
+
   it("a socket attempt without any outcome does not stop live delivery for good (L19, L20)", async () => {
     const clock = new FakeClock();
     const api = new FakeApi({ now: clock.now, keys: [KEY], origins: [ORIGIN] });

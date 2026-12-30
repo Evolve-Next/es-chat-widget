@@ -208,6 +208,47 @@ describe("older messages", () => {
 });
 
 describe("a conversation that expired", () => {
+  it.each([
+    ["in this tab", true],
+    ["in another tab", false],
+  ])("a website that clears its storage %s: every unsent text comes back once, in its own tab", async (_, isHere) => {
+    const [one, other] = [await talking(), open()];
+    await world.advance(1000);
+    world.isUp = false;
+    one.chat.send("from one");
+    other.chat.send("from other");
+    // Long enough for the leases to run out on a text that nobody sends any more
+    await world.advance(60_000);
+    expect(one.texts).toContain("from one (failed)");
+    world.clearStorage(isHere ? one : other);
+    world.isUp = true;
+    await world.advance(5000);
+    one.show();
+    other.show();
+    await world.advance(5000);
+    expect(one.state).toMatchObject({ phase: "welcome", ended: { drafts: ["from one"] } });
+    expect(other.state).toMatchObject({ phase: "welcome", ended: { drafts: ["from other"] } });
+    one.chat.confirmNewChat();
+    await world.advance(1000);
+    expect(world.api.leads).toHaveLength(2);
+  });
+
+  it("a tab that slept does not offer again what another tab has offered or sent", async () => {
+    const [one, other] = [await talking(), open()];
+    await world.advance(1000);
+    world.isUp = false;
+    one.chat.send("Taken over");
+    await world.advance(100);
+    one.suspend();
+    world.isUp = true;
+    world.api.end(world.api.lead, "CONVERSATION_EXPIRED");
+    await world.advance(120_000);
+    expect(other.state.ended?.drafts).toEqual(["Taken over"]);
+    one.resume();
+    await world.advance(5000);
+    expect(one.state.ended).toBeNull();
+  });
+
   it("the website clears localStorage: the text under way is not lost without a word (I9)", async () => {
     const tab = await talking();
     world.isUp = false;
@@ -306,6 +347,26 @@ describe("a conversation that expired", () => {
 });
 
 describe("start new chat", () => {
+  it("destroy ends everything: no socket, no timer, no request, no word", async () => {
+    const tab = await talking();
+    const heard = tab.states.length;
+    tab.chat.destroy();
+    expect(tab.socketsOpen).toBe(0);
+    const asked = world.api.requests.length;
+    const { ran } = world.clock;
+    world.api.say(world.api.lead, "Anybody there?");
+    tab.hide();
+    tab.show();
+    tab.goOffline();
+    tab.goOnline();
+    await world.advance(300_000);
+    expect(world.api.requests).toHaveLength(asked);
+    // What was on its way when it ended
+    expect(world.clock.ran - ran).toBeLessThan(5);
+    expect(tab.states).toHaveLength(heard);
+    expect(tab.socketsOpened).toBe(1);
+  });
+
   it("a late answer to the trial of another key does not undo a reset (I11, H29)", async () => {
     (await talking()).close();
     world.api.business.keys = [KEY, "wc_new"];

@@ -41,6 +41,18 @@ const sendsPerMessage = () => {
 };
 
 describe("first messages at the same moment", () => {
+  it("without locks: the tabs wait until each can read what the other wrote", async () => {
+    world = new World({ locks: false, storageLag: 50 });
+    const tabs = [open(), open()];
+    tabs[0]!.chat.send("one");
+    await world.advance(20);
+    tabs[1]!.chat.send("other");
+    await world.advance(3000);
+    expect(world.api.leads).toHaveLength(1);
+    expect(sendsPerMessage()).toEqual([1, 1]);
+    for (const tab of tabs) expect(tab.texts.sort()).toEqual(["one", "other"]);
+  });
+
   it.each([
     ["with locks", true],
     ["without locks", false],
@@ -77,6 +89,57 @@ describe("first messages at the same moment", () => {
 });
 
 describe("a tab beside the one that writes", () => {
+  it("two tabs find a text of a third one that crashed at the same moment: one of them sends it", async () => {
+    const [one, other] = await two();
+    const third = open();
+    await world.advance(1000);
+    world.api.refuseNext("POST /messages", "SERVICE_UNAVAILABLE");
+    third.chat.send("Left behind");
+    await world.advance(100);
+    third.close(true);
+    await world.advance(60_000);
+    expect(sendsPerMessage()).toEqual([1, 2]);
+    for (const tab of [one, other]) expect(tab.texts).toEqual(["Hello", "Left behind"]);
+  });
+
+  it("leaves a text alone that waits as long as the API asked", async () => {
+    const [one, other] = await two();
+    const handle = world.api.handle.bind(world.api);
+    world.api.handle = (request) => {
+      if (!request.path.endsWith("/messages") || request.method !== "POST") return handle(request);
+      world.api.handle = handle;
+      world.api.refuseNext("POST /messages", "MESSAGE_RATE_LIMITED");
+      const answer = structuredClone(handle(request));
+      (answer.body as { payload: { retry_after: number } }).payload.retry_after = 90;
+      return answer;
+    };
+    one.chat.send("Patience");
+    await world.advance(100);
+    const until = one.state.limitedUntil!;
+    // Longer than another tab waits for one that says nothing
+    expect(until - world.clock.time).toBeGreaterThan(30_000);
+    await world.advance(until - world.clock.time - 100);
+    expect(sendsPerMessage()).toEqual([1, 1]);
+    await world.advance(5000);
+    expect(sendsPerMessage()).toEqual([1, 2]);
+    expect(other.texts).toEqual(["Hello", "Patience"]);
+  });
+
+  it("a refused first message goes into the conversation that began in the meantime", async () => {
+    const [one, other] = [open(), open()];
+    world.api.refuseNext("POST /conversations", "CHAT_UNAVAILABLE");
+    const key = one.chat.send("Refused")!;
+    await world.advance(1000);
+    expect(one.texts).toEqual(["Refused (failed)"]);
+    other.chat.send("Accepted");
+    await world.advance(1000);
+    one.chat.retry(key);
+    await world.advance(1000);
+    expect(world.api.count("POST /conversations")).toBe(2);
+    expect(world.api.count("POST /messages")).toBe(1);
+    for (const tab of [one, other]) expect(tab.texts).toEqual(["Accepted", "Refused"]);
+  });
+
   it("an unsent text for one business is not offered in the chat of another (I1)", async () => {
     world.api.addBusiness(["wc_other"], [ORIGIN]);
     const one = await talking();
@@ -226,6 +289,43 @@ describe("a reset in one tab", () => {
 });
 
 describe("read state", () => {
+  it("a sound comes again once nobody looks: the watching window was hidden, closed, or crashed", async () => {
+    for (const [leave, wait] of [
+      [(tab: Tab) => tab.hide(), 100],
+      [(tab: Tab) => tab.chat.minimise(), 100],
+      [(tab: Tab) => tab.close(), 100],
+      [(tab: Tab) => tab.chat.destroy(), 100],
+      [(tab: Tab) => tab.close(true), 61_000],
+    ] as const) {
+      world = new World();
+      const [watching, behind] = await two();
+      behind.hide();
+      await world.advance(120_000);
+      world.api.say(world.api.lead, "Seen");
+      await world.advance(100);
+      expect(behind.alerts).toBe(0);
+      leave(watching);
+      await world.advance(wait);
+      world.api.say(world.api.lead, "Unseen");
+      await world.advance(100);
+      expect(behind.alerts + watching.alerts).toBe(1);
+    }
+  });
+
+  it("two windows show the chat, and one is hidden: no sound", async () => {
+    const [one, other] = await two();
+    one.hide();
+    await world.advance(100);
+    world.api.say(world.api.lead, "News");
+    await world.advance(100);
+    one.show();
+    other.hide();
+    await world.advance(100);
+    world.api.say(world.api.lead, "More news");
+    await world.advance(100);
+    expect([one.alerts, other.alerts]).toEqual([0, 0]);
+  });
+
   it("no sound while the Visitor looks at the chat in another window (L7, L8)", async () => {
     const watching = await talking();
     const behind = open();
