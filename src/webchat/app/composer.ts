@@ -9,6 +9,12 @@ export interface Composer {
   handleKey(event: KeyboardEvent): boolean;
 }
 
+/**
+ * Whether the key belongs to an input method that is composing a word. Safari ends the composition before the key event
+ * that ended it, so there only the key code 229 tells (WebKit bug 165004).
+ */
+export const isComposing = (event: KeyboardEvent) => event.isComposing || event.keyCode === 229;
+
 const MAX_HEIGHT = 132;
 
 /**
@@ -57,7 +63,7 @@ export const createComposer = (send: (text: string) => Promise<boolean>): Compos
     focus: () => field.focus(),
     handleKey(event) {
       // On a touch keyboard Enter is a line break, as in WhatsApp; while an input method composes, it picks a word
-      if (event.composedPath()[0] !== field || event.key !== "Enter" || event.shiftKey || event.isComposing)
+      if (event.composedPath()[0] !== field || event.key !== "Enter" || event.shiftKey || isComposing(event))
         return false;
       if (window.matchMedia("(pointer: coarse)").matches) return false;
       event.preventDefault();

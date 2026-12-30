@@ -2,8 +2,24 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
+import { contrast } from "../../src/webchat/colour.ts";
+import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
 import type { PageOptions } from "./harness.ts";
 import { chat, focused, visit } from "./harness.ts";
+
+/** What axe finds, and what it could not decide: a text whose contrast it cannot work out counts as unreadable. */
+const findings = async (page: Page) => {
+  const { violations, incomplete } = await new AxeBuilder({ page }).include("es-webchat").analyze();
+  // The open menu covers a part of the conversation, which is checked while the menu is closed
+  const isMenuOpen = await chat(page).menu.isVisible();
+  const undecided = incomplete.map(({ id, nodes }) => ({
+    id,
+    nodes: nodes.filter((node) => !(isMenuOpen && node.any[0]?.data?.messageKey === "bgOverlap")),
+  }));
+  return [...violations, ...undecided]
+    .filter(({ nodes }) => nodes.length > 0)
+    .map(({ id, nodes }) => [id, nodes.map((node) => node.html)] as const);
+};
 
 const refuse = async (page: Page) => {
   const { launcher, field, unavailable } = chat(page);
@@ -38,12 +54,88 @@ test.describe("axe finds nothing", () => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await visit(page, options);
         await reach(page);
-        const { violations } = await new AxeBuilder({ page }).include("es-webchat").analyze();
-        expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
+        expect(await findings(page)).toEqual([]);
       });
     }
   }
 });
+
+for (const settings of ["default", "light-colour"] as const) {
+  test(`axe decides the contrast of text in the open chat, ${settings}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await visit(page, { settings });
+    await chat(page).launcher.click();
+    await expect(chat(page).field).toBeFocused();
+    const results = await new AxeBuilder({ page }).include("es-webchat").withRules(["color-contrast"]).analyze();
+    // What axe could not decide is in `incomplete`
+    const undecided = results.incomplete.flatMap(({ nodes }) =>
+      nodes.map((node) => `${node.target.flat().join(" ")}: ${node.any[0]?.data?.messageKey}`),
+    );
+    const decided = results.passes.flatMap(({ nodes }) => nodes.map((node) => node.target.flat().join(" ")));
+    expect({ undecided, decided: decided.length > 0 }).toEqual({ undecided: [], decided: true });
+  });
+}
+
+test("the suite's axe check notices unreadable text", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await visit(page);
+  await chat(page).launcher.click();
+  await expect(chat(page).field).toBeFocused();
+  // Light grey on white, 1.6:1, in every place that shows text on white
+  await chat(page).host.evaluate((host) => {
+    for (const element of host.shadowRoot!.querySelectorAll<HTMLElement>(".privacy, .starter, .attribution"))
+      element.style.color = "#cccccc";
+  });
+  const { violations } = await new AxeBuilder({ page }).include("es-webchat").analyze();
+  expect(violations.map(({ id }) => id)).toContain("color-contrast");
+  expect((await findings(page)).map(([id]) => id)).toContain("color-contrast");
+});
+
+test("code in a bubble is readable on the default blue", async ({ page }) => {
+  const settings = {
+    ...wireFixtures.formatted,
+    appearance: { ...wireFixtures.formatted.appearance, business_bubble_color: "#2563EB" },
+  };
+  await visit(page, { settings });
+  await chat(page).launcher.click();
+  const colours = await chat(page)
+    .host.locator(".bubble")
+    .evaluate((bubble) => {
+      // Paint both layers to get the colour that is really behind the text
+      const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
+      for (const element of [bubble, bubble.querySelector("code")!]) {
+        context.fillStyle = getComputedStyle(element).backgroundColor;
+        context.fillRect(0, 0, 1, 1);
+      }
+      const hex =
+        "#" +
+        [...context.getImageData(0, 0, 1, 1).data]
+          .slice(0, 3)
+          .map((c) => c.toString(16).padStart(2, "0"))
+          .join("");
+      return { hex, text: getComputedStyle(bubble).color };
+    });
+  expect(colours.text).toBe("rgb(255, 255, 255)");
+  expect(contrast(colours.hex, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+});
+
+// #767676 is the hardest case: only just readable on white (4.54:1), so nothing darkens it
+for (const primary_color of ["#2563EB", "#FDE047", "#767676"]) {
+  test(`text stays readable under the mouse and on coloured bubbles, ${primary_color}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { formatted } = wireFixtures;
+    const appearance = { ...formatted.appearance, primary_color, business_bubble_color: primary_color };
+    await visit(page, { settings: { ...formatted, appearance } });
+    const { launcher, starters, menuButton, menu, host } = chat(page);
+    await launcher.click();
+    await expect(host.locator(".bubble code")).toBeVisible();
+    await starters.first().hover();
+    expect(await findings(page)).toEqual([]);
+    await menuButton.click();
+    await menu.getByRole("menuitem").first().hover();
+    expect(await findings(page)).toEqual([]);
+  });
+}
 
 test("everything works by keyboard alone", async ({ page }) => {
   await visit(page);
@@ -203,4 +295,51 @@ test("keeps its outlines in forced colours", async ({ page, browserName }) => {
   for (const part of [dialog, starters.first(), menuButton, host.locator(".bubble")]) {
     expect(await part.evaluate(hasVisibleBorder)).toBe(true);
   }
+});
+
+test("does not take focus from a field the Visitor went on to while app.js was loading", async ({ page }) => {
+  await visit(page);
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/app\.js/, async (route) => (await gate, route.fallback()));
+  await chat(page).launcher.click();
+  await page.locator("#search").click();
+  await page.keyboard.type("lam");
+  release();
+  await expect(chat(page).dialog).toBeVisible();
+  await page.keyboard.type("ps");
+  await expect(page.locator("#search")).toHaveValue("lamps");
+});
+
+test("Enter that confirms an input method in Safari does not send", async ({ page }) => {
+  await visit(page);
+  const { launcher, field, unavailable } = chat(page);
+  await launcher.click();
+  await field.fill("こんにちは");
+  // Safari ends the composition first, then fires this keydown: isComposing is false, keyCode is 229 (WebKit bug 165004)
+  await field.evaluate((element) =>
+    element.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, composed: true, cancelable: true }),
+    ),
+  );
+  await page.waitForTimeout(300);
+  await expect(unavailable).toHaveCount(0);
+});
+
+test("Escape that cancels an input method in Safari does not close the chat", async ({ page }) => {
+  await visit(page);
+  const { launcher, field, dialog } = chat(page);
+  await launcher.click();
+  const escape = (keyCode: number) =>
+    field.evaluate(
+      (element, code) =>
+        element.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", keyCode: code, bubbles: true, composed: true }),
+        ),
+      keyCode,
+    );
+  await escape(229);
+  await expect(dialog).toBeVisible();
+  await escape(27);
+  await expect(dialog).toBeHidden();
 });

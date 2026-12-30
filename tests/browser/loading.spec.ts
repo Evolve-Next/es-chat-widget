@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import errors from "../../contract/webchat/v1/fixtures/visitor/errors.json" with { type: "json" };
 import oldApi from "../../contract/webchat/v1/fixtures/visitor/old_api.json" with { type: "json" };
 import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
-import { API, CDN, chat, HOSTILE_CSS, SITE, visit } from "./harness.ts";
+import { API, CDN, chat, embedCode, visit } from "./harness.ts";
 
 const SETTINGS = `${API}/api/v1/webchat/settings`;
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "X-Widget-Key" };
@@ -214,15 +214,30 @@ test("says so when app.js cannot be loaded, and works on the next try", async ({
   expect(errors).toEqual([]);
 });
 
-test("survives a site that swaps its body, as some frameworks do between pages", async ({ page }) => {
-  await visit(page, { html: { css: HOSTILE_CSS } });
-  await expect(chat(page).launcher).toBeVisible();
-  await page.evaluate(() => {
-    const next = document.createElement("body");
-    next.textContent = "Next page";
-    document.body.replaceWith(next);
+test("a tag without a key does not stop the next one, which has it", async ({ page }) => {
+  await visit(page, {
+    html: { body: `<main>Shop</main><script src="${CDN.easysocial}/webchat/v1/chat.js"></script>` },
   });
-  await chat(page).launcher.click();
-  await expect(chat(page).dialog).toBeVisible();
-  expect(page.url()).toBe(SITE);
+  await expect(chat(page).launcher).toBeVisible({ timeout: 5000 });
 });
+
+test("a very long retry_after does not turn into no wait at all", async ({ page }) => {
+  const { requests } = await visit(page, {
+    api: (route) => route.fulfill({ status: 429, headers: cors, json: { payload: { retry_after: 3_000_000 } } }),
+  });
+  await page.waitForTimeout(2500);
+  expect(requests.filter((url) => url === SETTINGS)).toHaveLength(1);
+});
+
+for (const policy of ["'nonce-abc'", "'nonce-abc' 'strict-dynamic'"]) {
+  test(`works with script-src ${policy}`, async ({ page }) => {
+    const { errors } = await visit(page, {
+      embeds: 0,
+      csp: `default-src 'none'; script-src ${policy}; connect-src ${API}`,
+      html: { body: `<main>Shop</main>${embedCode().replace("<script", '<script nonce="abc"')}` },
+    });
+    await chat(page).launcher.click();
+    await expect(chat(page).dialog).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}

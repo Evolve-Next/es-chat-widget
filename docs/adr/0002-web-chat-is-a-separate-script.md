@@ -20,14 +20,18 @@ page down, and must not break one, also when our API is down.
 - **One small interface between them** (`app-interface.ts`), because browsers cache each file for an hour and can pair two
   releases. `app.js` is an ES module, so handing over needs no global. The only global is `ESWebChat`, the guard against
   double embeds.
-- **Isolation.** One `<es-webchat>` element beside `<body>`, with inline `!important` styles, and everything else in its
-  shadow root. Key events from inside the chat are stopped before the page's own shortcuts see them.
+- **Isolation.** One `<es-webchat>` element at the end of `<body>`, with inline `!important` styles, and everything else
+  in its shadow root. It is added when the whole page is parsed, and again when the page swaps or empties its body. A page
+  that takes the element itself out more than five times in a minute wins. Not beside `<body>`: React 18 that renders the
+  whole document (Next.js, Remix) allows foreign elements after its own in the body and nowhere else, and would throw the
+  page and the chat away. Key events from inside the chat are stopped before the page's own shortcuts see them.
 - **Web chat makes room.** It reads the WhatsApp widget's public classes and moves above its launcher, or steps aside while
   its chat box is open. The WhatsApp widget knows nothing about Web chat.
 
 ## Consequences
 
 - Customers cannot restyle Web chat with CSS. That is intended: settings hold what a business may change.
+- A `transform`, `filter` or `opacity` on `<body>` itself also moves or changes the chat, as it does the WhatsApp widget.
 - A page listener on `window`, in the capture phase, added before the loader ran, still sees keys typed in the chat.
   Nothing a script can do prevents that.
 - `import()` rules out browsers from before 2019. There the loader fails to parse and the page goes on without Web chat.

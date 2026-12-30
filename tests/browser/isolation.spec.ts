@@ -41,18 +41,23 @@ test("a page with hostile styles changes nothing about the chat", async ({ page,
 
 test("the chat changes nothing about the page", async ({ page }) => {
   const state = () =>
-    page.evaluate(() => ({
-      styles: [...document.querySelectorAll("header, header *, main, main *, body, html")].map((element) => {
-        const style = getComputedStyle(element);
-        return [...style].map((name) => `${name}:${style.getPropertyValue(name)}`).join(";");
-      }),
-      sheets: document.styleSheets.length + document.adoptedStyleSheets.length,
-      html: document.body.outerHTML,
-      attributes: [...document.documentElement.attributes].map((attribute) => attribute.name),
-      height: document.documentElement.scrollHeight,
-      width: document.documentElement.scrollWidth,
-      globals: Object.keys(window).filter((name) => /chat|easy/i.test(name)),
-    }));
+    page.evaluate(() => {
+      const body = document.body.cloneNode(true) as HTMLElement;
+      // The one thing it adds
+      body.querySelector("es-webchat")?.remove();
+      return {
+        styles: [...document.querySelectorAll("header, header *, main, main *, body, html")].map((element) => {
+          const style = getComputedStyle(element);
+          return [...style].map((name) => `${name}:${style.getPropertyValue(name)}`).join(";");
+        }),
+        sheets: document.styleSheets.length + document.adoptedStyleSheets.length,
+        html: body.outerHTML,
+        attributes: [...document.documentElement.attributes].map((attribute) => attribute.name),
+        height: document.documentElement.scrollHeight,
+        width: document.documentElement.scrollWidth,
+        globals: Object.keys(window).filter((name) => /chat|easy/i.test(name)),
+      };
+    });
   await visit(page, { embeds: 0 });
   const before = await state();
   await page.evaluate(() => {
@@ -117,4 +122,30 @@ test("HTML in business text shows as text", async ({ page }) => {
   await expect(host.locator(".bubble")).toHaveText(/<img src=x onerror="alert\(1\)"> <script>/);
   await expect(host.locator(".bubble a")).toHaveCount(0);
   expect(dialogs).toBe(0);
+});
+
+test("opening and closing leaves a scrolled page where it is", async ({ page }) => {
+  await visit(page, { html: { css: "main{padding-bottom:3000px}" } });
+  await expect(chat(page).launcher).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 900));
+  await chat(page).launcher.click();
+  await expect(chat(page).dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(chat(page).launcher).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(900);
+});
+
+test("is not printed on the customer's page, closed or open", async ({ page }) => {
+  await visit(page, { whatsapp: "left" });
+  const { launcher, dialog } = chat(page);
+  await expect(launcher).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(launcher).toBeHidden({ timeout: 1000 });
+  await page.emulateMedia({ media: "screen" });
+  await launcher.click();
+  await expect(dialog).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(dialog).toBeHidden({ timeout: 1000 });
+  // The live widget prints as it always has
+  await expect(page.locator(".es-chat-iconButton")).toBeVisible();
 });

@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS } from "../settings";
 import { LOADER_TEXT } from "../strings";
 import { createHost, guardKeys } from "./host";
 import styles from "./loader.scss?inline";
+import { keepOnPage } from "./page";
 import { readPlacement, watchPlacement } from "./placement";
 import type { SettingsSource } from "./settings-source";
 import { loadWithRetry } from "./settings-source";
@@ -20,10 +21,18 @@ export interface StartOptions {
 
 const log = (message: string) => console.info(`[Web chat] ${message}`);
 
+/** Waits for the whole body: React refuses a page with a foreign element between its own, but not after them. */
 const whenBodyReady = (doc: Document) =>
-  doc.body
+  doc.readyState !== "loading"
     ? Promise.resolve()
     : new Promise<void>((resolve) => doc.addEventListener("DOMContentLoaded", () => resolve(), { once: true }));
+
+/** Whether the Visitor is still where they opened the chat, and not in another field of the page or the chat. */
+const hasFreeFocus = (host: HTMLElement, launcher: HTMLElement) => {
+  const active = document.activeElement;
+  if (active === host) return host.shadowRoot?.activeElement === launcher;
+  return !active || active === document.body || active === document.documentElement;
+};
 
 /**
  * Loads the public settings and, if Web chat is enabled, draws the launcher. Otherwise the page stays as it is.
@@ -77,6 +86,8 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
   let isLoading = false;
   let attempts = 0;
 
+  const readDirection = () => (frame.dir = getComputedStyle(document.body).direction);
+
   const place = () => {
     const { raise, blocked } = readPlacement(settings.side, isOpen);
     if (blocked && isOpen) return hide();
@@ -93,13 +104,14 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
   };
 
   const show = (app: WebChatPanel) => {
+    const takeFocus = hasFreeFocus(host.element, launcher);
     isOpen = true;
     launcher.hidden = true;
     launcher.setAttribute("aria-expanded", "true");
     // Read each time: some sites switch language, and direction, without a page load
-    frame.dir = getComputedStyle(document.body).direction;
+    readDirection();
     place();
-    if (isOpen) app.open();
+    if (isOpen) app.open(takeFocus);
   };
 
   const mountApp = async () => {
@@ -141,8 +153,7 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
   });
 
   guardKeys(container, (event) => panel?.handleKey(event));
-  frame.dir = getComputedStyle(document.body).direction;
-  document.documentElement.append(host.element);
+  keepOnPage(host.element, readDirection, () => log("Hidden: the page keeps removing the chat."));
   watchPlacement(place);
   place();
   return host.element;

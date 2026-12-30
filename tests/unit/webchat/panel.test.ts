@@ -18,7 +18,7 @@ const setup = (wire: unknown = wireFixtures.default, sendText: ChatActions["send
     readSettings(wire) as WebChatSettings,
     { sendText: send },
   );
-  panel.open();
+  panel.open(true);
   const find = <T extends HTMLElement>(selector: string) => container.querySelector<T>(selector);
   const type = (text: string) => {
     const field = find<HTMLTextAreaElement>("textarea")!;

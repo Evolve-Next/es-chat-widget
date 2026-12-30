@@ -1,6 +1,5 @@
 /**
- * The element Web chat lives in. It sits beside `<body>`, not in it, so that a page that swaps, hides, transforms or
- * filters its body does not take the chat with it. Everything visible is in its shadow root.
+ * The element Web chat lives in, at the end of `<body>` (see `page.ts`). Everything visible is in its shadow root.
  */
 
 /** One above the WhatsApp widget (2147483000), so that a full-screen chat covers it. */

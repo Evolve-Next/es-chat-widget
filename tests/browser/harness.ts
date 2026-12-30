@@ -5,6 +5,7 @@ import { expect } from "@playwright/test";
 import { fixtures as whatsappFixtures } from "../../src/dev/fixtures.ts";
 import type { WireFixtureName } from "../../src/webchat/contract/fixtures.ts";
 import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
+import type { WireSettings } from "../../src/webchat/contract/index.ts";
 
 export const SITE = "https://shop.example.com/";
 export const CDN = { easysocial: "https://cdn.easysocial.in", msgmaker: "https://cdn.msgmaker.in" };
@@ -25,8 +26,8 @@ const BASE_CSS = `body{font:16px/1.6 Georgia,serif;margin:0;color:#222;backgroun
   main{max-width:640px;padding:16px 32px}`;
 
 export interface PageOptions {
-  /** Which sample settings the API returns, or how it answers instead. */
-  settings?: WireFixtureName;
+  /** Which settings the API returns, a sample or your own, or how it answers instead. */
+  settings?: WireFixtureName | WireSettings;
   api?: (route: Route, call: number) => Promise<unknown>;
   cdn?: string;
   /** Put the WhatsApp widget on the page too, in this corner. */
@@ -100,7 +101,8 @@ export const visit = async (page: Page, options: PageOptions = {}): Promise<Visi
     }
     if (url.href === SETTINGS_URL) {
       if (options.api) return options.api(route, ++apiCalls);
-      const answer = answerSettings(settings);
+      const answer =
+        typeof settings === "string" ? answerSettings(settings) : { ...answerSettings("default"), payload: settings };
       return route.fulfill({ status: answer.status, headers: cors, json: answer });
     }
     if (url.origin === API && url.pathname === "/api/v1/whatsapp-widget/data") {
@@ -160,13 +162,16 @@ export const focused = (page: Page) =>
     return element.getAttribute("aria-label") ?? element.textContent ?? element.tagName;
   });
 
-/** Page styles that try hard to hide or restyle everything. */
+/**
+ * Page styles that try hard to hide or restyle everything. Not here: `filter` and `transform` on `<body>`, which move
+ * everything fixed inside it (ADR 0002).
+ */
 export const HOSTILE_CSS = `
   *, *::before, *::after { all: revert; box-sizing: content-box !important; font: italic 31px/3 fantasy !important;
     color: lime !important; letter-spacing: 6px !important; word-spacing: 9px !important; text-transform: uppercase !important; border-radius: 0 !important;
     transition: all 3s !important; animation: none !important; direction: rtl !important; }
   html { font-size: 5px !important; }
-  body { filter: hue-rotate(90deg); transform: translateX(8px); overflow-x: hidden; }
+  body { overflow-x: hidden; }
   html > :not(head, body), body > :not(header, main) { display: none !important; visibility: hidden !important; opacity: 0 !important;
     position: static !important; z-index: -1 !important; width: 1px !important; transform: scale(0) !important; pointer-events: none !important; }
   button, a, textarea, svg, img, h2, p, div { display: none !important; max-width: 3px !important; margin: 50px !important; }

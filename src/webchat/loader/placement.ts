@@ -3,6 +3,7 @@
  * change, so Web chat does the moving: it reads the other widget's public `.es-*` classes (ADR 0001) and stays above
  * its launcher and nudge, or steps aside while its chat box is open.
  */
+import { watchPage } from "./page";
 
 /** Same numbers as `loader.scss` and `app.scss`. */
 const EDGE = 20;
@@ -56,10 +57,6 @@ export const watchPlacement = (onChange: () => void, doc: Document = document) =
   let widget: HTMLElement | null = null;
   const inside = new MutationObserver(onChange);
   const attach = () => {
-    // Both observers only look at direct children: a busy page costs nothing
-    around.disconnect();
-    around.observe(doc.documentElement, { childList: true });
-    if (doc.body) around.observe(doc.body, { childList: true });
     const found = findWidget(doc);
     if (found === widget) return;
     inside.disconnect();
@@ -67,7 +64,7 @@ export const watchPlacement = (onChange: () => void, doc: Document = document) =
     if (widget) inside.observe(widget, { attributes: true, attributeFilter: ["class", "style"], subtree: true });
     onChange();
   };
-  const around = new MutationObserver(attach);
+  watchPage(attach, doc);
   attach();
   window.addEventListener("resize", onChange);
 };

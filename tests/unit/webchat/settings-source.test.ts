@@ -72,6 +72,15 @@ describe("loadWithRetry", () => {
     expect(waits).toEqual([5000, 1250]);
   });
 
+  it("waits as long as the server asks, but not for more than five minutes", async () => {
+    const wait = vi.fn(async () => {});
+    await loadWithRetry(failing(1, new SettingsError("429", true, 300_000)), "k", { wait });
+    expect(wait).toHaveBeenCalledExactlyOnceWith(300_000);
+    const source = failing(99, new SettingsError("429", true, 300_001));
+    await expect(loadWithRetry(source, "k", { wait })).rejects.toThrow("429");
+    expect(source.load).toHaveBeenCalledTimes(1);
+  });
+
   it("does not retry a permanent failure", async () => {
     const source = failing(99, new SettingsError("403", false));
     await expect(loadWithRetry(source, "k")).rejects.toThrow("403");

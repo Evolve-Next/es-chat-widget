@@ -7,7 +7,7 @@ import type { WebChatSettings } from "../settings";
 import { DEFAULT_SETTINGS } from "../settings";
 import { APP_TEXT } from "../strings";
 import styles from "./app.scss?inline";
-import { createComposer } from "./composer";
+import { createComposer, isComposing } from "./composer";
 import { formatted } from "./format";
 import { createMenu } from "./menu";
 import { followVisualViewport, PHONE_QUERY } from "./viewport";
@@ -185,8 +185,9 @@ export const mountPanel = (frame: WebChatFrame, settings: WebChatSettings, actio
   };
 
   return {
-    open() {
+    open(takeFocus) {
       panel.hidden = false;
+      if (!takeFocus) return;
       // On a phone the message field would bring up the keyboard, over the welcome and the starters
       if (phone.matches || window.matchMedia("(pointer: coarse)").matches) panel.focus();
       else composer.focus();
@@ -197,7 +198,7 @@ export const mountPanel = (frame: WebChatFrame, settings: WebChatSettings, actio
     },
     handleKey(event) {
       if (menu?.handleKey(event) || composer.handleKey(event)) return;
-      if (event.key === "Escape" && !event.isComposing) {
+      if (event.key === "Escape" && !isComposing(event)) {
         event.preventDefault();
         frame.requestClose();
       } else if (event.key === "Tab" && phone.matches) keepFocus(event);
