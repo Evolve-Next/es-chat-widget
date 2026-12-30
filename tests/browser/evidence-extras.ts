@@ -218,6 +218,14 @@ export const extraShots: Record<string, Scene> = {
       await parts.received.getByText("no longer available").waitFor();
     },
   },
+  "extra-21-date-last-month": {
+    act: async (parts, page, visited) => {
+      await received(() => [PROMPTS.date])(parts, page, visited);
+      await choose("Choose a date")(parts);
+      await parts.host.getByRole("button", { name: "Next month" }).focus();
+      await page.keyboard.press("Enter");
+    },
+  },
   "extra-30-attach-menu": {
     act: async (_, page, visited) => {
       const { host } = await begin(page, visited);
@@ -275,6 +283,26 @@ export const extraShots: Record<string, Scene> = {
       await host.getByText("Checking file…").first().waitFor();
     },
   },
+  "extra-36-picture-too-large": {
+    act: async (_, page, visited) => {
+      const { api, host } = await begin(page, visited);
+      api.files.scanMs = 100;
+      api.files.verdicts.set("Panorama.jpg", "FILE_TOO_LARGE");
+      await host.locator("input[type=file]").setInputFiles(upload("Panorama.jpg", "image/jpeg", await drawLamp(page)));
+      await host.getByRole("button", { name: "Send 1 file" }).click();
+      await host.locator(".upload .failure").waitFor();
+    },
+  },
+  "extra-37-chat-takes-no-files": {
+    act: async (parts, page, visited) => {
+      const { api, host } = await begin(page, visited);
+      await parts.field.fill("I also have a question about");
+      api.refuseNext("POST /uploads", "CHAT_UNAVAILABLE", 10);
+      await host.locator("input[type=file]").setInputFiles([pdf("Order.pdf"), pdf("Room plan.pdf")]);
+      await host.getByRole("button", { name: "Send 2 files" }).click();
+      await parts.unavailable.waitFor();
+    },
+  },
   "extra-40-recording": {
     act: async (_, page, visited) => {
       const { host } = await begin(page, visited);
@@ -307,6 +335,15 @@ export const extraShots: Record<string, Scene> = {
       await host.getByRole("button", { name: "Attach" }).click();
       await host.getByRole("menuitem", { name: "Location" }).click();
       await host.getByRole("textbox", { name: /Name of the place/ }).fill("India Gate");
+    },
+  },
+  "extra-44-recording-not-sent": {
+    act: async (_, page, visited) => {
+      const { api, host } = await begin(page, visited);
+      await host.getByRole("button", { name: "Record a voice message" }).click();
+      await host.locator(".recorder .time").getByText("0:02").waitFor();
+      api.end(api.lead, "CONVERSATION_EXPIRED");
+      await host.locator(".problem").waitFor();
     },
   },
   "extra-50-emoji": {
