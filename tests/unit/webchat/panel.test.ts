@@ -298,6 +298,56 @@ describe("messages", () => {
   });
 });
 
+describe("the last chat has ended", () => {
+  const ended = { reason: "revoked" as const, drafts: ["Is it on its way?"] };
+  const talk = [sampleItem("visitor", "Hello again"), sampleItem("business", "Welcome back")];
+
+  it("beside a chat that another tab has started: shows both, and sends the text there", async () => {
+    const { conversation, find, all, button } = await show({ phase: "active", items: talk, ended });
+    expect(all(".message")).toHaveLength(2);
+    expect(find(".ended")!.textContent).toContain("Your message is not sent yet.");
+    expect(find(".ended")!.textContent).not.toContain("starts a new chat");
+    const confirm = vi.spyOn(conversation, "confirmNewChat");
+    button("Send in this chat")!.click();
+    await settle();
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(find(".ended")).toBeNull();
+    expect(all(".message")).toHaveLength(2);
+  });
+
+  it("beside a running chat with nothing unsent: OK takes the notice away", async () => {
+    const { all, find, button } = await show({ phase: "active", items: talk, ended: { ...ended, drafts: [] } });
+    expect(all(".ended button").map(({ textContent }) => textContent)).toEqual(["OK"]);
+    button("OK")!.click();
+    await settle();
+    expect(find(".ended")).toBeNull();
+  });
+
+  it("beside a running chat with nothing unsent: the next message goes out without a question", async () => {
+    const start = { phase: "active" as const, items: talk, ended: { ...ended, drafts: [] } };
+    const { all, find, type, submit } = await show(start);
+    type("Thanks!");
+    submit();
+    await settle();
+    expect(find(".ended")).toBeNull();
+    expect(all(".message .bubble").map(({ textContent }) => textContent)).toContain("Thanks!");
+  });
+
+  it("in an outdated version: the text is there to copy, without a button that could do nothing", async () => {
+    const { conversation, find, all, said } = await show({ ended });
+    conversation.set({ phase: "outdated" });
+    await settle();
+    expect(find(".ended .draft")!.textContent).toBe("Is it on its way?");
+    expect(find(".ended")!.textContent).toContain("Copy it before you refresh the page.");
+    expect(all(".ended button")).toEqual([]);
+    expect(find(".outdated")).not.toBeNull();
+    expect(said().join(" ")).toContain("Copy it before");
+    conversation.set({ ended: { ...ended, drafts: [] } });
+    await settle();
+    expect(find(".ended")).toBeNull();
+  });
+});
+
 describe("what a screen reader hears", () => {
   const message = (text: string) => sampleItem("business", text);
 

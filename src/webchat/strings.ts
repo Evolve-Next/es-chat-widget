@@ -76,6 +76,12 @@ export const APP_TEXT = {
   endedAsk: "Your message is not sent yet. Sending it starts a new chat.",
   endedSend: "Send in a new chat",
   endedKeep: "Keep as a draft",
+  /** Another tab has started the next chat already. */
+  endedAskHere: "Your message is not sent yet.",
+  endedSendHere: "Send in this chat",
+  endedSeen: "OK",
+  /** This version sends nothing any more, and stores nothing either. */
+  endedCopy: "Your message is not sent. Copy it before you refresh the page.",
 
   // Menu
   newChat: "Start new chat",

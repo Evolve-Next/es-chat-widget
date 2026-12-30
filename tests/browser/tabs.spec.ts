@@ -2,12 +2,17 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-import { chat, newNetwork, startChat, visit } from "./harness.ts";
+import type { PageOptions } from "./harness.ts";
+import { chat, newNetwork, SITE, startChat, visit } from "./harness.ts";
 import type { Network } from "./network.ts";
 
-const tab = async (context: BrowserContext, network: Network) => {
+const tab = async (
+  context: BrowserContext,
+  network: Network,
+  business: Pick<PageOptions, "widgetKey" | "scope"> = {},
+) => {
   const page = await context.newPage();
-  const { errors } = await visit(page, { network });
+  const { errors } = await visit(page, { network, ...business });
   return { page, errors, ...chat(page) };
 };
 const write = async (page: Page, text: string) => {
@@ -135,4 +140,60 @@ test("a reset in a second tab clears the first one, and its draft stays", async 
   await expect.poll(() => api.leads.length).toBe(2);
   await expect(two.sent).toContainText("Sent");
   expect(api.leads).toHaveLength(2);
+});
+
+test("a new widget key of the same business: the conversation goes on", async ({ context }) => {
+  const network = newNetwork();
+  const { api } = network;
+  const before = await tab(context, network, { scope: "biz_acme" });
+  await startChat(before.page, network);
+  api.say(api.lead, "Hi!");
+  await expect(before.received).toHaveText("Hi!");
+  await before.page.close();
+  // The old key is worth nothing from here on
+  api.business.keys = ["wc_regenerated"];
+  const after = await tab(context, network, { scope: "biz_acme", widgetKey: "wc_regenerated" });
+  await after.launcher.click();
+  await expect(after.sent).toContainText("Hello");
+  await expect(after.received).toHaveText("Hi!");
+  await write(after.page, "Still me");
+  await expect(after.sent.last()).toContainText("Sent");
+  expect(api.lead.messages).toHaveLength(3);
+  expect(api.violations).toEqual([]);
+  expect(after.errors).toEqual([]);
+});
+
+test("two businesses on one website: neither sees, uses or resets the other's conversation", async ({ context }) => {
+  const network = newNetwork();
+  const { api } = network;
+  api.addBusiness(["wc_other"], [new URL(SITE).origin]);
+  const acme = await tab(context, network, { scope: "biz_acme" });
+  await startChat(acme.page, network);
+  const secret = api.requests.find(({ path }) => path.endsWith("/conversations"))!.headers.authorization;
+  const other = await tab(context, network, { scope: "biz_other", widgetKey: "wc_other" });
+  api.say(api.lead, "Only for you");
+  await expect(acme.received).toHaveText("Only for you");
+  await other.launcher.click();
+  await expect(other.starters).toHaveCount(4);
+  await expect(other.message).toHaveCount(0);
+
+  await write(other.page, "Hello, other one");
+  await expect(other.sent).toContainText("Sent");
+  expect(api.leads.map(({ messages }) => messages.length)).toEqual([2, 1]);
+  await expect(acme.message).toHaveCount(2);
+  await other.menuButton.click();
+  await other.menu.getByRole("menuitem", { name: "Start new chat" }).click();
+  await other.host.getByRole("button", { name: "Start new chat" }).click();
+  await expect.poll(() => api.leads[1]!.over).toBe("CONVERSATION_REVOKED");
+  expect(api.leads[0]!.over).toBeNull();
+  await acme.page.reload();
+  await acme.launcher.click();
+  await expect(acme.message).toHaveCount(2);
+
+  const sent = (key: string) => api.requests.filter(({ headers }) => headers["x-widget-key"] === key);
+  expect(secret).toMatch(/^Bearer /);
+  expect(sent("wc_other").length).toBeGreaterThan(0);
+  expect(sent("wc_other").filter(({ headers }) => headers.authorization === secret)).toEqual([]);
+  expect(api.violations).toEqual([]);
+  expect([...acme.errors, ...other.errors]).toEqual([]);
 });

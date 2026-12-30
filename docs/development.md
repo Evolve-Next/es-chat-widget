@@ -183,6 +183,8 @@ src/webchat/
 - **A text that disappears from the storage** was finished by another tab, whose storage event says so, or the website
   cleared the storage: then the Visitor gets it back in `ended`. A tab renews its lease on the texts it sends, and takes
   over those of a tab that is gone.
+- **When a chat has ended** (`notices.ts`): the notice asks to start the next chat. Beside a chat that another tab has
+  started since, it offers to send the text there. An outdated version only shows the text, to copy.
 - **For files and voice notes**: `secret()` is the secret for their requests, and `reportFailure(failure, secret)` takes
   their refusals: one that means the conversation or Web chat is over ends it.
 - **Its tests** (`tests/unit/webchat/conversation/`) run tabs with a simulated clock, storage and network

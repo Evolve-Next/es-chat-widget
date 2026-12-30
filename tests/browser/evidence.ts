@@ -255,6 +255,35 @@ const shots: Record<string, Shot> = {
   "chat-20-light-brand-colour": { page: { settings: "light-colour" }, act: talk },
   "chat-21-forced-colours": { context: { forcedColors: "active" }, act: talk },
   "chat-22-zoom-200": { context: { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 }, act: talk },
+  "chat-23-ended-beside-the-next": {
+    act: async (parts, page, visited) => {
+      const { network } = visited;
+      await talk(parts, page, visited);
+      const other = await page.context().newPage();
+      await visit(other, { network });
+      const there = chat(other);
+      await open(there);
+      await there.sent.last().waitFor();
+      network.api.lead.lastMessageAt -= 31 * 86_400_000;
+      await say(parts, "Is my order on its way?");
+      await there.host.getByRole("button", { name: "Start new chat" }).click();
+      await say(there, "Hello again");
+      await there.sent.getByText("Sent").waitFor();
+      network.api.say(network.api.leads[1]!, "Welcome back! How can we help?");
+      await parts.received.getByText("Welcome back").waitFor();
+      await page.bringToFront();
+    },
+  },
+  "chat-24-ended-and-outdated": {
+    act: async (parts, page, visited) => {
+      const { api } = visited.network;
+      await talk(parts, page, visited);
+      api.lead.lastMessageAt -= 31 * 86_400_000;
+      api.refuseNext("GET /availability", "WIDGET_UPDATE_REQUIRED");
+      await say(parts, "Is my order on its way?");
+      await parts.host.locator(".outdated").waitFor();
+    },
+  },
 };
 const theirs = (page: Page) => page.locator(".es-chat-iconButton");
 

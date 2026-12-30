@@ -200,6 +200,14 @@ export const Expired: Story = {
   args: { conversation: { ended: { reason: "expired", drafts: ["Is my order on its way?"] } } },
 };
 export const Revoked: Story = { args: { conversation: { ended: { reason: "revoked", drafts: [] } } } };
+export const EndedBesideChat: Story = {
+  ...chat({ ended: { reason: "revoked", drafts: ["Is my order on its way?"] } }),
+  name: "Ended, and another tab has started the next chat",
+};
 export const MemoryOnly: Story = { ...chat({ isMemoryOnly: true }), name: "The browser stores nothing" };
 export const IncompleteReset: Story = { args: { conversation: { isResetIncomplete: true } } };
 export const Outdated: Story = { ...chat({ phase: "outdated" }), name: "Update required" };
+export const OutdatedWithText: Story = {
+  args: { conversation: { phase: "outdated", ended: { reason: "expired", drafts: ["Is my order on its way?"] } } },
+  name: "Update required, with a text to copy",
+};

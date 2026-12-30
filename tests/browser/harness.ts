@@ -32,6 +32,9 @@ export interface PageOptions {
   /** Which settings the API returns, a sample or your own, or how it answers instead. */
   settings?: WireFixtureName | WireSettings;
   api?: (route: Route, call: number) => Promise<unknown>;
+  /** Another widget key than the usual one, and the `scope` that the settings give it. */
+  widgetKey?: string;
+  scope?: string;
   /** The Visitor API behind the page. Its own by default; pages that are tabs of one browser share one. */
   network?: Network;
   cdn?: string;
@@ -60,8 +63,8 @@ export interface Visit {
 
 export const newNetwork = () => new Network(new URL(SITE).origin);
 
-export const embedCode = (cdn = CDN.easysocial) =>
-  `<script src="${cdn}/webchat/v1/chat.js" data-widget-key="${WIDGET_KEY}" async></script>`;
+export const embedCode = (cdn = CDN.easysocial, widgetKey = WIDGET_KEY) =>
+  `<script src="${cdn}/webchat/v1/chat.js" data-widget-key="${widgetKey}" async></script>`;
 
 /**
  * For tests that need Web chat to start while the page still waits for its own scripts. WebKit holds an `async` script
@@ -80,7 +83,7 @@ export const visit = async (page: Page, options: PageOptions = {}): Promise<Visi
   const whatsappTag = options.whatsapp
     ? `<script src="${cdn}/es.chat.min.js?t=${options.whatsapp === "left" ? "left" : "default"}"${options.whatsappNudge ? ' data-nudge="0" data-nudge-text="Hey there! Need assistance?"' : ""}></script>`
     : "";
-  const tags = [whatsappTag, embedCode(cdn).repeat(embeds)];
+  const tags = [whatsappTag, embedCode(cdn, options.widgetKey).repeat(embeds)];
   if (options.whatsappFirst === false) tags.reverse();
   const document = `<!doctype html><html lang="en" ${html.attributes ?? ""}><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>Acme Store</title><link rel="icon" href="data:,">
@@ -119,6 +122,7 @@ export const visit = async (page: Page, options: PageOptions = {}): Promise<Visi
       if (options.api) return options.api(route, ++apiCalls);
       const answer =
         typeof settings === "string" ? answerSettings(settings) : { ...answerSettings("default"), payload: settings };
+      if (options.scope) answer.payload = { ...answer.payload, scope: options.scope };
       return route.fulfill({ status: answer.status, headers: cors, json: answer });
     }
     if (url.origin === API && url.pathname === "/api/v1/whatsapp-widget/data") {

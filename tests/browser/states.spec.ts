@@ -117,6 +117,34 @@ const STATES: Record<string, State> = {
       await expect(parts.message).toHaveCount(0);
     },
   },
+  "ended beside a chat of another tab": {
+    reach: async (page, { network }, parts) => {
+      await startChat(page, network);
+      const other = await page.context().newPage();
+      await visit(other, { network });
+      const there = chat(other);
+      await there.launcher.click();
+      await expect(there.message).toHaveCount(1);
+      network.api.lead.lastMessageAt -= 31 * DAY;
+      await say(parts, "Is my order on its way?");
+      await there.host.getByRole("button", { name: "Start new chat" }).click();
+      await say(there, "Hello again");
+      await expect(parts.host.getByRole("button", { name: "Send in this chat" })).toBeVisible();
+      await expect(parts.sent).toHaveText(/Hello again.*Sent/);
+      await page.bringToFront();
+    },
+  },
+  "ended, and this version is outdated": {
+    reach: async (page, { network }, parts) => {
+      await startChat(page, network);
+      network.api.lead.lastMessageAt -= 31 * DAY;
+      // The first question of the next chat
+      network.api.refuseNext("GET /availability", "WIDGET_UPDATE_REQUIRED");
+      await say(parts, "Is my order on its way?");
+      await expect(parts.host.locator(".outdated")).toBeVisible();
+      await expect(parts.host.locator(".ended")).toContainText("Copy it before you refresh the page.");
+    },
+  },
   "memory only": {
     reach: async (page, { network }, parts) => {
       await page.addInitScript(() =>
@@ -353,6 +381,61 @@ test("expired: the draft is kept, and only a yes starts a new chat", async ({ pa
   await expect(sent).toContainText("Sent");
   expect(api.leads).toHaveLength(3);
   expect(api.leads[2]!.messages.map(({ text }) => text)).toEqual([{ body: "Hello again" }]);
+});
+
+test("ended while its messages load: the Visitor hears it. Found on opening: a plain welcome", async ({ page }) => {
+  const { network } = await visit(page);
+  const { api } = network;
+  const { host, launcher, starters, field } = await startChat(page, network);
+  await page.reload();
+  network.lose("response", "GET /messages", 50);
+  await launcher.click();
+  await expect(host.getByText("Loading your chat…")).toBeVisible();
+  await expect.poll(() => api.count("GET /messages")).toBeGreaterThan(2);
+  api.end(api.lead, "CONVERSATION_EXPIRED");
+  await expect(host.locator(".ended")).toContainText("Your previous chat has expired.", { timeout: 15_000 });
+  await host.getByRole("button", { name: "Start new chat" }).click();
+  await expect(host.locator(".ended")).toBeHidden();
+  await expect(field).toBeFocused();
+
+  await say(chat(page), "Hello again");
+  await expect.poll(() => api.leads.length).toBe(2);
+  await page.reload();
+  api.leads[1]!.over = "CONVERSATION_EXPIRED";
+  await launcher.click();
+  await expect(starters).toHaveCount(4);
+  await page.waitForTimeout(500);
+  await expect(host.locator(".ended")).toHaveCount(0);
+});
+
+test("ended right after the first message: the Visitor hears it", async ({ page }) => {
+  const { network } = await visit(page);
+  const { api } = network;
+  const parts = chat(page);
+  network.lose("response", "GET /messages", 50);
+  await parts.launcher.click();
+  await say(parts, "Hello");
+  await expect(parts.sent).toContainText("Sent");
+  api.end(api.lead, "CONVERSATION_REVOKED");
+  await expect(parts.host.locator(".ended")).toContainText("Your previous chat has ended.", { timeout: 15_000 });
+  await expect(parts.message).toHaveCount(0);
+});
+
+test("ended in one tab: the other says so too, and a text left over goes into the chat that started since", async ({
+  page,
+}) => {
+  const visited = await visit(page);
+  const { api } = visited.network;
+  const parts = chat(page);
+  await STATES["ended beside a chat of another tab"]!.reach(page, visited, parts);
+  await expect(parts.host.locator(".draft")).toHaveText("Is my order on its way?");
+  await parts.host.getByRole("button", { name: "Send in this chat" }).click();
+  await expect(parts.sent).toHaveCount(2);
+  await expect(parts.sent.last()).toContainText("Sent");
+  await expect(parts.host.locator(".ended")).toBeHidden();
+  expect(api.leads).toHaveLength(2);
+  expect(api.leads[1]!.messages).toHaveLength(2);
+  expect(api.violations).toEqual([]);
 });
 
 test("a chat that the API forgot ends without a question when nothing was being sent", async ({ page }) => {

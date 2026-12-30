@@ -162,6 +162,8 @@ export const mountPanel = (
       announcer.say(APP_TEXT.limited(Math.max(Math.ceil((limitedUntil - Date.now()) / 1000), 1)));
     } else {
       sound.allow();
+      // The next chat runs already, and the notice about the last one asks nothing
+      if (phase !== "welcome" && ended && !ended.drafts.length) conversation.confirmNewChat();
       // While the end of the last chat is not settled, the text joins the ones that the question is about
       return conversation.send(text) !== null || conversation.getState().ended !== null;
     }
