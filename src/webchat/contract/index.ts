@@ -28,6 +28,9 @@ export interface WireSettings {
   unavailable_message?: string | null;
 }
 
+/** The longest message, in Unicode code points: `text` in `limits.json`. */
+export const TEXT_LIMIT = 4096;
+
 /** What an API response means to the caller, without its status codes or envelope. */
 export type WireResult =
   { ok: true; payload: unknown } | { ok: false; retryable: boolean; retryAfterMs: number; reason: string };

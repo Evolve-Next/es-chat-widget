@@ -2,9 +2,12 @@
 export const LOADER_TEXT = {
   region: "Web chat",
   launcher: (name: string) => `Open chat: ${name}`,
+  unread: (count: number) => (count === 1 ? "1 unread message" : `${count} unread messages`),
   loading: "Opening the chat",
   loadFailed: "The chat could not be opened. Please try again.",
 };
+
+const seconds = (count: number) => (count === 1 ? "1 second" : `${count} seconds`);
 
 export const APP_TEXT = {
   menu: "Chat menu",
@@ -19,4 +22,64 @@ export const APP_TEXT = {
   send: "Send message",
   poweredBy: "Powered by",
   newTab: "opens in a new tab",
+
+  // Messages
+  you: "You",
+  status: { sending: "Sending…", sent: "Sent", delivered: "Delivered", read: "Read", failed: "Not sent" },
+  retry: "Try again",
+  edit: "Edit",
+  sentNow: "Message sent",
+  /** By the code of the contract. Everything else is just "Not sent". */
+  failures: {
+    NETWORK: "Not sent. Please check your connection.",
+    // Decided text (#2811, item 10)
+    VERIFICATION_FAILED: "We couldn't verify your request. Please try again.",
+    VALIDATION_FAILED: "This message was not accepted. Please change it.",
+    INVALID_REQUEST: "This message was not accepted. Please change it.",
+  } as Record<string, string>,
+  reaction: (who: string, emoji: string) => `Reaction from ${who}: ${emoji}`,
+  typing: (name: string) => `${name} is typing…`,
+  newMessages: (count: number) => (count === 1 ? "1 new message" : `${count} new messages`),
+  older: "Show earlier messages",
+  loadingOlder: "Loading earlier messages…",
+  loadingChat: "Loading your chat…",
+  // Decided text (#2814, item 19)
+  unknown: "This message cannot be displayed. Please refresh the chat.",
+  image: "Photo",
+  video: "Video",
+  audio: "Audio",
+  voice: "Voice message",
+  document: "Document",
+  location: "Location",
+  removed: "no longer available",
+
+  // Connection, limits and checks
+  offline: "You are offline. Messages are sent once you are back online.",
+  reconnecting: "Reconnecting…",
+  connected: "Connected again",
+  verifying: "Checking your request with Cloudflare Turnstile.",
+  turnstilePrivacy: "Cloudflare's privacy terms",
+  limited: (wait: number) =>
+    `Too many messages at once. You can go on in ${wait > 90 ? `${Math.ceil(wait / 60)} minutes` : seconds(wait)}.`,
+  counter: (used: number, limit: number) => `${used.toLocaleString("en")} / ${limit.toLocaleString("en")}`,
+  tooLong: (extra: number) =>
+    `Your message is ${extra === 1 ? "1 character" : `${extra.toLocaleString("en")} characters`} too long.`,
+
+  // Notices
+  tryAgain: "Try again",
+  checking: "Checking…",
+  outdated: "This chat has been updated. Please refresh the page to go on.",
+  memoryOnly: "Your browser does not let us save this chat. It may end when you refresh or leave this page.",
+  resetIncomplete: "Your last chat is cleared here, but it is not closed on our side yet.",
+  ended: { expired: "Your previous chat has expired.", revoked: "Your previous chat has ended." },
+  endedAsk: "Your message is not sent yet. Sending it starts a new chat.",
+  endedSend: "Send in a new chat",
+  endedKeep: "Keep as a draft",
+
+  // Menu
+  newChat: "Start new chat",
+  sound: "Sound for new messages",
+  resetTitle: "Start a new chat?",
+  resetText: "This chat disappears from this browser and cannot be opened again.",
+  cancel: "Cancel",
 };

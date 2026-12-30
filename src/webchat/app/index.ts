@@ -1,11 +1,26 @@
 /** Web chat app: built to webchat/v1/app.js, an ES module that the loader imports when the Visitor opens the chat. */
-import type { WebChatApp } from "../app-interface";
+import type { WebChatApp, WebChatFrame } from "../app-interface";
 import { readSettings } from "../contract";
+import { createConversation } from "../conversation";
+import { browserPorts } from "../conversation/browser";
+import { findLoaderScript, readEmbed } from "../loader/embed";
 import { mountPanel } from "./panel";
+import { createSound } from "./sound";
+
+/** From the loader, or as the first loader did not hand it over: from the script tag. */
+const embedOf = (frame: WebChatFrame): NonNullable<WebChatFrame["embed"]> => {
+  if (frame.embed) return frame.embed;
+  const script = findLoaderScript();
+  const embed = script && readEmbed(script, "");
+  if (!embed) throw new Error("Web chat has no widget key");
+  return { widgetKey: embed.widgetKey, apiBase: embed.apiBase ?? import.meta.env.VITE_API_BASE };
+};
 
 export const mountV1: WebChatApp["mountV1"] = (frame) => {
   const settings = readSettings(frame.settings);
   if (!settings) throw new Error("Web chat is not enabled");
-  // Sending arrives with ticket W2 (easysocial-api#2857). Until then every message is refused, and the chat says so.
-  return mountPanel(frame, settings, { sendText: async () => "refused" });
+  const embed = embedOf(frame);
+  const sound = createSound();
+  const conversation = createConversation({ ...embed, ports: browserPorts(embed), onAlert: sound.play });
+  return mountPanel(frame, settings, conversation, sound);
 };

@@ -66,7 +66,7 @@ describe.runIf(existsSync(hosting))("Web chat files", () => {
 
   it("stay within their size budgets (gzip)", () => {
     expect(gzipSync(loader()).length).toBeLessThan(6 * 1024);
-    expect(gzipSync(app()).length).toBeLessThan(12 * 1024);
+    expect(gzipSync(app()).length).toBeLessThan(45 * 1024);
   });
 
   it("are minified: no comment but the banner", () => {
@@ -87,10 +87,18 @@ describe.runIf(existsSync(hosting))("Web chat files", () => {
     for (const file of WEBCHAT_FILES) expect(`https://cdn.easysocial.in/${file}`).not.toMatch(/es\.chat/);
   });
 
-  it("keep nothing in the browser", () => {
-    for (const code of [loader(), app()]) {
-      expect(code).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie|innerHTML|\beval\(/);
-    }
+  it("the loader writes nothing in the browser: it only looks which names are in localStorage", () => {
+    expect(loader()).not.toMatch(/sessionStorage|indexedDB|document\.cookie|setItem|removeItem|\.clear\(/);
+    expect(loader().match(/.{12}localStorage./g)).toEqual(["Object.keys(localStorage)"]);
+  });
+
+  // What the app writes, and that it writes nothing before the first message: tests/browser/loading.spec.ts
+  it("the app keeps to localStorage", () => {
+    expect(app()).not.toMatch(/sessionStorage|indexedDB|document\.cookie/);
+  });
+
+  it("make no HTML or code from text", () => {
+    for (const code of [loader(), app()]) expect(code).not.toMatch(/innerHTML|\beval\(/);
   });
 
   it("the loader says why and throws nothing when its tag has no key", () => {

@@ -2,6 +2,7 @@ import { h, icon } from "../../core/dom";
 import type { WebChatApp, WebChatPanel } from "../app-interface";
 import { paint } from "../colour";
 import { readSettings } from "../contract";
+import { hasStoredChat } from "../conversation/store";
 import { CHAT_PATH } from "../icons";
 import { DEFAULT_SETTINGS } from "../settings";
 import { LOADER_TEXT } from "../strings";
@@ -15,10 +16,24 @@ import { loadWithRetry } from "./settings-source";
 
 export interface StartOptions {
   widgetKey: string;
+  apiBase: string;
   source: SettingsSource;
-  /** Loads `app.js`. Called when the Visitor first opens the chat, and again if that failed. */
+  /**
+   * Loads `app.js`. Called when the Visitor first opens the chat, or at once for a Visitor who has one already, and again
+   * if that failed.
+   */
   loadApp: (attempt: number) => Promise<WebChatApp>;
 }
+
+/** Only looks: the loader never writes. */
+const isReturning = () => {
+  try {
+    return hasStoredChat(Object.keys(localStorage));
+  } catch {
+    // The browser gives no access, so nothing can be there
+    return false;
+  }
+};
 
 const log = (message: string) => console.info(`[Web chat] ${message}`);
 
@@ -36,7 +51,12 @@ const whenBodyReady = (doc: Document) =>
  *
  * @returns the element added to the page, or null when Web chat stays hidden (the reason is logged)
  */
-export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions): Promise<HTMLElement | null> => {
+export const startWebChat = async ({
+  widgetKey,
+  apiBase,
+  source,
+  loadApp,
+}: StartOptions): Promise<HTMLElement | null> => {
   let payload: unknown;
   try {
     payload = await loadWithRetry(source, widgetKey);
@@ -52,6 +72,8 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
   await whenBodyReady(document);
 
   const colours = paint(settings.primaryColor, DEFAULT_SETTINGS.primaryColor);
+  // What it says is in the launcher's name
+  const badge = h("span", { className: "badge" });
   const launcher = h(
     "button",
     {
@@ -64,7 +86,7 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
       },
       style: { backgroundColor: colours.background, color: colours.text },
     },
-    [icon(CHAT_PATH, "0 0 24 24", "currentColor"), h("span", { className: "spinner" })],
+    [icon(CHAT_PATH, "0 0 24 24", "currentColor"), h("span", { className: "spinner" }), badge],
   );
   // In the page before it has text, so that screen readers announce the text
   const notice = h("p", { className: "notice", attrs: { role: "status" } });
@@ -79,8 +101,11 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
   host.addStyles(styles);
 
   let panel: WebChatPanel | null = null;
+  let loading: Promise<WebChatPanel> | null = null;
   let isOpen = false;
-  let isLoading = false;
+  /** The Visitor waits for `app.js`. */
+  let isWaiting = false;
+  let unread: number | null = null;
   let attempts = 0;
 
   const readDirection = () => (frame.dir = getComputedStyle(document.body).direction);
@@ -102,6 +127,7 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
 
   const show = (app: WebChatPanel, mayTakeFocus: () => boolean) => {
     const takeFocus = mayTakeFocus();
+    notice.textContent = "";
     isOpen = true;
     launcher.hidden = true;
     launcher.setAttribute("aria-expanded", "true");
@@ -109,6 +135,18 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
     readDirection();
     place();
     if (isOpen) app.open(takeFocus);
+  };
+
+  const setUnread = (count: number) => {
+    const label = LOADER_TEXT.launcher(settings.name);
+    launcher.setAttribute("aria-label", count ? `${label}, ${LOADER_TEXT.unread(count)}` : label);
+    badge.textContent = count ? (count > 99 ? "99+" : String(count)) : "";
+    // Heard, not seen, as the badge shows it. Not what was there already when the page loaded
+    if (unread !== null && count > unread && !isOpen) {
+      notice.classList.add("heard");
+      notice.textContent = LOADER_TEXT.unread(count);
+    }
+    unread = count;
   };
 
   const mountApp = async () => {
@@ -121,20 +159,34 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
         hide();
         launcher.focus();
       },
+      embed: { widgetKey, apiBase },
+      setUnread,
+      remove() {
+        removeHost();
+        log("Hidden: the API says that Web chat is not for this page.");
+      },
     });
   };
+  const load = () =>
+    (loading ??= mountApp().then(
+      (mounted) => (panel = mounted),
+      (error: unknown) => {
+        loading = null;
+        throw error;
+      },
+    ));
 
   launcher.addEventListener("click", async () => {
-    if (isLoading) return;
+    if (isWaiting) return;
     const mayTakeFocus = noteFocus();
     if (!panel) {
-      isLoading = true;
+      isWaiting = true;
       launcher.classList.add("loading");
       // Heard, not seen: the launcher itself shows that it is busy
       notice.classList.add("heard");
       notice.textContent = LOADER_TEXT.loading;
       try {
-        panel = await mountApp();
+        panel = await load();
         notice.textContent = "";
       } catch {
         notice.classList.remove("heard");
@@ -142,7 +194,7 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
         log("The chat could not be loaded.");
         return;
       } finally {
-        isLoading = false;
+        isWaiting = false;
         launcher.classList.remove("loading");
       }
     }
@@ -154,10 +206,13 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
   const restoreFocus = followFocus(host.element);
   const onAttach = () => {
     readDirection();
+    panel?.reattached?.();
     restoreFocus();
   };
-  keepOnPage(host.element, onAttach, () => log("Hidden: the page keeps removing the chat."));
+  const removeHost = keepOnPage(host.element, onAttach, () => log("Hidden: the page keeps removing the chat."));
   watchPlacement(place);
   place();
+  // Unread messages show before the chat is opened. If this fails, opening the chat tries again
+  if (isReturning()) load().catch(() => {});
   return host.element;
 };

@@ -1,4 +1,5 @@
 // The open chat, inside the shadow root next to loader.scss. Units are px: the page decides what a rem is.
+// `content` twice: the second one, with what a screen reader says instead (nothing), is unknown to older browsers.
 $phone: "(max-width: 480px), (max-height: 480px)"; // same as PHONE_QUERY
 $line: #d1d5db;
 $muted: #4b5563;
@@ -188,12 +189,17 @@ a {
 }
 
 .menu-item {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 44px;
   padding: 0 12px;
+  border: 0;
   border-radius: 8px;
+  background: none;
+  color: inherit;
+  text-align: start;
   text-decoration: none;
 
   &:hover,
@@ -214,6 +220,49 @@ a {
   }
 }
 
+.switch {
+  margin-inline-start: auto;
+  font-weight: 600;
+
+  &::after {
+    content: "Off";
+    content: "Off" / "";
+  }
+
+  [aria-checked="true"] > &::after {
+    content: "On";
+    content: "On" / "";
+  }
+}
+
+.strip {
+  flex: none;
+  margin: 0;
+  padding: 6px 16px;
+  border-bottom: 1px solid #fcd34d;
+  background: #fef3c7;
+  color: #78350f;
+  font-size: 13px;
+  text-align: center;
+}
+
+// The question before a new chat
+
+.confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  align-items: center;
+  padding: 16px;
+  overflow-y: auto;
+  background: rgb(17 24 39 / 60%);
+
+  h3 {
+    font-size: 16px;
+  }
+}
+
 // Conversation
 
 .conversation {
@@ -226,6 +275,8 @@ a {
   padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  // scroller.ts does it, the same in every browser
+  overflow-anchor: none;
 
   > * {
     flex: none;
@@ -236,6 +287,114 @@ a {
   &:focus-visible {
     outline-offset: -2px;
   }
+}
+
+.log {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+
+  &.visitor {
+    align-items: flex-end;
+
+    .bubble {
+      border-end-start-radius: 16px;
+      border-end-end-radius: 4px;
+      background: var(--own);
+      color: var(--on-own);
+    }
+  }
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  max-width: 85%;
+  padding: 0 4px;
+  color: $muted;
+  font-size: 12px;
+
+  .visitor > & {
+    justify-content: flex-end;
+  }
+
+  .status::before {
+    content: "· ";
+    content: "· " / "";
+  }
+}
+
+.reaction {
+  padding: 0 6px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.failure,
+.error {
+  color: #b91c1c;
+  font-weight: 500;
+}
+
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+
+  @include focus-ring;
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.older {
+  align-self: center;
+}
+
+.typing,
+.loading-chat {
+  margin: 0;
+  color: $muted;
+  font-size: 13px;
+}
+
+.loading-chat {
+  align-self: center;
 }
 
 .bubble {
@@ -249,9 +408,29 @@ a {
 }
 
 .bubble,
-.unavailable,
+.card,
 .starter {
   overflow-wrap: anywhere;
+}
+
+.bubble {
+  p,
+  ul {
+    margin: 0;
+  }
+
+  * + p,
+  * + ul {
+    margin-top: 6px;
+  }
+
+  ul {
+    padding-inline-start: 20px;
+  }
+
+  .kind {
+    font-weight: 600;
+  }
 }
 
 code {
@@ -265,7 +444,7 @@ code {
 }
 
 .bubble a,
-.unavailable p a,
+.card p a,
 .privacy {
   border-radius: 2px;
   text-decoration: underline;
@@ -306,11 +485,21 @@ code {
   @include focus-ring;
 }
 
-.log {
-  align-self: stretch;
+.notices {
+  display: grid;
+  gap: 12px;
 }
 
-.unavailable {
+.warning {
+  color: $muted;
+  font-size: 13px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.card {
   display: grid;
   gap: 12px;
   padding: 14px;
@@ -318,9 +507,44 @@ code {
   border-radius: 12px;
   background: #f9fafb;
 
-  p {
+  p,
+  h3 {
     margin: 0;
   }
+}
+
+.draft {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid $line;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #6b7280;
+  border-radius: 22px;
+  background: #fff;
+  color: #111827;
+  font-weight: 600;
+
+  &:hover {
+    background: #f1f3f6;
+  }
+
+  &.primary {
+    border-color: transparent;
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+
+  @include focus-ring;
 }
 
 .whatsapp-button {
@@ -350,16 +574,45 @@ code {
   }
 }
 
+.jump {
+  flex: none;
+  align-self: center;
+  min-height: 36px;
+  margin: 4px 16px 8px;
+  padding: 4px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 18px;
+  background: #fff;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+
+  &::after {
+    content: " ↓";
+    content: " ↓" / "";
+  }
+
+  @include focus-ring;
+}
+
 // Composer
 
 .composer {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px;
   padding: 12px 16px 8px;
   border-top: 1px solid #e5e7eb;
   touch-action: none;
+}
+
+.hint {
+  flex: 1 0 100%;
+  margin: 0;
+  color: $muted;
+  font-size: 13px;
 }
 
 .field {
@@ -442,7 +695,13 @@ code {
 }
 
 @media (forced-colors: active) {
+  // Both sides look alike without their colours
+  .visitor .bubble {
+    border-style: dashed;
+  }
+
   .menu-item:focus,
+  .button.primary,
   .send:not(:disabled) {
     forced-color-adjust: none;
     background: Highlight;
