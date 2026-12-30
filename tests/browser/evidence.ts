@@ -445,10 +445,12 @@ const videos: Record<string, Shot> = {
       await glide(page, parts.close);
       api.say(api.lead, "One more thing: we are closed on Sunday.");
       await lookAtPage(page);
-      await pause(1200);
+      await parts.badge.getByText("1").waitFor();
+      await pause(800);
       api.say(api.lead, "Shall we send the lamps on Monday?");
       await lookAtPage(page);
-      await pause(1200);
+      await parts.badge.getByText("2").waitFor();
+      await pause(800);
       await page.reload();
       await parts.badge.getByText("2").waitFor();
       await pause(1200);

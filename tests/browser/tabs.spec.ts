@@ -131,5 +131,8 @@ test("a reset in a second tab clears the first one, and its draft stays", async 
   for (const { message } of [one, two]) await expect(message).toHaveCount(0);
   await write(one.page, "A new start");
   await expect(two.sent).toContainText("A new start");
+  // The other tab shows it already while it is on its way
+  await expect.poll(() => api.leads.length).toBe(2);
+  await expect(two.sent).toContainText("Sent");
   expect(api.leads).toHaveLength(2);
 });
