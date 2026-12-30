@@ -47,3 +47,33 @@ A case named `decision_*` is an example as an approved decision printed it. `vis
 
 Ask the API lead: what is missing, which approved decision needs it, and the proposed shape. Only easysocial-api edits this folder.
 After an edit, set `version` in `manifest.json` and `openapi.json`, and the SHA-256 of each changed file (`sha256sum`). `tests/unit/web_chat/web_chat_contract.spec.ts` checks the rest.
+
+## Changelog
+
+**1.5.0** only adds:
+
+- Settings: `whatsapp.connected_number`, for the confirmation of another number.
+- Schemas for `last_message` of a Lead and for a found message (`LeadLastMessage`, `FoundMessage`).
+- Text: a suspended format stops every sender, a suspension of the uploads only the Visitor; the reactions of the team; repeats, expiry and limits of an upload.
+
+**1.4.0** only adds: `scope` in the Visitor settings, which stays the same when the widget key changes. `client_message_id` on the team's own rows. `visitor_code` in the answer of `lead/dashboard/queue` (`LeadQueue`). Text: GET /events is the heartbeat of an open, visible chat.
+
+**1.3.0** only adds:
+
+- Superbot reasons `SUSPENDED_GLOBALLY` and `SUSPENDED_FOR_BUSINESS`, in the capability and with `SUPERBOT_UNAVAILABLE`: EasySocial sends the conversations to the team.
+- 403 `WEB_CHAT_UNAVAILABLE` for `platform=WEBCHAT` on `chatbots/setting`, the chatflow list and the template list. `chatbots/setting`: 403 while the business has no Web chat, 404 when it has Web chat and nothing was saved.
+- Text: the team follows the file route while Web chat is off; `chatbots/update-status` without `platform` never changes the Web chat mode.
+
+**1.2.0** only adds: agents can send an action with `type` null, which means no action. Text: a file ID serves a HEIC or HEIF upload as JPEG, also to agents.
+
+**1.1.1** Text only: the widget can read every answer from any origin, refusals included (CORS rule in the `openapi.json` description).
+
+**1.1.0** only adds to 1.0.0: each valid 1.0.0 fixture passes the 1.1.0 schemas.
+
+- Builder capability: a reason for 20 more step types, and `sub_codes` for a variant with another answer. Step 109 is supported, its variant `qrCode` is not.
+- `send-webchat-message`: `lastId` can be a string of digits.
+- Superbot output: `reaction`, with a case.
+- Text: a message that is already shown is not shown again; no `text` on a media row; the existing routes refuse `WEBCHAT` until the API opens the channel, and the 422 of `leads/disengage` has its own shape (`TeamFieldMessagesError`).
+- 216 more invalid cases.
+
+**1.0.0** First version.

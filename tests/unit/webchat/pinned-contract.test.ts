@@ -38,7 +38,10 @@ const RULES: Record<string, (value: unknown) => boolean> = {
   },
 };
 
-/** Why each invalid case must fail: where, which keyword, and the missing property or the limit if there is one. */
+/**
+ * Why an invalid case must fail: where, which keyword, and the missing property or the limit if there is one. The errors
+ * of every case, also of those without a reason here, are in the snapshot: read what changes in it at each new pin.
+ */
 const REASONS: Record<string, Record<string, string>> = {
   "agents.turn": {
     contact_number_on_web_chat: "/payload/contact_number type null",
@@ -171,11 +174,15 @@ describe("pinned contract", () => {
       const check = validator(fixture.schema);
       const cases = Object.entries(json<object>(fixture.path));
       expect(cases).toHaveLength(fixture.cases);
-      expect(cases.map(([title]) => title)).toEqual(Object.keys(REASONS[name(fixture)] ?? {}));
+      const reasons = REASONS[name(fixture)] ?? {};
+      expect(cases.map(([title]) => title)).toEqual(expect.arrayContaining(Object.keys(reasons)));
+      const errors: Record<string, string[]> = {};
       for (const [title, value] of cases) {
         expect(check(value), title).toBe(false);
-        expect(check.errors!.map(describeError), title).toContain(REASONS[name(fixture)]![title]);
+        errors[title] = [...new Set(check.errors!.map(describeError))];
+        if (reasons[title]) expect(errors[title], title).toContain(reasons[title]);
       }
+      expect(errors).toMatchSnapshot();
     },
   );
 

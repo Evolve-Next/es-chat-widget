@@ -49,7 +49,15 @@
         {
           "type": 109,
           "supported": true,
-          "reason": null
+          "reason": null,
+          "sub_codes": [
+            {
+              "sub_code": "qrCode",
+              "supported": false,
+              "reason": "OTHER_CHANNEL_ONLY",
+              "replacements": []
+            }
+          ]
         },
         {
           "type": 110,
@@ -283,6 +291,126 @@
           "type": 172,
           "supported": false,
           "reason": "NOT_AVAILABLE",
+          "replacements": []
+        },
+        {
+          "type": 133,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 134,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 135,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 147,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 148,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 149,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 150,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 153,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 156,
+          "supported": false,
+          "reason": "SHOP",
+          "replacements": []
+        },
+        {
+          "type": 142,
+          "supported": false,
+          "reason": "CATALOGUE",
+          "replacements": []
+        },
+        {
+          "type": 144,
+          "supported": false,
+          "reason": "CATALOGUE",
+          "replacements": []
+        },
+        {
+          "type": 145,
+          "supported": false,
+          "reason": "CATALOGUE",
+          "replacements": []
+        },
+        {
+          "type": 146,
+          "supported": false,
+          "reason": "CATALOGUE",
+          "replacements": []
+        },
+        {
+          "type": 152,
+          "supported": false,
+          "reason": "CATALOGUE",
+          "replacements": []
+        },
+        {
+          "type": 143,
+          "supported": false,
+          "reason": "PAYMENT",
+          "replacements": []
+        },
+        {
+          "type": 155,
+          "supported": false,
+          "reason": "PAYMENT",
+          "replacements": []
+        },
+        {
+          "type": 171,
+          "supported": false,
+          "reason": "PAYMENT",
+          "replacements": []
+        },
+        {
+          "type": 200,
+          "supported": false,
+          "reason": "OTHER_CHANNEL_ONLY",
+          "replacements": [110]
+        },
+        {
+          "type": 202,
+          "supported": false,
+          "reason": "OTHER_CHANNEL_ONLY",
+          "replacements": [110]
+        },
+        {
+          "type": 301,
+          "supported": false,
+          "reason": "OTHER_CHANNEL_ONLY",
           "replacements": []
         }
       ],

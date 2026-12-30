@@ -1,0 +1,296 @@
+{
+  "expires_after_601_seconds": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 601
+    }
+  },
+  "expires_at_once": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 0
+    }
+  },
+  "expires_as_text": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": "600"
+    }
+  },
+  "post_instead_of_put": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "POST",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  },
+  "upload_over_http": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "http://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  },
+  "no_header": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {},
+      "expires_in": 600
+    }
+  },
+  "header_as_number": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Length": 245760
+      },
+      "expires_in": 600
+    }
+  },
+  "database_id": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": 73,
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  },
+  "no_upload_id": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  },
+  "no_upload_url": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  },
+  "no_method": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  },
+  "no_required_headers": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "expires_in": 600
+    }
+  },
+  "no_expires_in": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      }
+    }
+  },
+  "status_200": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  },
+  "no_status": {
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  },
+  "no_success": {
+    "status": 201,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  },
+  "no_message": {
+    "status": 201,
+    "success": true,
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  },
+  "no_payload": {
+    "status": 201,
+    "success": true,
+    "message": "success"
+  },
+  "success_false": {
+    "status": 201,
+    "success": false,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  },
+  "message_as_number": {
+    "status": 201,
+    "success": true,
+    "message": 1,
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  },
+  "payload_as_text": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": "none"
+  },
+  "body_as_text": "none",
+  "required_headers_as_text": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": "none",
+      "expires_in": 600
+    }
+  }
+}

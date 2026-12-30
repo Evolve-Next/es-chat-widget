@@ -6,7 +6,7 @@
       "success": true,
       "message": "success",
       "payload": {
-        "contract_version": "1.0.0",
+        "contract_version": "1.5.0",
         "web_chat": {
           "available": true,
           "reason": null,
@@ -55,7 +55,7 @@
       "success": true,
       "message": "success",
       "payload": {
-        "contract_version": "1.0.0",
+        "contract_version": "1.5.0",
         "superbot": {
           "available": true,
           "reason": null
@@ -85,7 +85,7 @@
       "success": true,
       "message": "success",
       "payload": {
-        "contract_version": "1.0.0",
+        "contract_version": "1.5.0",
         "web_chat": {
           "available": false,
           "reason": "NOT_RELEASED",
@@ -120,7 +120,7 @@
       "success": true,
       "message": "success",
       "payload": {
-        "contract_version": "1.0.0",
+        "contract_version": "1.5.0",
         "web_chat": {
           "available": "beta",
           "reason": null,
@@ -155,7 +155,7 @@
       "success": true,
       "message": "success",
       "payload": {
-        "contract_version": "1.0.0",
+        "contract_version": "1.5.0",
         "web_chat": {
           "available": "true",
           "reason": null,
@@ -190,7 +190,7 @@
       "success": true,
       "message": "success",
       "payload": {
-        "contract_version": "1.0.0",
+        "contract_version": "1.5.0",
         "web_chat": {
           "available": true,
           "reason": null,
@@ -221,7 +221,7 @@
       "success": true,
       "message": "success",
       "payload": {
-        "contract_version": "1.0.0",
+        "contract_version": "1.5.0",
         "web_chat": {
           "available": true,
           "reason": null,
@@ -256,7 +256,7 @@
       "success": true,
       "message": "success",
       "payload": {
-        "contract_version": "1.0.0",
+        "contract_version": "1.5.0",
         "web_chat": {
           "available": false,
           "reason": "SOMETHING_NEW",
@@ -291,7 +291,7 @@
       "success": true,
       "message": "success",
       "payload": {
-        "contract_version": "1.0.0",
+        "contract_version": "1.5.0",
         "web_chat": {
           "available": true,
           "reason": null,

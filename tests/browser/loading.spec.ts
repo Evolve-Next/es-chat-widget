@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import errors from "../../contract/webchat/v1/fixtures/visitor/errors.json" with { type: "json" };
 import oldApi from "../../contract/webchat/v1/fixtures/visitor/old_api.json" with { type: "json" };
 import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
-import { API, CDN, chat, embedCode, html, openDocument, SITE, visit } from "./harness.ts";
+import { API, CDN, chat, earlyEmbed, embedCode, html, openDocument, SITE, visit } from "./harness.ts";
 
 const SETTINGS = `${API}/api/v1/webchat/settings`;
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "X-Widget-Key" };
@@ -245,6 +245,7 @@ for (const policy of ["'nonce-abc'", "'nonce-abc' 'strict-dynamic'"]) {
 test.describe("when the launcher shows", () => {
   test("settings that arrive during parsing: a slow deferred script does not hold the launcher back", async ({
     page,
+    browserName,
   }) => {
     const holds: Record<string, () => void> = {};
     await visit(page, { embeds: 0 });
@@ -257,7 +258,7 @@ test.describe("when the launcher shows", () => {
     await page.route(`${SITE}case`, (route) =>
       route.fulfill({
         contentType: "text/html",
-        body: html(embedCode() + slow("deferred", "defer"), `<main>Shop</main>${slow("parser")}<p>End</p>`),
+        body: html(earlyEmbed(browserName) + slow("deferred", "defer"), `<main>Shop</main>${slow("parser")}<p>End</p>`),
       }),
     );
     const settings = page.waitForResponse((response) => response.url() === SETTINGS && response.status() === 200);

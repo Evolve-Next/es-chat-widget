@@ -449,7 +449,8 @@
       "whatsapp": {
         "enabled": true,
         "prefill": "Hello, I was chatting on your website and would like to continue here.",
-        "connection": "disconnected"
+        "connection": "disconnected",
+        "connected_number": null
       },
       "branding": {
         "name": "EasySocial"
@@ -506,7 +507,8 @@
       "whatsapp": {
         "enabled": true,
         "prefill": "Hello, I was chatting on your website and would like to continue here.",
-        "connection": "confirmation_required"
+        "connection": "confirmation_required",
+        "connected_number": "+919876500000"
       },
       "branding": {
         "name": "EasySocial"

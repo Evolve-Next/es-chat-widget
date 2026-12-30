@@ -575,7 +575,7 @@
     },
     "Media": {
       "type": "object",
-      "description": "`id` goes to GET /files/{id} and always gives a version that browsers can show or play.",
+      "description": "`id` goes to GET /files/{id} and always gives a version that browsers can show or play, and `mime_type` names that version: a HEIC or HEIF upload is served as JPEG.",
       "required": ["id"],
       "properties": {
         "id": {
@@ -1302,6 +1302,10 @@
             "unavailable_message"
           ],
           "properties": {
+            "scope": {
+              "$ref": "#/$defs/PublicId",
+              "description": "The business, for the browser storage. Random, the same for every widget key and origin of the business, never reused. It grants nothing. Store a secret by scope and page origin, and send it only to its own scope. The API always sends it; absent only in an older answer."
+            },
             "enabled": {
               "const": true
             },
@@ -2180,7 +2184,7 @@
       ]
     },
     "DurableEvent": {
-      "description": "A change in the Visitor's stream. `sequence` rises by one in a conversation. Remove duplicates by `event_id`, never apply past a gap: apply an event only when its sequence is the last applied one + 1. Start from `event_sequence` of GET /conversation. An unknown `event`: apply its sequence, ignore the rest.",
+      "description": "A change in the Visitor's stream. `sequence` rises by one in a conversation. Remove duplicates by `event_id`, never apply past a gap: apply an event only when its sequence is the last applied one + 1. Start from `event_sequence` of GET /conversation. A `message.created` whose message ID is already shown is not shown again; still apply its sequence. History messages have no `event_id`, so the message ID is the only match there. An unknown `event`: apply its sequence, ignore the rest.",
       "type": "object",
       "required": ["event", "event_id", "sequence", "occurred_at", "data"],
       "properties": {
@@ -2867,7 +2871,7 @@
             },
             "superbot": {
               "type": "object",
-              "description": "AGENTS_UNSUPPORTED: the agents build lacks it. AGENTS_UNVERIFIED: it could not be checked.",
+              "description": "AGENTS_UNSUPPORTED: the agents build lacks it. AGENTS_UNVERIFIED: it could not be checked. SUSPENDED_*: EasySocial sends the conversations to the team; the chosen mode stays.",
               "required": ["available", "reason"],
               "properties": {
                 "available": {
@@ -2881,6 +2885,8 @@
                     "AGENTS_UNVERIFIED",
                     "PLAN_NOT_ELIGIBLE",
                     "NOT_CONFIGURED",
+                    "SUSPENDED_GLOBALLY",
+                    "SUSPENDED_FOR_BUSINESS",
                     null
                   ]
                 }
@@ -2913,7 +2919,7 @@
             },
             "uploads": {
               "type": "object",
-              "description": "New Visitor uploads.",
+              "description": "New Visitor uploads. A suspension stops Visitors only: the team can still send files. STORAGE_FULL stops new files of both.",
               "required": ["available", "reason"],
               "properties": {
                 "available": {
@@ -2952,7 +2958,7 @@
             },
             "file_delivery": {
               "type": "object",
-              "description": "Reading files.",
+              "description": "Reading files. A reason SUSPENDED_* shows also while Web chat is off. WEB_CHAT_UNAVAILABLE stops Visitors only: the team can still read the files of existing Leads. Follow the answer of the file route.",
               "required": ["available", "reason"],
               "properties": {
                 "available": {
@@ -2995,7 +3001,7 @@
                 "type": "string"
               },
               "uniqueItems": true,
-              "description": "MIME types."
+              "description": "MIME types that nobody can send on Web chat now: not the Visitor, the team, Superbot or a chatflow."
             }
           }
         }
@@ -3097,7 +3103,9 @@
                       "AGENTS_UNSUPPORTED",
                       "AGENTS_UNVERIFIED",
                       "PLAN_NOT_ELIGIBLE",
-                      "NOT_CONFIGURED"
+                      "NOT_CONFIGURED",
+                      "SUSPENDED_GLOBALLY",
+                      "SUSPENDED_FOR_BUSINESS"
                     ]
                   }
                 }
@@ -3282,6 +3290,35 @@
               "minItems": 1
             }
           }
+        }
+      }
+    },
+    "TeamFieldMessagesError": {
+      "type": "object",
+      "description": "The existing 422 of GET leads/disengage/{id}, which differs from the other routes.",
+      "required": ["status", "success", "message", "messages"],
+      "properties": {
+        "status": {
+          "const": 422
+        },
+        "success": {
+          "const": false
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "messages": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "description": "Field name to its messages. There is no `errors` list."
         }
       }
     },
@@ -3543,6 +3580,11 @@
               "type": "string",
               "enum": ["connected", "disconnected", "confirmation_required"],
               "description": "The action shows only when enabled and connected. confirmation_required: another number is connected now."
+            },
+            "connected_number": {
+              "type": ["string", "null"],
+              "pattern": "^\\+[1-9]\\d{6,14}$",
+              "description": "The number that is connected now, for the confirmation. Null when none is."
             }
           }
         },
@@ -3956,6 +3998,45 @@
                     "items": {
                       "type": "integer"
                     }
+                  },
+                  "sub_codes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["sub_code", "supported", "reason"],
+                      "properties": {
+                        "sub_code": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "supported": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "type": ["string", "null"],
+                          "enum": [
+                            "WHATSAPP_TEMPLATE",
+                            "WHATSAPP_FLOW",
+                            "CATALOGUE",
+                            "PAYMENT",
+                            "SHOP",
+                            "CAMPAIGN_OR_SEQUENCE",
+                            "CALL",
+                            "OTHER_CHANNEL_ONLY",
+                            "NOT_AVAILABLE",
+                            null
+                          ]
+                        },
+                        "replacements": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "minItems": 1,
+                    "description": "Variants of this step with another answer. A step with one of these `sub_code` values follows this entry, each other one the row itself."
                   }
                 },
                 "allOf": [
@@ -4273,7 +4354,7 @@
     },
     "LeadRow": {
       "type": "object",
-      "description": "The fields of an existing Lead row that this contract uses.",
+      "description": "The fields of an existing Lead row that this contract uses. `platform` is on every Lead.",
       "required": ["id", "platform", "contact_number"],
       "properties": {
         "id": {
@@ -4311,6 +4392,16 @@
               "type": "null"
             }
           ]
+        },
+        "last_message": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LeadLastMessage"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "allOf": [
@@ -4339,6 +4430,89 @@
           }
         }
       ]
+    },
+    "LeadLastMessage": {
+      "type": "object",
+      "description": "`last_message` of a Lead in a list or a search. A part of the row. Take the channel from the Lead, not from here.",
+      "required": ["id", "type", "sent_by", "created_at"],
+      "properties": {
+        "id": {
+          "type": ["integer", "string"]
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platform": {
+          "type": "string"
+        },
+        "message_id": {
+          "type": ["string", "null"]
+        },
+        "client_message_id": {
+          "$ref": "#/$defs/ClientId"
+        },
+        "sent_by": {
+          "type": "string",
+          "enum": ["user", "self", "system"]
+        },
+        "message": {
+          "type": ["object", "null"]
+        },
+        "status": {
+          "type": ["string", "null"]
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "FoundMessage": {
+      "type": "object",
+      "description": "One row of `payload.lms.data` of the existing Lead search, for a message of a Web chat Lead. The text is masked like the message itself.",
+      "required": ["id", "lead_id", "type", "sent_by", "created_at", "lead"],
+      "properties": {
+        "id": {
+          "type": ["integer", "string"]
+        },
+        "lead_id": {
+          "type": ["integer", "string"]
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sent_by": {
+          "type": "string"
+        },
+        "status": {
+          "type": ["string", "null"]
+        },
+        "message": {
+          "type": "object"
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "lead": {
+          "type": "object",
+          "required": ["platform", "contact_number", "web_chat"],
+          "properties": {
+            "name": {
+              "type": ["string", "null"]
+            },
+            "platform": {
+              "const": "WEBCHAT"
+            },
+            "contact_number": {
+              "type": "null"
+            },
+            "web_chat": {
+              "$ref": "#/$defs/LeadWebChat"
+            }
+          }
+        }
+      }
     },
     "PushData": {
       "type": "object",
@@ -4370,7 +4544,7 @@
       }
     },
     "StoredMessage": {
-      "description": "`type` and `message` of a `lead_messages` row. Flat, as WhatsApp rows are. Agents read these rows from the database and fetch `file_id` with getAgentFile. The inbox gets them in the API's rows and uses getTeamFile. A media row has no `text`: Superbot would read it as the customer's words.",
+      "description": "`type` and `message` of a `lead_messages` row. Flat, as WhatsApp rows are. Agents read these rows from the database and fetch `file_id` with getAgentFile. The inbox gets them in the API's rows and uses getTeamFile. Do not set `text` on a media row: Superbot would read it as the customer's words.",
       "type": "object",
       "required": ["type", "message"],
       "properties": {
@@ -4753,6 +4927,10 @@
         "created_at": {
           "$ref": "#/$defs/Timestamp"
         },
+        "client_message_id": {
+          "$ref": "#/$defs/ClientId",
+          "description": "Only on a row with `sent_by` self whose send had one: in history, in the `message` event and in `last_message`. Match an unconfirmed bubble by it, never by text."
+        },
         "sender_id": {
           "type": ["integer", "null"]
         },
@@ -4789,7 +4967,7 @@
     },
     "InboxSend": {
       "type": "object",
-      "description": "Argument of `send-webchat-message` on the team's existing namespace. Fields as in the existing send events, plus client_message_id. A second authorized socket, such as a notification reply, may send it too.",
+      "description": "Argument of `send-webchat-message` on the team's existing namespace. Fields as in the existing send events, plus client_message_id. A second authorized socket, such as a notification reply, may send it too. A reaction never takes control and starts no automation. Clients offer none while a bot has control (BOT_IN_CONTROL), as for a reply; the API does not refuse one that arrives, for example from an older app. The business side has one reaction per message, shared by the team and the bots.",
       "required": ["leadId", "lastId", "client_message_id", "message"],
       "properties": {
         "leadId": {
@@ -4797,8 +4975,9 @@
           "minimum": 1
         },
         "lastId": {
-          "type": "integer",
-          "description": "Local row number, as in the existing send events. The events of this send echo it."
+          "type": ["integer", "string"],
+          "pattern": "^\\d+$",
+          "description": "Local row number, or its digits as a string: the web app sends the time in milliseconds as a string. The events of this send echo it."
         },
         "client_message_id": {
           "$ref": "#/$defs/ClientId"
@@ -5048,7 +5227,7 @@
         "lastId": {
           "type": ["integer", "string"],
           "pattern": "^\\d+$",
-          "description": "A number, or its digits as a string: the web app sends the time in milliseconds as a string."
+          "description": "Local row number, or its digits as a string: the web app sends the time in milliseconds as a string. The events of this send echo it."
         },
         "message": {
           "type": "object",
@@ -5777,6 +5956,51 @@
         }
       }
     },
+    "LeadQueue": {
+      "type": "object",
+      "description": "GET /api/engage/v1/lead/dashboard/queue: the existing answer with `visitor_code`.",
+      "required": ["unassigned", "oldest"],
+      "properties": {
+        "unassigned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "oldest": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": ["lead_id", "name", "platform", "waiting_sec"],
+              "properties": {
+                "lead_id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "name": {
+                  "type": ["string", "null"]
+                },
+                "platform": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Lowercase here, as today: `webchat`."
+                },
+                "waiting_sec": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "visitor_code": {
+                  "type": ["string", "null"],
+                  "pattern": "^[A-Z0-9]{4,8}$",
+                  "description": "Only for a Web chat Lead. Without `name`, show “Visitor A7K2”."
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
     "UtilizationPoint": {
       "type": "object",
       "required": ["bucket"],
@@ -6103,6 +6327,11 @@
           "enum": ["text", "reaction", "none"],
           "description": "Absent means text."
         },
+        "reaction": {
+          "type": ["string", "null"],
+          "enum": ["👍", "🙏", null],
+          "description": "With `reply_mode` reaction: the API puts it on the Lead's newest message, as the business side, and sends no text."
+        },
         "attachments": {
           "type": "array",
           "items": {
@@ -6129,9 +6358,20 @@
               "$ref": "#/$defs/AgentsAction"
             },
             {
+              "type": "object",
+              "description": "What agents send today for a reply without an action. Every other field is null.",
+              "required": ["type"],
+              "properties": {
+                "type": {
+                  "type": "null"
+                }
+              }
+            },
+            {
               "type": "null"
             }
-          ]
+          ],
+          "description": "No action: null, or an object with `type` null. Both mean the same. A typed action can carry its unused fields as null."
         },
         "end_conversation": {
           "type": "boolean"
@@ -6263,7 +6503,7 @@
             },
             "as": {
               "type": "string",
-              "enum": ["text", "button", "list", "cta_url", "refused"]
+              "enum": ["text", "button", "list", "cta_url", "reaction", "refused"]
             }
           }
         }
