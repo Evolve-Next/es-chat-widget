@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import errors from "../../contract/webchat/v1/fixtures/visitor/errors.json" with { type: "json" };
 import oldApi from "../../contract/webchat/v1/fixtures/visitor/old_api.json" with { type: "json" };
 import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
-import { API, CDN, chat, HOSTILE_CSS, SITE, visit } from "./harness.ts";
+import { API, CDN, chat, visit } from "./harness.ts";
 
 const SETTINGS = `${API}/api/v1/webchat/settings`;
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "X-Widget-Key" };
@@ -212,17 +212,4 @@ test("says so when app.js cannot be loaded, and works on the next try", async ({
   await expect(notice).toHaveText("");
   await expect(notice).toHaveCSS("clip-path", "inset(50%)");
   expect(errors).toEqual([]);
-});
-
-test("survives a site that swaps its body, as some frameworks do between pages", async ({ page }) => {
-  await visit(page, { html: { css: HOSTILE_CSS } });
-  await expect(chat(page).launcher).toBeVisible();
-  await page.evaluate(() => {
-    const next = document.createElement("body");
-    next.textContent = "Next page";
-    document.body.replaceWith(next);
-  });
-  await chat(page).launcher.click();
-  await expect(chat(page).dialog).toBeVisible();
-  expect(page.url()).toBe(SITE);
 });

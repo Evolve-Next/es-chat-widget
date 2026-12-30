@@ -129,7 +129,7 @@ nothing unless the API says `enabled`.
 ```
 src/webchat/
   contract/           the ONLY place that knows the API's paths, headers, envelope and field names
-  loader/             → chat.js: embed tag, settings source and retries, host element, launcher, place beside the widget
+  loader/             → chat.js: embed tag, settings source and retries, host element, keeping it on the page, launcher, place beside the widget
   app/                → app.js: panel, menu, composer, text formatting, phone keyboard
   app-interface.ts    what the two files know about each other
   settings.ts         settings as the chat uses them, and their defaults
@@ -141,7 +141,7 @@ src/webchat/
   checksums and every example against its schema. A new copy with a new invalid example needs its reason in that test.
   Sample settings (`contract/fixtures.ts`) are the copy's examples plus a few variations, which must pass the schema too.
 - **Order of events**: the loader asks for the settings (404, 403 and other 4xx: hidden at once; network errors, 408, 429
-  and 5xx: five quiet retries, then hidden), draws the launcher, and imports `app.js` on the first click. The app gets
+  and 5xx: five quiet retries, then hidden; hidden at once if the server asks to wait longer than five minutes), draws the launcher, and imports `app.js` on the first click. The app gets
   the settings exactly as the API sent them and reads them with its own contract code.
 - **Sending**: `mountPanel` takes `ChatActions`. Until the conversation API is connected every text is refused, and the
   chat shows the unavailable state and keeps the draft.

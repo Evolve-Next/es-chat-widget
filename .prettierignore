@@ -9,3 +9,4 @@ package-lock.json
 reference
 lib
 contract/webchat/v1
+tests/browser/vendor

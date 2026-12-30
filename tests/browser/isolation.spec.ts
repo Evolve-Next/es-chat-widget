@@ -41,18 +41,23 @@ test("a page with hostile styles changes nothing about the chat", async ({ page,
 
 test("the chat changes nothing about the page", async ({ page }) => {
   const state = () =>
-    page.evaluate(() => ({
-      styles: [...document.querySelectorAll("header, header *, main, main *, body, html")].map((element) => {
-        const style = getComputedStyle(element);
-        return [...style].map((name) => `${name}:${style.getPropertyValue(name)}`).join(";");
-      }),
-      sheets: document.styleSheets.length + document.adoptedStyleSheets.length,
-      html: document.body.outerHTML,
-      attributes: [...document.documentElement.attributes].map((attribute) => attribute.name),
-      height: document.documentElement.scrollHeight,
-      width: document.documentElement.scrollWidth,
-      globals: Object.keys(window).filter((name) => /chat|easy/i.test(name)),
-    }));
+    page.evaluate(() => {
+      const body = document.body.cloneNode(true) as HTMLElement;
+      // The one thing it adds
+      body.querySelector("es-webchat")?.remove();
+      return {
+        styles: [...document.querySelectorAll("header, header *, main, main *, body, html")].map((element) => {
+          const style = getComputedStyle(element);
+          return [...style].map((name) => `${name}:${style.getPropertyValue(name)}`).join(";");
+        }),
+        sheets: document.styleSheets.length + document.adoptedStyleSheets.length,
+        html: body.outerHTML,
+        attributes: [...document.documentElement.attributes].map((attribute) => attribute.name),
+        height: document.documentElement.scrollHeight,
+        width: document.documentElement.scrollWidth,
+        globals: Object.keys(window).filter((name) => /chat|easy/i.test(name)),
+      };
+    });
   await visit(page, { embeds: 0 });
   const before = await state();
   await page.evaluate(() => {

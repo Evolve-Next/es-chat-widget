@@ -17,6 +17,7 @@ export default tseslint.config(
       "storybook-static",
       "node_modules",
       "reference",
+      "tests/browser/vendor",
     ],
   },
   js.configs.recommended,

@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS } from "../settings";
 import { LOADER_TEXT } from "../strings";
 import { createHost, guardKeys } from "./host";
 import styles from "./loader.scss?inline";
+import { keepOnPage } from "./page";
 import { readPlacement, watchPlacement } from "./placement";
 import type { SettingsSource } from "./settings-source";
 import { loadWithRetry } from "./settings-source";
@@ -20,8 +21,9 @@ export interface StartOptions {
 
 const log = (message: string) => console.info(`[Web chat] ${message}`);
 
+/** Waits for the whole body: React refuses a page with a foreign element between its own, but not after them. */
 const whenBodyReady = (doc: Document) =>
-  doc.body
+  doc.readyState !== "loading"
     ? Promise.resolve()
     : new Promise<void>((resolve) => doc.addEventListener("DOMContentLoaded", () => resolve(), { once: true }));
 
@@ -77,6 +79,8 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
   let isLoading = false;
   let attempts = 0;
 
+  const readDirection = () => (frame.dir = getComputedStyle(document.body).direction);
+
   const place = () => {
     const { raise, blocked } = readPlacement(settings.side, isOpen);
     if (blocked && isOpen) return hide();
@@ -97,7 +101,7 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
     launcher.hidden = true;
     launcher.setAttribute("aria-expanded", "true");
     // Read each time: some sites switch language, and direction, without a page load
-    frame.dir = getComputedStyle(document.body).direction;
+    readDirection();
     place();
     if (isOpen) app.open();
   };
@@ -141,8 +145,7 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
   });
 
   guardKeys(container, (event) => panel?.handleKey(event));
-  frame.dir = getComputedStyle(document.body).direction;
-  document.documentElement.append(host.element);
+  keepOnPage(host.element, readDirection, () => log("Hidden: the page keeps removing the chat."));
   watchPlacement(place);
   place();
   return host.element;
