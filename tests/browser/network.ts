@@ -6,6 +6,7 @@ import type { Page, Route, WebSocketRoute } from "@playwright/test";
 
 import type { ServerSocket } from "../webchat/fake-api.ts";
 import { FakeApi } from "../webchat/fake-api.ts";
+import { bytes } from "./samples.ts";
 
 export const API = "https://api.easysocial.in";
 export const WIDGET_KEY = "wc_test";
@@ -90,9 +91,10 @@ export class Network {
     const { files } = this.api;
     const url = route.request().url();
     const headers = files.uploads.find((upload) => upload.url === url)?.headers ?? {};
-    const body = route.request().postDataBuffer() ?? Buffer.alloc(0);
+    // Playwright WebKit does not show the body (transfer.spec.ts looks at it): then it counts as a picture
+    const body = route.request().postDataBuffer();
     await this.storage;
-    const status = files.put(url, headers, body.length, body.toString("latin1"));
+    const status = files.put(url, headers, body?.length ?? 0, (body ?? bytes("photo.jpg")).toString("latin1"));
     return route.fulfill({ status, headers: CORS }).catch(() => {});
   }
 
