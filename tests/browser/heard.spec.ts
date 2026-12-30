@@ -2,7 +2,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-import { chat, focused, startChat, visit } from "./harness.ts";
+import { chat, focused, readAll, startChat, visit } from "./harness.ts";
 import type { Network } from "./network.ts";
 
 /** A chatflow that answers the first message at once. */
@@ -71,6 +71,7 @@ const withHistory = async (page: Page) => {
   const { launcher, received, host } = await startChat(page, network);
   for (let index = 1; index <= 40; index++) api.say(api.lead, `Message ${index}`);
   await expect(received).toHaveCount(40);
+  await readAll(chat(page), network);
   await page.reload();
   await launcher.click();
   await expect(received).toHaveCount(30);

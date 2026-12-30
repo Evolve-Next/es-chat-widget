@@ -27,6 +27,8 @@ export const examples = <T = Json>(file: string): Record<string, T> =>
 
 const errors = examples("errors");
 const connectErrors = examples("socket.connect_errors");
+/** What an API answers for a route that it does not have, without a code. Also for `refuseNext`. */
+export const NO_ROUTE = "route_not_deployed";
 
 interface Operation {
   parameters?: { name: string; in: string; required: boolean }[];
@@ -48,6 +50,9 @@ export const problem = (schema: string, value: unknown): string | null => {
 };
 
 const BASE = "/api/v1/webchat";
+const MAX_SOCKETS = 5;
+const MAX_EVENTS = 20;
+const EVENTS_MS = 10_000;
 const DAY_MS = 86_400_000;
 const SECRET = /^[A-Za-z0-9_-]{43,128}$/;
 
@@ -69,8 +74,8 @@ export interface ApiAnswer {
 
 export interface SocketClient {
   frame(frame: Json): void;
-  /** The API ends the connection. */
-  closed(): void;
+  /** The connection ends. `byServer`: the API says so itself, otherwise the transport is closed. */
+  closed(byServer: boolean): void;
 }
 export interface ServerSocket {
   receive(frame: unknown): void;
@@ -122,6 +127,12 @@ export class FakeApi {
   requests: (ApiRequest & { at: number; status: number })[] = [];
   leads: FakeLead[] = [];
   businesses: Business[];
+  /** Routes that this API is too old for, such as "GET /unread", and "socket". */
+  missing = new Set<string>();
+  /** Socket events beyond the limit: the API says nothing about them. */
+  ignored: Json[] = [];
+  /** Ignores every event, as beyond the limit. */
+  isDeaf = false;
   proofs = new Set<string>();
   usedProofs = new Set<string>();
   /** Uploads, the storage behind them, and the files of all conversations. */
@@ -165,7 +176,7 @@ export class FakeApi {
 
   /** Answers the next requests to `route`, such as "POST /messages", with a pinned example of errors.json. */
   refuseNext(route: string, name: string, times = 1): void {
-    if (!errors[name]) throw new Error(`No example ${name}`);
+    if (!errors[name] && name !== NO_ROUTE) throw new Error(`No example ${name}`);
     for (let index = 0; index < times; index++) this.#refusals.push({ route, name });
   }
 
@@ -182,7 +193,7 @@ export class FakeApi {
     const answer = this.#answer(request);
     this.requests.push({ ...request, at: this.#now(), status: answer.status });
     const operation = this.#operation(request);
-    if (operation && !answer.file) {
+    if (operation && !answer.file && answer.body !== noRoute.body) {
       const schema = operation.responses[answer.status]?.content?.["application/json"]?.schema.$ref;
       const code = (answer.body.payload as Json | undefined)?.code;
       if (!schema) throw new Error(`The contract has no ${answer.status} for ${request.method} ${request.path}`);
@@ -202,17 +213,24 @@ export class FakeApi {
     if (wrong) this.violations.push(wrong);
     const { widget_key: key, visitor_secret: secret } = auth as Record<string, string>;
     const business = this.businesses.find(({ keys }) => keys.includes(key!));
+    if (this.missing.has("socket")) return { message: "Not found", data: { status: 404 } };
     const refused = this.#access(business, origin) ?? this.#find(business!, origin, secret!);
     if (typeof refused === "string") return connectErrors[refused]!;
     const lead = refused;
     lead.sockets.add(client);
+    if (lead.sockets.size > MAX_SOCKETS) this.#close(lead, [...lead.sockets][0]!);
     const send = (frame: Json) => this.#frame(client, frame);
+    const heard: number[] = [];
     send({ event: "conversation.ready", data: { cursor: this.#cursor(lead, "events"), sequence: lead.events.length } });
     return {
       receive: (frame) => {
         const isWrong = problem("SocketVisitorEvent", frame);
         if (isWrong) return void this.violations.push(isWrong);
         if (!lead.sockets.has(client)) return;
+        if (this.isDeaf) return;
+        const now = this.#now();
+        while (heard[0]! <= now - EVENTS_MS) heard.shift();
+        if (heard.push(now) > MAX_EVENTS) return void this.ignored.push(frame as Json);
         const { event, data } = frame as { event: string; data: Json };
         if (event === "presence.heartbeat") lead.heartbeats.push({ ...data, at: this.#now() });
         if (event === "message.delivered") this.#move(lead, "visitor", "delivered", data.through_message_id as string);
@@ -254,15 +272,26 @@ export class FakeApi {
     lead.over = code;
     this.files.revoke(lead);
     this.signal(lead, { event: "conversation.revoked", data: { code } });
-    this.disconnect(lead);
+    for (const client of [...lead.sockets]) this.#close(lead, client);
   }
 
   /** Every connection breaks, as in a deployment. */
   disconnect(lead: FakeLead): void {
     for (const client of [...lead.sockets]) {
       lead.sockets.delete(client);
-      client.closed();
+      client.closed(false);
     }
+  }
+
+  /** The places of all tabs go to newer ones. */
+  replace(lead: FakeLead): void {
+    for (const client of [...lead.sockets]) this.#close(lead, client);
+  }
+
+  /** The API ends one connection itself. */
+  #close(lead: FakeLead, client: SocketClient): void {
+    lead.sockets.delete(client);
+    client.closed(true);
   }
 
   /** Event cursors of now are too old from here on. */
@@ -293,7 +322,7 @@ export class FakeApi {
     };
     if (!operation) {
       this.violations.push(`${method} ${request.path}: no such route`);
-      return { status: 404, body: examples("old_api").route_not_deployed! };
+      return noRoute;
     }
     const url = new URL(request.path, "https://api.test");
     for (const name of Object.keys(headers)) {
@@ -319,6 +348,7 @@ export class FakeApi {
       if (headers["content-type"] !== "application/json") return complain("content type");
     } else if (request.body !== undefined) return complain("a body");
 
+    if (this.missing.has(route)) return noRoute;
     const planned = this.#refusals.findIndex((next) => next.route === route);
     if (planned !== -1) return refusal(this.#refusals.splice(planned, 1)[0]!.name);
 
@@ -597,7 +627,9 @@ const success = (status: number, payload: Json): ApiAnswer => ({
   status,
   body: { status, success: true, message: "success", payload },
 });
-const refusal = (name: string): ApiAnswer => ({ status: errors[name]!.status as number, body: errors[name]! });
+const noRoute: ApiAnswer = { status: 404, body: examples("old_api")[NO_ROUTE]! };
+const refusal = (name: string): ApiAnswer =>
+  name === NO_ROUTE ? noRoute : { status: errors[name]!.status as number, body: errors[name]! };
 const pinned = (file: string, name: string): ApiAnswer => {
   const body = examples(file)[name]!;
   return { status: body.status as number, body };

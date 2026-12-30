@@ -31,10 +31,15 @@ export interface PendingSend {
   failure: string | null;
   /** Failed only because nobody answered in time: sent again when the connection returns. */
   resumes: boolean;
-  /** The tab that sends it, and until when the others leave it to that tab. */
+  /** The tab that sends it, and since and until when the others leave it to that tab. */
   owner: string;
+  leasedAt: number;
   leaseUntil: number;
 }
+
+/** How long the others still leave `send` alone. Not at all when it was leased in the future: the clock was set back. */
+export const leaseLeft = ({ leasedAt, leaseUntil }: PendingSend, now: number): number =>
+  leasedAt > now ? 0 : Math.max(leaseUntil - now, 0);
 
 /** How the API ended a conversation. */
 export type End = "expired" | "revoked";
@@ -44,6 +49,10 @@ export interface Seen {
   unread: number;
   /** The Visitor's read position, which the API may not know yet. */
   read: string | null;
+  /** The last message that `unread` counts. */
+  last: string | null;
+  /** How many the Visitor read here that the API may still call unread. */
+  untold: number;
   /** When a tab last asked for the unread count. */
   polledAt: number;
   /** The last message that a tab drew attention to. */
@@ -60,7 +69,16 @@ export const OUTBOX_PREFIX = `${STORAGE_PREFIX}out:`;
 export const FIRST = "first";
 
 const EXPIRED_MS = 30 * 86_400_000;
-const NOTHING_SEEN: Seen = { unread: 0, read: null, polledAt: 0, alerted: null, watcher: null, watchedUntil: 0 };
+const NOTHING_SEEN: Seen = {
+  unread: 0,
+  read: null,
+  last: null,
+  untold: 0,
+  polledAt: 0,
+  alerted: null,
+  watcher: null,
+  watchedUntil: 0,
+};
 
 /** Whether this browser holds anything of Web chat: a conversation, or a reset that is not finished. */
 export const hasStoredChat = (keys: string[]): boolean => keys.some((key) => key.startsWith(STORAGE_PREFIX));
@@ -158,7 +176,10 @@ export class Store {
 
   savePending(conversation: string, send: PendingSend): void {
     const name = `out:${conversation}:${send.id}`;
-    const value = { ...send, ...this._place };
+    // A page that knows no scope leaves the one that was there
+    const known = [this._place, this._read<Place>(name), this._read<Place>(`out:${FIRST}:${send.id}`)];
+    const scope = [...known, this._identities().find(({ id }) => id === conversation)].find((place) => place?.scope);
+    const value = { ...send, ...this._place, scope: scope?.scope ?? null };
     const wasStored = this._write(name, value);
     if (conversation === FIRST) return;
     this._remove(`out:${FIRST}:${send.id}`);
@@ -206,19 +227,26 @@ export class Store {
   /**
    * Drops everything of this business but the secret, and keeps that only to revoke it. Makes room first: where storage
    * is full, the secret would not fit beside what it replaces.
+   *
+   * @param current the conversation of this tab
    */
   reset(current?: string): void {
     for (const { id } of this.pending(FIRST)) this._remove(`out:${FIRST}:${id}`);
+    for (const { conversation, send } of this.orphans()) this.removePending(conversation, send.id);
     for (const { id, secret, name: identity, ...place } of this._identities()) {
       if (id !== current && !this._isOurs(place)) continue;
       for (const send of this._keys(`out:${id}:`)) this._remove(send);
       this._remove(`seen:${id}`);
-      const { scope, widgetKey } = this._place;
-      const name = `revoke:${widgetKey}:${scope ?? ""}:${id}`;
-      const wasStored = this._write(name, secret);
+      const wasStored = this.revokeLater(id, secret, place.scope);
       this._remove(identity);
-      if (!wasStored) this._write(name, secret);
+      if (!wasStored) this.revokeLater(id, secret, place.scope);
     }
+  }
+
+  /** @param scope the one that the conversation was stored with, for a page that knows none */
+  revokeLater(conversation: string, secret: string, scope: string | null = null): boolean {
+    const ours = this._place;
+    return this._write(`revoke:${ours.widgetKey}:${ours.scope ?? scope ?? ""}:${conversation}`, secret);
   }
 
   /** Secrets that the API still has to revoke, of this business only. */

@@ -37,8 +37,9 @@ export const socketIoSocket =
       const code = status(error.data);
       refused(code ? readFailure(code, error.data) : NO_ANSWER);
     });
-    socket.on("disconnect", () => {
-      if (wasConnected) events.lost();
+    socket.on("disconnect", (reason) => {
+      // The one reason by which the contract tells a full conversation from a deployment or the network
+      if (wasConnected) events.lost(reason === "io server disconnect");
       // The transport was there, and broke before the namespace answered: `connect_error` does not come then
       else refused(NO_ANSWER);
     });

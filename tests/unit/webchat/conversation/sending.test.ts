@@ -398,7 +398,7 @@ describe("refusals", () => {
     },
   );
 
-  it("an API that no longer has Web chat hides it", async () => {
+  it("an API that no longer has Web chat: only GET /settings of the next page says so, the text stays", async () => {
     const tab = world.tab();
     tab.chat.open();
     await world.advance(100);
@@ -409,7 +409,8 @@ describe("refusals", () => {
     };
     tab.chat.send("Hello");
     await world.advance(1000);
-    expect(tab.state.phase).toBe("hidden");
+    expect(tab.state).toMatchObject({ phase: "welcome", ended: null });
+    expect(tab.texts).toEqual(["Hello (sending)"]);
   });
 
   it.each(

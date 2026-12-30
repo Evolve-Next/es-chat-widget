@@ -117,6 +117,8 @@ test("the first loader with this app: chats, and closes when Web chat is switche
   await expect(received).toHaveText("Hi!");
   // Nothing else is on its way that would hear of the switch before the next message
   await expect.poll(() => api.lead.receipts.visitor.read).toBe(answer.id);
+  await expect.poll(() => api.lead.sockets.size).toBe(1);
+  await expect.poll(() => api.count("GET /events")).toBeGreaterThan(0);
   api.business.enabled = false;
   await field.fill("Hello?");
   await chat(page).send.click();

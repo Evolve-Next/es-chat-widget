@@ -57,6 +57,9 @@ export class FakeClock {
   }
 }
 
+/** How long an event takes in the API until it counts. With its socket closed by then, it is dropped (measured). */
+const HANDLING_MS = 20;
+
 /** `STORAGE_LAG_MS` of `browser.ts`. */
 const LOCK_HELD_MS = 100;
 
@@ -116,7 +119,8 @@ export class World {
     run(
       () => {
         if ((this.#freeAt.get(name) ?? 0) > this.clock.time) return this.lock(name, run, task);
-        this.#freeAt.set(name, this.clock.time + (this.storageLag ? LOCK_HELD_MS : 0));
+        // Without a lag it is free at once, whatever a test does to the clock
+        if (this.storageLag) this.#freeAt.set(name, this.clock.time + LOCK_HELD_MS);
         task();
       },
       Math.max(this.latency() / 5, (this.#freeAt.get(name) ?? 0) - this.clock.time),
@@ -191,9 +195,11 @@ export class Tab {
   visible = true;
   online = true;
   /** Frames that this tab sent on its sockets. */
-  frames: (VisitorFrame & { at: number })[] = [];
+  frames: (VisitorFrame & { at: number; socket: number })[] = [];
   socketsOpened = 0;
   socketsOpen = 0;
+  /** The most that were open at the same time. */
+  socketsMost = 0;
   landing: VisitorContext;
   current: VisitorContext = { page_url: "https://example.com/products/chair", page_title: "Office Chair" };
   challenges: string[] = [];
@@ -424,8 +430,8 @@ export class Tab {
     const page = this.#page;
     let server: ServerSocket | null = null;
     let isClosed = false;
-    this.socketsOpened++;
-    this.socketsOpen++;
+    const number = ++this.socketsOpened;
+    this.socketsMost = Math.max(this.socketsMost, ++this.socketsOpen);
     /** Frames of one connection arrive in order. */
     let arrives = 0;
     const deliver = (run: () => void) => {
@@ -435,12 +441,19 @@ export class Tab {
       };
       this.#later(arrives - world.clock.time, arrive, page);
     };
-    const drop = () => {
+    /** What this side says arrives in order too, with the end of the socket as the last. */
+    let leaves = 0;
+    const tell = (run: () => void) => {
+      leaves = Math.max(leaves, world.clock.time + world.latency());
+      world.clock.after(leaves - world.clock.time, run);
+    };
+    const end = (byServer: boolean) => {
       this.#closers.delete(drop);
       server?.close();
       server = null;
-      if (this.online || !isClosed) deliver(() => events.lost());
+      if (this.online || !isClosed) deliver(() => events.lost(byServer));
     };
+    const drop = () => end(false);
     world.clock.after(world.latency(), () => {
       if (isClosed || page !== this.#page) return;
       if (!world.socketsWork || !world.isUp || !this.online) return deliver(() => events.refused(NO_ANSWER));
@@ -448,7 +461,7 @@ export class Tab {
       const auth = { widget_key: this.#options.widgetKey ?? KEY, visitor_secret: secret };
       const result = world.api.connect(auth, origin, {
         frame: (frame) => (server ? deliver(() => events.frame(frame)) : inbox.push(() => events.frame(frame))),
-        closed: drop,
+        closed: end,
       });
       if (!("receive" in result)) {
         const { data } = result as { data: { status: number } };
@@ -461,9 +474,9 @@ export class Tab {
     });
     return {
       send: (frame: VisitorFrame) => {
-        this.frames.push({ ...frame, at: world.clock.time });
+        this.frames.push({ ...frame, at: world.clock.time, socket: number });
         const to = server;
-        world.clock.after(world.latency(), () => to?.receive(frame));
+        tell(() => void world.clock.after(HANDLING_MS, () => to?.receive(frame)));
       },
       close: () => {
         if (isClosed) return;
@@ -472,8 +485,7 @@ export class Tab {
         this.#closers.delete(drop);
         const from = server;
         server = null;
-        // What was sent before still arrives
-        world.clock.after(world.latency() * 3, () => from?.close());
+        tell(() => from?.close());
       },
     };
   }

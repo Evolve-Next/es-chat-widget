@@ -183,7 +183,8 @@ src/webchat/
 - **Conversation engine**: `createConversation` (`conversation/index.ts`) gives a state to read, a subscription and what a
   Visitor can do. Clock, randomness, storage, locks, page, network, socket and bot
   check come in as `Ports`: `browserPorts` has the real ones. `Outbox` delivers sends, `Stream` keeps the order of
-  messages and changes, `Live` keeps an open chat up to date, `Store` is what the tabs share, and a `Scope` ends
+  messages and changes, `Live` keeps an open chat up to date, `Line` is its socket (its states and who ends them: the table in
+  `line.ts`), `Store` is what the tabs share, and a `Scope` ends
   everything that waits when a conversation or an open chat ends. A `message.*` event applies only right behind the one
   before it; a gap is filled with GET /events first.
 - **Files and voice notes**: `createMedia` (`media/index.ts`) gives `uploads`, `voice` and `files`. Everything belongs to a

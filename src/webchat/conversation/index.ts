@@ -8,6 +8,7 @@ import type { AvailabilityAnswer, Failure, Submission } from "../contract/visito
 import { OVER } from "../contract/visitor";
 import { visitorApi } from "../contract/visitor-api";
 import { backoff } from "./backoff";
+import { Line } from "./line";
 import type { Connection } from "./live";
 import { Live } from "./live";
 import type { Capabilities, Change, Content, Message, Side } from "./message";
@@ -15,8 +16,8 @@ import type { Outgoing } from "./outbox";
 import { canRetry, Outbox, textOf } from "./outbox";
 import type { Ports } from "./ports";
 import { Pause, Scope } from "./scope";
-import type { Identity, Seen } from "./store";
-import { OUTBOX_PREFIX, Store } from "./store";
+import type { End, Identity, Seen } from "./store";
+import { leaseLeft, OUTBOX_PREFIX, Store } from "./store";
 import { Stream } from "./stream";
 
 export type { Connection } from "./live";
@@ -152,6 +153,8 @@ interface Session {
   scope: Scope;
   outbox: Outbox;
   stream: Stream;
+  /** The socket: outlives a minimise for a moment. */
+  line: Line;
   /** null until the first send. */
   identity: Identity | null;
   live: Live | null;
@@ -216,6 +219,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       scope,
       outbox,
       stream,
+      line: new Line({ ports, stream, scope, over }),
       identity: null,
       live: null,
       opened: null,
@@ -227,13 +231,17 @@ export const createConversation = (options: ConversationOptions): Conversation =
 
   // Identity, shared by all tabs through storage
 
-  /** Notices what other tabs did to the conversation: started, reset, or found it to be over. */
-  function checkIdentity(): void {
+  /**
+   * Notices what other tabs did to the conversation: started, reset, or found it to be over.
+   *
+   * @param heard what the API told this tab, should the word of the other one be gone by now
+   */
+  function checkIdentity(heard: End | null = null): void {
     const stored = store.identity(session.identity?.id);
     if (session.identity && stored?.id !== session.identity.id) {
       // A reset takes along what was not sent. After an end, or when the website cleared its storage, we ask the Visitor
       const isReset = store.isBeingRevoked(session.identity.id);
-      const reason = store.endOf(session.identity.id);
+      const reason = store.endOf(session.identity.id) ?? heard;
       const isNews = reason !== null && wasShown();
       const { drafts, missing } = session.outbox.takeDrafts();
       // Its read state may be back: we wrote it after it was removed, and before we heard of the end
@@ -367,10 +375,10 @@ export const createConversation = (options: ConversationOptions): Conversation =
   /** The texts of a tab that closed or crashed before it could ask its Visitor. Its lease says when it had its chance. */
   function adoptOrphans(): void {
     cancelOrphans();
-    const leases = store.orphans().map(({ send }) => send.leaseUntil);
+    const leases = store.orphans().map(({ send }) => leaseLeft(send, clock.now()));
     if (!leases.length) return;
     // A tab that lives takes its own back as soon as it hears of the end
-    const wait = Math.max(Math.min(...leases) - clock.now(), OWNER_MS);
+    const wait = Math.max(Math.min(...leases), OWNER_MS);
     const take = () => {
       takeOrphans();
       adoptOrphans();
@@ -383,7 +391,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
 
   function takeOrphans(): void {
     if (!life.active) return;
-    const orphans = store.orphans().filter(({ send }) => send.leaseUntil <= clock.now());
+    const orphans = store.orphans().filter(({ send }) => !leaseLeft(send, clock.now()));
     for (const { conversation, send } of orphans.sort((a, b) => a.send.at - b.send.at)) {
       store.removePending(conversation, send.id);
       giveBack("expired", textOf(send.submission));
@@ -398,16 +406,25 @@ export const createConversation = (options: ConversationOptions): Conversation =
       session.opened?.close();
       session.opened = null;
       session.live = null;
+      session.line.close();
       cancelUnread();
       session.outbox.halt(failure.code);
       return changed();
     }
-    if (!session.scope.holds()) return;
-    endSession(failure.verdict === "expired" ? "expired" : "revoked");
+    const { scope } = session;
+    // Another tab may have noticed first. A reset in another tab is a revocation too, and no news
+    checkIdentity(failure.verdict === "expired" ? "expired" : null);
+    if (scope.active) endSession(failure.verdict === "expired" ? "expired" : "revoked");
   }
 
   function reset(): void {
+    const held = session.identity;
     checkIdentity();
+    // The website cleared its storage, and what is left of the conversation is on this screen
+    if (held && held.id !== session.identity?.id && !store.isBeingRevoked(held.id)) {
+      store.revokeLater(held.id, held.secret);
+    }
+    missing.clear();
     ended = null;
     store.reset(session.identity?.id);
     replaceSession();
@@ -478,6 +495,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       api,
       secret: identity.secret,
       stream,
+      line: session.line,
       scope: opened,
       host: {
         changed: (changes) => applied(changes ?? []),
@@ -510,6 +528,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
     session.opened?.close();
     session.opened = null;
     session.live = null;
+    session.line.leave();
     session.isLoadingOlder = false;
     watch();
     pollUnread();
@@ -575,9 +594,16 @@ export const createConversation = (options: ConversationOptions): Conversation =
     const { identity } = session;
     session.unread = unread;
     if (!identity) return;
+    const { stream } = session;
     const seen = store.seen(identity.id);
-    const read = session.stream.viewed ?? seen.read;
-    if (seen.unread !== unread || seen.read !== read) store.saveSeen(identity.id, { unread, read });
+    const news: Partial<Seen> = {
+      unread,
+      read: stream.viewed ?? seen.read,
+      last: stream.messages[stream.messages.length - 1]?.id ?? null,
+      untold: stream.readUntold,
+    };
+    const isNews = (Object.keys(news) as (keyof Seen)[]).some((key) => news[key] !== seen[key]);
+    if (isNews) store.saveSeen(identity.id, news);
   }
 
   function alertOnce(messageId: string): void {
@@ -604,11 +630,13 @@ export const createConversation = (options: ConversationOptions): Conversation =
     cancelUnread();
     const { identity, scope } = session;
     if (isOpen || stopped || !identity?.accepted || !page.state().visible || !page.state().online) return;
-    const since = clock.now() - store.seen(identity.id).polledAt;
-    const pause = now ? UNREAD_PAUSE_MS : UNREAD_MS;
-    const wait = Math.max(since < 0 ? 0 : pause - since, unreadNotBefore - clock.now());
-    cancelUnread = scope.after(wait, () => {
-      if (clock.now() - store.seen(identity.id).polledAt < pause) return pollUnread();
+    const rest = () => {
+      const since = clock.now() - store.seen(identity.id).polledAt;
+      // Asked in the future: the clock was set back
+      return since < 0 ? 0 : (now ? UNREAD_PAUSE_MS : UNREAD_MS) - since;
+    };
+    cancelUnread = scope.after(Math.max(rest(), unreadNotBefore - clock.now()), () => {
+      if (rest() > 0) return pollUnread();
       store.saveSeen(identity.id, { polledAt: clock.now() });
       void askUnread(identity, scope);
     });
@@ -617,13 +645,14 @@ export const createConversation = (options: ConversationOptions): Conversation =
   async function askUnread(identity: Identity, scope: Scope): Promise<void> {
     const answer = await scope.settle(api.unread(identity.secret));
     if (answer.ok && !isOpen) {
-      const { lastMessageId } = answer.value;
-      // With all messages here, we know better: the API may not have heard yet what the Visitor read
-      const isComplete = lastMessageId !== null && session.stream.lastFor("visitor") === lastMessageId;
-      const unreadCount = isComplete ? session.stream.unread : answer.value.unreadCount;
+      const { lastMessageId, unreadCount: inAll } = answer.value;
+      const seen = store.seen(identity.id);
+      // The API may not have heard yet what the Visitor read here. Without a new message, this browser knows better.
+      // With one, there is at least that
+      const unreadCount = Math.min(inAll, lastMessageId === seen.last ? seen.unread : Math.max(inAll - seen.untold, 1));
       const grew = unreadCount > session.unread;
       session.unread = unreadCount;
-      store.saveSeen(identity.id, { unread: unreadCount });
+      store.saveSeen(identity.id, { unread: unreadCount, last: lastMessageId, untold: inAll - unreadCount });
       if (grew && lastMessageId) alertOnce(lastMessageId);
       changed();
     }
@@ -756,7 +785,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       if (session.identity && session.identity.id === identity?.id) {
         const seen = store.seen(session.identity.id);
         session.unread = seen.unread;
-        if (seen.read && session.stream.view(seen.read)) session.live?.tellPositions();
+        if (seen.read && session.stream.view(seen.read)) session.line.tell();
       }
       session.outbox.look();
       // Last, as only by now we noticed that it is gone
@@ -801,7 +830,12 @@ export const createConversation = (options: ConversationOptions): Conversation =
   adoptOrphans();
   session.outbox.look();
   session.outbox.resume();
-  if (store.revocations().length) void revoke();
+  const resumeRevocations = () => {
+    if (store.revocations().length) void revoke();
+  };
+  resumeRevocations();
+  // Of a tab that crashed just now: what it wrote last takes a moment to be seen
+  life.after(EVENT_MS, resumeRevocations);
 
   const send = (content: string | Submission): string | null => {
     const submission: Submission =
@@ -862,7 +896,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       const { stream } = session;
       if (!isWatching() || !stream.view(id)) return;
       shareUnread(stream.unread);
-      session.live?.tellPositions();
+      session.line.tell();
       changed();
     },
     typing: (active) => session.live?.typing(active),
