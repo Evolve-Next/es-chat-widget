@@ -161,7 +161,7 @@ export class Outbox {
   takeDrafts(): { drafts: string[]; missing: Outgoing[] } {
     const stored = this._store.pending(this._conversation).sort(inOrder);
     const missing = this._missing(stored);
-    const drafts = stored.filter((send) => this._mayTake(send));
+    const drafts = stored.filter((send) => send.owner === this._tab);
     for (const send of drafts) this._store.removePending(this._conversation, send.id);
     this.sends = [];
     return { drafts: drafts.flatMap(({ submission }) => textOf(submission)), missing };

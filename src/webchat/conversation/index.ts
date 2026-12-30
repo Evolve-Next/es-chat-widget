@@ -136,6 +136,8 @@ const UNREAD_PAUSE_MS = 5000;
 const WATCHED_MS = 60_000;
 /** Long enough for the storage of two tabs that write at the same moment to agree on the last word. */
 const SETTLE_MS = 100;
+/** Until every tab that is awake heard of what one of them wrote. */
+const OWNER_MS = 300;
 /** A storage event of another tab is here by then, also after the browser froze this one. */
 const EVENT_MS = 1000;
 
@@ -341,18 +343,16 @@ export const createConversation = (options: ConversationOptions): Conversation =
     cancelOrphans();
     const leases = store.orphans().map(({ send }) => send.leaseUntil);
     if (!leases.length) return;
-    const wait = Math.min(...leases) - clock.now();
-    if (wait > 0) return void (cancelOrphans = life.after(wait, adoptOrphans));
-    // The other tabs waited for the same moment: only one of them asks its Visitor. Then again, for what is due later
-    const again = () => (cancelOrphans = life.after(EVENT_MS, adoptOrphans));
-    if (ports.exclusive) {
-      void ports.exclusive("es-webchat:orphans", takeOrphans);
-      return void again();
-    }
-    cancelOrphans = life.after(ports.random() * EVENT_MS, () => {
+    // A tab that lives takes its own back as soon as it hears of the end
+    const wait = Math.max(Math.min(...leases) - clock.now(), OWNER_MS);
+    const take = () => {
       takeOrphans();
-      again();
-    });
+      adoptOrphans();
+    };
+    // The others wait for the same moment: only one of them asks its Visitor
+    cancelOrphans = ports.exclusive
+      ? life.after(wait, () => void ports.exclusive!("es-webchat:orphans", take))
+      : life.after(wait + ports.random() * EVENT_MS, take);
   }
 
   function takeOrphans(): void {
