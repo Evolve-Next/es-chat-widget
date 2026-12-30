@@ -347,7 +347,7 @@ describe("what a screen reader hears", () => {
     await settle();
     conversation.set({ isOnline: true });
     await settle();
-    expect(said()).toEqual(["You are offline. Messages are sent once you are back online.", "Connected again"]);
+    expect(said()).toEqual(["You are offline. Messages go out when you are back.", "Connected again"]);
   });
 });
 

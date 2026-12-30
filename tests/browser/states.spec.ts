@@ -60,7 +60,7 @@ const STATES: Record<string, State> = {
     reach: async (page, { network }, parts) => {
       await startChat(page, network);
       await page.context().setOffline(true);
-      await expect(parts.strip).toHaveText("You are offline. Messages are sent once you are back online.");
+      await expect(parts.strip).toHaveText("You are offline. Messages go out when you are back.");
       await say(parts, "Sent from a tunnel");
       await expect(parts.sent.last()).toContainText("Sending…");
       expect(network.api.lead.messages).toHaveLength(1);

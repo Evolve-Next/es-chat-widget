@@ -87,7 +87,8 @@ export class Network {
 
   #speak(socket: WebSocketRoute, origin: string): void {
     let server: ServerSocket | null = null;
-    const ping = setInterval(() => socket.send("2"), 20_000);
+    // Must not keep a script alive that has ended: a page that closes does not always say so
+    const ping = setInterval(() => socket.send("2"), 20_000).unref();
     const end = () => {
       clearInterval(ping);
       this.#sockets.delete(cut);

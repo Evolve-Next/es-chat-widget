@@ -51,6 +51,7 @@ const talk = async (_: Chat, page: Page, { network }: Visit) => {
 };
 /** The business writes: "is typing" first. */
 const answer = async ({ network: { api } }: Visit, text: string) => {
+  for (let wait = 0; !api.leads.length && wait < 100; wait++) await pause(50);
   api.signal(api.lead, { event: "typing.changed", data: { typing: true } });
   await pause(1400);
   api.say(api.lead, text);

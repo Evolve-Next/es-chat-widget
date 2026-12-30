@@ -41,6 +41,8 @@ export const createConfirm = (options: {
       className: "card",
       attrs: {
         role: "alertdialog",
+        // English throughout, also on a page that reads from right to left
+        dir: "ltr",
         "aria-modal": "true",
         "aria-labelledby": "confirm-title",
         "aria-describedby": "confirm-text",

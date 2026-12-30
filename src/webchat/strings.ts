@@ -54,7 +54,7 @@ export const APP_TEXT = {
   removed: "no longer available",
 
   // Connection, limits and checks
-  offline: "You are offline. Messages are sent once you are back online.",
+  offline: "You are offline. Messages go out when you are back.",
   reconnecting: "Reconnecting…",
   connected: "Connected again",
   verifying: "Checking your request with Cloudflare Turnstile.",
