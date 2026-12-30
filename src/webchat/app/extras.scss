@@ -747,8 +747,12 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   // Still there, and still with its focus: what is hidden loses it, and Escape then reaches nobody
   .icon-button[aria-disabled="true"] {
     background: none;
-    color: #9ca3af;
     cursor: default;
+
+    // Not the button: its focus ring has the same colour, and has to be seen
+    svg {
+      color: #9ca3af;
+    }
   }
 
   &.single .icon-button {
