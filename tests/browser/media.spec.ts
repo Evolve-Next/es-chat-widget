@@ -1,6 +1,6 @@
 /**
  * Files and voice notes with a real browser behind them: the transfer with its progress, the recorder, and `blob:`
- * addresses. The API and the storage are the ones in memory.
+ * addresses. The API and the storage are the ones in memory. transfer.spec.ts looks at the bytes on a real server.
  */
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
@@ -52,6 +52,8 @@ const start = async (page: Page, headers: Record<string, string> = {}) => {
   await page.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    // Playwright WebKit offers these too, although nothing goes over the network
+    if (url.protocol === "blob:") return route.fallback();
     if (url.href === `${SITE}/media.js`) return route.fulfill({ contentType: "text/javascript", body: script });
     if (url.origin === SITE) {
       const body = '<!doctype html><title>Acme Store</title><script type="module" src="/media.js"></script>';
@@ -126,7 +128,6 @@ test("a file goes straight to the storage, with its progress and only the header
   expect(seen.at(-1)).toBe(1);
   expect(puts).toHaveLength(1);
   const [put] = puts;
-  expect(put!.body).toHaveLength(3_000_000);
   expect(put!.headers).toMatchObject({
     "content-type": "application/pdf",
     "x-goog-content-length-range": "0,3000000",

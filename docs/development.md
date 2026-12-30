@@ -169,14 +169,16 @@ src/webchat/
   messages and changes, `Live` keeps an open chat up to date, `Store` is what the tabs share, and a `Scope` ends
   everything that waits when a conversation or an open chat ends. A `message.*` event applies only right behind the one
   before it; a gap is filled with GET /events first.
-- **Files and voice notes**: `createMedia` (`media/index.ts`) gives `uploads`, `voice` and `files`. It builds on the engine
-  and its `secret()`. Everything belongs to a
-  `Session`, one conversation: when the secret changes, transfers, recording and `blob:` addresses end at once. A file holds
-  one of the two places from its grant until the API checks it, and one that failed gives its reservation back, because the
-  API counts reservations too. What the API sends is only shown inline when it is a picture, a video or a sound: a `blob:`
-  page would run as the customer's website.
+- **Files and voice notes**: `createMedia` (`media/index.ts`) gives `uploads`, `voice` and `files`. Everything belongs to a
+  `Session`, one conversation: when the engine's `secret()` changes, transfers, recording and `blob:` addresses end at once,
+  and `uploads.getState().unsent` counts the files that went down with it. The API allows two uploads at once for all tabs
+  of a Lead together, and counts each from its grant until it checks the file. So a file that failed, was cancelled or whose
+  page goes away gives its place back (`Reservation`), and a wait that the API orders is no failure. After a transfer
+  without an answer the API is asked before a repeat, as the browser may hide a refusal. What the API sends is only shown
+  inline when it is a picture, a video or a sound: a `blob:` page would run as the customer's website.
 - **Actions**: `createActions` (`actions/index.ts`) says how to show a prompt (`choice`) and a reaction, on top of the
-  engine's state. `visibleItems` leaves out reactions on their way, which are items of the engine but no lines of the chat.
+  engine's state. `visibleItems` leaves out reactions on their way, which are items of the engine but no lines of the chat. A
+  reaction that nobody answered stays in sight with `reactionNotice`, as the engine sends it again when it is back online.
 - **A website with a Content-Security-Policy** has to allow the API and the storage in `connect-src`, and `blob:` in
   `img-src` and `media-src`.
 - **What the engine stores** (`localStorage`, from the first send on, keys `es-webchat:…`): the secret, texts without an

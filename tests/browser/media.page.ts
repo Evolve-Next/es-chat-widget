@@ -16,15 +16,9 @@ const options = { apiBase: "https://api.easysocial.in", widgetKey: "wc_7kP9mX2q"
 const ports = browserPorts(options);
 window.chat = createConversation({ ...options, ports });
 
-// What the engine does not give out yet: read where it keeps it
-const secret = () => {
-  const stored = localStorage.getItem(`es-webchat:id:${options.widgetKey}`);
-  const identity = stored ? (JSON.parse(stored) as { secret: string; accepted: boolean }) : null;
-  return identity?.accepted ? identity.secret : null;
-};
 window.media = createMedia({
   ...options,
-  chat: { ...window.chat, secret },
+  chat: window.chat,
   features: { uploads: true, voice: true, location: true },
   ports: browserMediaPorts(ports),
 });
