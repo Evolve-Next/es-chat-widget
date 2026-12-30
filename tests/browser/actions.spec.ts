@@ -105,6 +105,27 @@ test("a date: only the offered days, also with the arrow keys and into the next 
   finish();
 });
 
+for (const [name, key] of [
+  ["last", "Next month"],
+  ["first", "Previous month"],
+]) {
+  test(`calendar: focus stays in the dialog at the ${name} month, and Escape still closes it`, async ({ page }) => {
+    const { api, received, host } = await start(page);
+    api.say(api.lead, PROMPTS.date);
+    await received.getByRole("button", { name: "Choose a date" }).click();
+    const button = host.locator(".chooser").getByRole("button", { name: key });
+    if (key === "Previous month") await host.locator(".chooser").getByRole("button", { name: "Next month" }).click();
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(host.locator(".month")).toHaveText(key === "Next month" ? "February 2027" : "January 2027");
+    // Two frames: the browser takes focus away from what became invisible when it draws
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect.soft(await focused(page)).not.toBeNull();
+    await page.keyboard.press("Escape");
+    await expect(host.locator(".chooser")).toBeHidden({ timeout: 2000 });
+  });
+}
+
 test("two tabs choose: the first answer wins, the other one hears that it was too late", async ({ context }) => {
   const network = newNetwork();
   const { api } = network;

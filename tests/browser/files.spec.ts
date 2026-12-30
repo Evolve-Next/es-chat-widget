@@ -494,6 +494,55 @@ test.describe("a location", () => {
   });
 });
 
+for (const kind of ["video", "sound"] as const) {
+  test(`a ${kind} stops when the chat is minimised`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        (window as unknown as { last: HTMLMediaElement }).last = this;
+        return play.call(this);
+      };
+    });
+    const { api, received, close } = await start(page);
+    api.say(api.lead, kind === "video" ? giveVideo(api) : giveSound(api));
+    await received.getByRole("button", { name: /^Play/ }).click();
+    const last = () =>
+      page.evaluate(() => {
+        const { last } = window as unknown as { last?: HTMLMediaElement };
+        return last ? { paused: last.paused, moved: last.currentTime > 0.1 } : null;
+      });
+    await expect.poll(last).toEqual({ paused: false, moved: true });
+    await close.click();
+    await page.waitForTimeout(300);
+    expect((await last())!.paused).toBe(true);
+  });
+}
+
+test("a recording that goes down with its chat: the Visitor is told, as for files", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "Playwright WebKit on Linux has no microphone to offer");
+  const { api, host } = await start(page);
+  await host.getByRole("button", { name: "Record a voice message" }).click();
+  await expect(host.locator(".recorder .time")).toHaveText("0:01 / 5:00");
+  await host.getByRole("button", { name: "Stop" }).click();
+  await expect(host.locator(".recorder").getByRole("button", { name: "Send" })).toBeVisible();
+  api.end(api.lead, "CONVERSATION_EXPIRED");
+  await expect(host.locator(".recorder")).toBeHidden();
+  await page.waitForTimeout(300);
+  await expect(host).toContainText(/(recording|voice (message|note)).*not sent/i, { timeout: 2000 });
+});
+
+test("news can be heard while a photo covers the chat", async ({ page }) => {
+  const { api, received, host } = await start(page);
+  api.say(api.lead, givePhoto(api));
+  await received.getByRole("button", { name: /^View photo/ }).click();
+  await expect(host.locator(".viewer img")).toBeVisible();
+  api.say(api.lead, "Are you still there?");
+  const line = host.locator("[aria-live=polite] p", { hasText: "Are you still there?" });
+  await expect(line).toBeAttached();
+  // A screen reader hears nothing from an inert part of the page
+  expect(await line.evaluate((element) => element.closest("[inert]") === null)).toBe(true);
+});
+
 test.describe("what is offered", () => {
   test("nothing before the first accepted text", async ({ page }) => {
     await visit(page);

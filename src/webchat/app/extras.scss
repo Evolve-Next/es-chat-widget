@@ -744,7 +744,14 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
     transform: scaleX(-1);
   }
 
+  // Still there, and still with its focus: what is hidden loses it, and Escape then reaches nobody
   .icon-button[aria-disabled="true"] {
+    background: none;
+    color: #9ca3af;
+    cursor: default;
+  }
+
+  &.single .icon-button {
     visibility: hidden;
   }
 }

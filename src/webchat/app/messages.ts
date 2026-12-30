@@ -14,6 +14,8 @@ export interface MessageList {
   find(key: string): HTMLElement | undefined;
   /** What a screen reader says when this message arrives. */
   heard(key: string): string;
+  /** Stops every video and sound. */
+  pause(): void;
 }
 
 export interface MessageListOptions {
@@ -162,6 +164,9 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
     heard(key) {
       const { shown, body } = rows.get(key) ?? {};
       return shown?.heard ?? body?.innerText ?? "";
+    },
+    pause() {
+      for (const { shown } of rows.values()) shown?.pause?.();
     },
     update(items, canAct) {
       const shown = new Set(items.map(({ key }) => key));

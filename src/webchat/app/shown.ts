@@ -7,6 +7,8 @@ export interface Shown {
   heard?: string;
   /** Something else about the message or the chat has changed than its content. */
   update?(item: ChatItem): void;
+  /** Nobody looks any more: a video or a sound stops, also one that is still loading. */
+  pause?(): void;
   /** The message leaves the screen. */
   close?(): void;
 }

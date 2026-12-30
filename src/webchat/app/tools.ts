@@ -20,7 +20,7 @@ import { activeIn, button, iconButton } from "./ui";
 export interface Tools {
   /** Before the message field. The menu joins them when it has something to offer. */
   buttons: HTMLElement[];
-  /** Why the microphone or the location does not work. Above the message field. */
+  /** Why the last file, voice note or location did not work. Above the message field. */
   problem: HTMLElement;
   /** Instead of the message field, while `isOpen`. */
   sheet: HTMLElement;
@@ -30,7 +30,7 @@ export interface Tools {
   /** What the Visitor can send may have changed. */
   update(state: ConversationState): void;
   clicked(event: Event): void;
-  /** The chat is minimised. The sheet stays as it is. */
+  /** The chat is minimised. The sheet stays as it is, and is silent. */
   close(): void;
   /** @returns true when a menu used the key */
   handleKey(event: KeyboardEvent): boolean;
@@ -60,34 +60,29 @@ export const createTools = (options: ToolsOptions): Tools => {
   });
 
   const fileItem = button("menu-item", APP_TEXT.attachFile, () => {
+    tell("");
     tray.browse();
   });
-  const locationItem = button("menu-item", APP_TEXT.location, () => location.ask());
+  const locationItem = button("menu-item", APP_TEXT.location, () => {
+    tell("");
+    location.ask();
+  });
   const menu = createMenu([fileItem, locationItem], { id: "attach", label: APP_TEXT.attach, path: PLUS_PATH });
-  const microphone = iconButton("icon-button", APP_TEXT.recordVoice, MIC_PATH, () => voice.start());
+  const microphone = iconButton("icon-button", APP_TEXT.recordVoice, MIC_PATH, () => {
+    tell("");
+    voice.start();
+  });
   microphone.hidden = true;
 
-  /** Something that went wrong with a file or a voice note, until the Visitor has read it. */
-  let note = "";
   const problemText = h("span");
   const dismiss = iconButton("icon-button", APP_TEXT.closeProblem, CLOSE_PATH, () => {
-    if (voice.getState().phase === "refused") voice.discard();
-    if (location.getState().phase === "refused") location.discard();
-    note = "";
-    drawProblem();
+    tell("");
     options.focusHome();
   });
   const problem = h("div", { className: "problem" }, [problemText, dismiss]);
   problem.hidden = true;
-  const drawProblem = () => {
-    const [heard, place] = [voice.getState(), location.getState()];
-    const text =
-      heard.phase === "refused"
-        ? voiceProblem(heard.reason)
-        : place.phase === "refused"
-          ? locationProblem(place.reason)
-          : note;
-    if (text === problemText.textContent) return;
+  /** Shows and says what went wrong last, until the Visitor has read it or starts something else. Empty: nothing. */
+  const tell = (text: string) => {
     problemText.textContent = text;
     problem.hidden = !text;
     if (text) say(text);
@@ -113,12 +108,11 @@ export const createTools = (options: ToolsOptions): Tools => {
     const hadFocus = isLost || sheet.contains(active) || active === microphone || menu.element.contains(active);
     const wasOpen = shown !== null;
     shown = next;
-    if (next) note = "";
+    if (next) tell("");
     if (next === tray && !wasOpen) owner = conversation.secret();
     for (const part of parts) part.element.hidden = part !== next;
     sheet.hidden = !next;
     sheetProblem.hidden = true;
-    drawProblem();
     options.onChange();
     if (!hadFocus || !(wasOpen || next)) return;
     if (next) next.focus();
@@ -133,7 +127,13 @@ export const createTools = (options: ToolsOptions): Tools => {
   };
 
   const tray = createTray({ uploads, onSent: options.onSent, onToggle: change, say });
-  const recorder = createRecorder({ voice, onChange: change, onStuck: stuck(voiceProblem("disabled")), say });
+  const recorder = createRecorder({
+    voice,
+    onChange: change,
+    onLost: () => tell(APP_TEXT.recordingNotSent),
+    onStuck: stuck(voiceProblem("disabled")),
+    say,
+  });
   const locationSheet = createLocationSheet({
     location,
     onChange: change,
@@ -142,6 +142,9 @@ export const createTools = (options: ToolsOptions): Tools => {
   });
   sheet.append(tray.element, recorder.element, locationSheet.element);
   isReady = true;
+  // After the sheets, which have closed by then
+  const stop = voice.subscribe((now) => now.phase === "refused" && tell(voiceProblem(now.reason)));
+  location.subscribe((now) => now.phase === "refused" && tell(locationProblem(now.reason)));
   for (const part of [tray, recorder, locationSheet]) part.element.hidden = true;
 
   return {
@@ -164,18 +167,19 @@ export const createTools = (options: ToolsOptions): Tools => {
       microphone.hidden = !(canUpload && features.voice);
       if (!tray.isOpen) return;
       if (canUpload && conversation.secret() === owner) return;
-      note = isActive ? uploadProblem("UPLOADS_DISABLED") : APP_TEXT.filesNotSent;
-      const text = note;
       tray.close();
-      note = text;
-      drawProblem();
+      tell(isActive ? uploadProblem("UPLOADS_DISABLED") : APP_TEXT.filesNotSent);
     },
     clicked(event) {
       if (!event.composedPath().includes(menu.element)) menu.close();
     },
-    close: menu.close,
+    close() {
+      menu.close();
+      recorder.pause();
+    },
     handleKey: menu.handleKey,
     destroy() {
+      stop();
       recorder.destroy();
       location.destroy();
       tray.close();

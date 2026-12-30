@@ -469,6 +469,61 @@ describe("what the Visitor can send", () => {
     expect(all("#attach [role=menuitem]").map((item) => item.textContent)).toEqual(["Location"]);
   });
 
+  describe("the note above the message field", () => {
+    const refuses = {
+      getCurrentPosition: (_: PositionCallback, no?: PositionErrorCallback | null) =>
+        no?.({ code: 1, message: "" } as GeolocationPositionError),
+    };
+
+    it("says why the location failed, also after the microphone was refused", async () => {
+      const media = sampleMedia();
+      const conversation = active([sampleItem("visitor", "Hello")]);
+      const { button, find, said } = await mount(conversation, media, { geolocation: refuses });
+      media.setVoice({ phase: "refused", reason: "denied" });
+      expect(find(".problem")!.textContent).toContain("The microphone is blocked");
+      button("Attach")!.click();
+      button("Location")!.click();
+      await settle();
+      expect(find(".problem")!.textContent).toContain("Your location is blocked");
+      expect(said().at(-1)).toContain("Your location is blocked");
+    });
+
+    it("says that files were switched off, also after the microphone was refused", async () => {
+      const media = sampleMedia();
+      const conversation = active([sampleItem("visitor", "Hello")]);
+      const { container, find } = await mount(conversation, media);
+      media.setVoice({ phase: "refused", reason: "denied" });
+      choose(container, [pdf("a.pdf")]);
+      media.setUploads({ isAllowed: false });
+      conversation.set({});
+      await settle();
+      expect(find(".tray")).toBeNull();
+      expect(find(".problem")!.textContent).toContain("File sharing is off");
+    });
+
+    it.each(["Record a voice message", "Photo, video or file", "Location"])(
+      "goes with the next try: %s",
+      async (what) => {
+        const media = sampleMedia();
+        const { button, find } = await mount(active([sampleItem("visitor", "Hello")]), media, {
+          geolocation: { getCurrentPosition: () => {} },
+        });
+        media.setVoice({ phase: "refused", reason: "denied" });
+        expect(find(".problem")).not.toBeNull();
+        if (what !== "Record a voice message") button("Attach")!.click();
+        button(what)!.click();
+        expect(find(".problem")).toBeNull();
+      },
+    );
+
+    it("says the same reason a second time", async () => {
+      const media = sampleMedia();
+      const { said } = await mount(active([sampleItem("visitor", "Hello")]), media);
+      for (let time = 0; time < 2; time++) media.setVoice({ phase: "refused", reason: "unsupported" });
+      expect(said().filter((line) => line!.startsWith("Your browser cannot record"))).toHaveLength(2);
+    });
+  });
+
   it("each file has its own progress, retry and cancel", async () => {
     const waiting = sampleUpload({ name: "a.pdf" });
     const failed = sampleUpload({ name: "b.pdf", state: "failed", failure: "NETWORK", canRetry: true });

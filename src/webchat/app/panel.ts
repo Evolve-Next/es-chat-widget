@@ -257,20 +257,9 @@ export const mountPanel = (
       className: "panel",
       attrs: { role: "dialog", "aria-labelledby": "name", "aria-describedby": "welcome", tabindex: "-1" },
     },
-    present([
-      header,
-      strip,
-      view,
-      jump,
-      tools.sheet,
-      composer.element,
-      attribution,
-      confirm.element,
-      sheet.element,
-      announcer.element,
-    ]),
+    present([header, strip, view, jump, tools.sheet, composer.element, attribution, confirm.element, sheet.element]),
   );
-  panel.hidden = true;
+  panel.hidden = announcer.element.hidden = true;
 
   const primary = paint(settings.primaryColor, DEFAULT_SETTINGS.primaryColor);
   const bubble = paint(settings.businessBubbleColor, DEFAULT_SETTINGS.businessBubbleColor);
@@ -301,7 +290,8 @@ export const mountPanel = (
   for (const name of ["--primary", "--on-primary", "--accent"]) {
     viewer.element.style.setProperty(name, panel.style.getPropertyValue(name));
   }
-  frame.container.append(panel, viewer.element);
+  // The announcer outside of both: the panel is inert while a picture covers it, and nobody hears what is in there
+  frame.container.append(panel, viewer.element, announcer.element);
 
   // Full screen on a phone: the page behind is out of reach, for the eye, the keyboard and a screen reader alike
   const phone = window.matchMedia(PHONE_QUERY);
@@ -435,6 +425,7 @@ export const mountPanel = (
   conversation.subscribe(redraw);
   actions.subscribe(redraw);
   const destroy = () => {
+    list.pause();
     for (const part of [tools, uploads, actions, media, conversation]) part.destroy();
   };
   drawSound();
@@ -459,7 +450,7 @@ export const mountPanel = (
 
   return {
     open(takeFocus) {
-      panel.hidden = false;
+      panel.hidden = announcer.element.hidden = false;
       isOpen = true;
       showPicture();
       scroller.opened();
@@ -477,9 +468,10 @@ export const mountPanel = (
     hide() {
       isOpen = false;
       for (const part of [menu, confirm, viewer, sheet, reactions, tools]) part.close();
+      list.pause();
       // Loading older messages ends here, and that is no failure
       firstBefore = null;
-      panel.hidden = true;
+      panel.hidden = announcer.element.hidden = true;
       conversation.minimise();
     },
     reattached: () => scroller.restore(),

@@ -11,6 +11,7 @@ export interface Player {
   load(url: string): void;
   /** It will not come. */
   reset(): void;
+  /** Pauses it, and forgets that somebody wanted to hear it. */
   stop(): void;
 }
 
@@ -103,8 +104,10 @@ export const createPlayer = (options: {
       draw();
     },
     stop() {
+      isWanted = false;
       audio.pause();
       if (playing === audio) playing = null;
+      draw();
     },
   };
 };

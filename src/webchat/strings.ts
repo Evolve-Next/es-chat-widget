@@ -93,6 +93,7 @@ export const APP_TEXT = {
   stop: "Stop",
   discard: "Discard",
   discarded: "Recording discarded",
+  recordingNotSent: "Your recording was not sent.",
   recorded: (length: string) => `Recording stopped after ${length}. You can listen to it before you send it.`,
   stoppedBy: {
     limit: "The recording has reached its longest length.",

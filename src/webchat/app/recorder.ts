@@ -10,6 +10,8 @@ export interface Recorder {
   element: HTMLElement;
   readonly isOpen: boolean;
   focus(): void;
+  /** Stops the playback. */
+  pause(): void;
   destroy(): void;
 }
 
@@ -17,8 +19,10 @@ const TICK_MS = 250;
 
 export const createRecorder = (options: {
   voice: Voice;
-  /** It opened, closed, or shows something else. `reason` is a refusal, or null. */
+  /** It opened, closed, or shows something else. */
   onChange(): void;
+  /** The recording went down with its chat. */
+  onLost(): void;
   /** The recording cannot be sent now. */
   onStuck(): void;
   say(text: string): void;
@@ -32,7 +36,15 @@ export const createRecorder = (options: {
   let stopPlaying = () => {};
   let first: HTMLElement | null = null;
 
-  const discard = () => button("button", APP_TEXT.discard, () => voice.discard());
+  /** The Visitor discards or sends it just now. Everything else that ends it is a loss. */
+  let isDecided = false;
+  const decide = <T>(run: () => T): T => {
+    isDecided = true;
+    const result = run();
+    isDecided = false;
+    return result;
+  };
+  const discard = () => button("button", APP_TEXT.discard, () => decide(voice.discard));
   const actions = (...buttons: HTMLElement[]) => h("div", { className: "actions" }, buttons);
 
   const build = (state: VoiceState): HTMLElement[] => {
@@ -74,7 +86,7 @@ export const createRecorder = (options: {
     first = player.button;
     const why = state.stoppedBy === "visitor" ? "" : APP_TEXT.stoppedBy[state.stoppedBy];
     const send = button("button primary", APP_TEXT.sendVoice, () => {
-      if (voice.send() === null) options.onStuck();
+      if (decide(voice.send) === null) options.onStuck();
       else say(APP_TEXT.sendingFiles(1));
     });
     return [
@@ -88,6 +100,7 @@ export const createRecorder = (options: {
   const draw = (state: VoiceState) => {
     if (state.phase === phase) return;
     const wasRecording = phase === "recording";
+    const isLost = state.phase === "idle" && (wasRecording || phase === "preview") && !isDecided;
     phase = state.phase;
     clearInterval(ticking);
     stopPlaying();
@@ -102,7 +115,8 @@ export const createRecorder = (options: {
           state.stoppedBy === "visitor" ? "" : APP_TEXT.stoppedBy[state.stoppedBy]
         }`,
       );
-    } else if (wasRecording && phase === "idle") say(APP_TEXT.discarded);
+    } else if (isLost) options.onLost();
+    else if (wasRecording && phase === "idle") say(APP_TEXT.discarded);
   };
   const stop = voice.subscribe(draw);
 
@@ -113,6 +127,7 @@ export const createRecorder = (options: {
       return now === "asking" || now === "recording" || now === "preview";
     },
     focus: () => first?.focus(),
+    pause: () => stopPlaying(),
     destroy() {
       stop();
       clearInterval(ticking);

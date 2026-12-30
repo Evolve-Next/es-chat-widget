@@ -101,12 +101,16 @@ const LOOKS: Record<string, PageOptions> = {
   "arabic, right to left": { settings: "arabic", html: { attributes: 'dir="rtl"' } },
 };
 
-const reach = async (page: Page, state: State, options: PageOptions = {}) => {
+const begin = async (page: Page, options: PageOptions = {}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const { network, errors } = await visit(page, options);
   const parts = await startChat(page, network);
-  await state(parts, network, page);
-  return { ...parts, errors, network };
+  return { ...parts, errors, network, input: parts.host.locator("input[type=file]") };
+};
+const reach = async (page: Page, state: State, options: PageOptions = {}) => {
+  const parts = await begin(page, options);
+  await state(parts, parts.network, page);
+  return parts;
 };
 
 for (const [name, state] of Object.entries(STATES)) {
@@ -160,6 +164,54 @@ for (const [screen, viewport] of Object.entries(SCREENS)) {
         expect(await problems(page)).toEqual([]);
       });
     }
+  });
+}
+
+/** The on-screen keyboard shrinks the visual viewport only: media queries still see the whole screen. */
+for (const height of [340, 280]) {
+  test.describe(`360 px wide, ${height} px left by the keyboard`, () => {
+    test.use({
+      viewport: { width: 360, height: 640 },
+      geolocation: { latitude: 28.6129, longitude: 77.2295 },
+      permissions: ["geolocation"],
+    });
+    const fits = async (page: Page, selector: string) => {
+      const box = await page.evaluate(
+        ([what, left]) => {
+          const root = document.querySelector("es-webchat")!.shadowRoot!;
+          const panel = root.querySelector<HTMLElement>(".panel")!;
+          panel.style.setProperty("--view-height", `${left}px`);
+          const field = root.querySelector<HTMLElement>(what)!;
+          field.focus();
+          field.scrollIntoView({ block: "nearest" });
+          const seen = field.getBoundingClientRect();
+          const scroll = field.closest(".sheet-scroll")!.getBoundingClientRect();
+          return {
+            shown: Math.min(seen.bottom, scroll.bottom) - Math.max(seen.top, scroll.top),
+            of: seen.height,
+            send: root.querySelector(".sheet:not([hidden]) .primary")!.getBoundingClientRect().bottom,
+            panel: panel.getBoundingClientRect().bottom,
+            header: root.querySelector(".header")!.getBoundingClientRect().top,
+          };
+        },
+        [selector, height] as const,
+      );
+      expect(box.shown).toBeGreaterThanOrEqual(box.of - 1);
+      expect(box.send).toBeLessThanOrEqual(box.panel);
+      expect(box.header).toBeGreaterThanOrEqual(0);
+    };
+    test("a caption can be read while it is typed", async ({ page }) => {
+      const { input } = await begin(page);
+      await input.setInputFiles([photo(), pdf("brief.pdf")]);
+      await fits(page, ".tray .words");
+    });
+    test("the name of a location can be read while it is typed", async ({ page }) => {
+      const { host } = await begin(page);
+      await host.getByRole("button", { name: "Attach" }).click();
+      await host.getByRole("menuitem", { name: "Location" }).click();
+      await expect(host.locator(".location-sheet .map")).toBeVisible();
+      await fits(page, ".location-sheet .words");
+    });
   });
 }
 

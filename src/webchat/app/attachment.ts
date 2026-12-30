@@ -214,6 +214,8 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
     let asDocument: Shown | null = null;
     let stopWaiting = () => {};
     let posterUrl = "";
+    let player: HTMLVideoElement | null = null;
+    let isWanted = false;
     const name = [APP_TEXT.video, media.caption].filter(Boolean).join(": ");
     const plain = (...nodes: Node[]) => {
       place.className = "";
@@ -226,6 +228,7 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
       plain(...asDocument.nodes);
     };
     const opener = button("picture-open", "", () => {
+      isWanted = true;
       if (!opener.classList.contains("busy")) watch.see(media, show);
     });
     const length = media.durationSeconds === null ? "" : timeText(media.durationSeconds);
@@ -239,7 +242,7 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
       else if (view.state === "unavailable") swap(place, unavailable());
       else if (view.inline !== "video") showDocument();
       else {
-        const player = h("video", {
+        player = h("video", {
           attrs: {
             controls: "",
             playsinline: "",
@@ -251,7 +254,7 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
         player.addEventListener("error", showDocument);
         swap(place, player);
         // Not every browser lets it start by itself after the wait. Its own controls are there
-        player.play().catch(() => {});
+        if (isWanted) player.play().catch(() => {});
       }
     };
     if (media.available) {
@@ -272,6 +275,10 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
     return {
       nodes: [place, ...captionOf(media.caption)],
       heard: name,
+      pause() {
+        isWanted = false;
+        player?.pause();
+      },
       close() {
         stopWaiting();
         watch.close();
@@ -324,6 +331,7 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
     return {
       nodes: [place],
       heard: name,
+      pause: player.stop,
       close() {
         player.stop();
         watch.close();
