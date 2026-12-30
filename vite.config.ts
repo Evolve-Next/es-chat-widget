@@ -3,6 +3,7 @@ import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
 import { fixtures } from "./src/dev/fixtures.ts";
+import { wireFixtures } from "./src/webchat/contract/fixtures.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
 
@@ -29,12 +30,37 @@ const mockWidgetApi = (): Plugin => ({
   },
 });
 
+/** Dev-only stand-in for Web chat's `GET /api/v1/webchat/settings`. Fixture names are the widget keys (webchat.html). */
+const mockWebchatApi = (): Plugin => ({
+  name: "es-chat:mock-webchat-api",
+  configureServer(server) {
+    // Untouched, as the CDN serves them: Vite would rewrite the loader's import() and break the classic script
+    server.middlewares.use("/dist-webchat/webchat/v1/", (req, res, next) => {
+      const file = /^\/(chat|app)\.js(\?|$)/.exec(req.url ?? "")?.[1];
+      if (!file) return next();
+      try {
+        const code = readFileSync(new URL(`./dist-webchat/webchat/v1/${file}.js`, import.meta.url));
+        res.setHeader("Content-Type", "text/javascript");
+        res.end(code);
+      } catch {
+        next();
+      }
+    });
+    server.middlewares.use("/api/v1/webchat/settings", (req, res) => {
+      const payload = (wireFixtures as Record<string, unknown>)[String(req.headers["x-widget-key"])];
+      res.setHeader("Content-Type", "application/json");
+      res.statusCode = payload ? 200 : 404;
+      res.end(JSON.stringify({ status: res.statusCode, success: Boolean(payload), message: "", payload }));
+    });
+  },
+});
+
 /**
  * Shared config for the dev server, Storybook and Vitest.
  * Production bundles are produced by scripts/build.mjs, which layers the CDN output settings on top of this file.
  */
 export default defineConfig({
-  plugins: [mockWidgetApi()],
+  plugins: [mockWidgetApi(), mockWebchatApi()],
   define: {
     __ES_CHAT_VERSION__: JSON.stringify(pkg.version),
     __WEBCHAT_APP_VERSION__: JSON.stringify("dev"),
