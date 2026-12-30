@@ -69,6 +69,23 @@ a {
   color: inherit;
 }
 
+// Our own texts are English, also on a page that reads from right to left: each keeps its full stop at its end
+.strip,
+.hint,
+.typing,
+.loading-chat,
+.failure,
+.status,
+.button,
+.text-button,
+.jump,
+.menu-item span,
+.card h2,
+.card p,
+.warning p {
+  unicode-bidi: plaintext;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

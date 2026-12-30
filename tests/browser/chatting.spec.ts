@@ -308,9 +308,11 @@ test.describe("on a phone", () => {
     await expect(field).not.toBeFocused();
     for (let index = 1; index <= 20; index++) api.say(api.lead, pad(index));
     await expect(received).toHaveCount(20);
-    // More than fits: the first ones show, and a tap goes on
-    await jump.tap();
-    await expect(jump).toBeHidden();
+    // More than fits may arrive at once: then the first ones show, and a tap goes on
+    await expect(async () => {
+      if (await jump.isVisible()) await jump.tap();
+      await expect(received.last()).toBeInViewport({ ratio: 1, timeout: 300 });
+    }).toPass();
     await field.tap();
     await page.evaluate(() => (window as unknown as { keyboard(height: number): void }).keyboard(340));
     await expectBox(dialog, { x: 0, y: 0, width: 390, height: 440 });

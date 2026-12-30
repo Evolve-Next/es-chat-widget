@@ -76,7 +76,8 @@ const mountWithFirstLoader = async ([address]: string[]) => {
     container,
     addStyles(css) {
       const sheet = new CSSStyleSheet();
-      sheet.replaceSync(css);
+      // Two rules of the first loader's own stylesheet that the app builds on
+      sheet.replaceSync(`*{box-sizing:border-box}[hidden]{display:none!important}${css}`);
       shadow.adoptedStyleSheets = [sheet];
     },
     settings: payload,
