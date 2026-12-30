@@ -26,22 +26,34 @@ const sharedStorage = (window: Window): SharedStorage | null => {
   }
 };
 
+/** A write to localStorage reaches the other tabs a moment later: in Firefox, later than the news of a free lock. */
+const STORAGE_LAG_MS = 100;
+
 /** Web Locks; null on a page without them, such as one over http. */
 const exclusiveBy = (locks: LockManager | undefined): Exclusive | null =>
   locks
-    ? async (name, task) => {
-        let result: { value: ReturnType<typeof task> } | undefined;
-        try {
-          await locks.request(name, () => {
-            result = { value: task() };
-          });
-        } catch (error) {
-          // The browser refuses locks here, as in some private windows: go on without
-          if (!result) return task();
-          throw error;
-        }
-        return result!.value;
-      }
+    ? (name, task) =>
+        new Promise((resolve, reject) => {
+          let hasRun = false;
+          const run = () => {
+            hasRun = true;
+            try {
+              resolve(task());
+            } catch (error) {
+              reject(error);
+            }
+          };
+          locks
+            .request(name, () => {
+              run();
+              // Our caller goes on at once. The next tab waits until it can read what we wrote
+              return new Promise<void>((release) => setTimeout(release, STORAGE_LAG_MS));
+            })
+            // The browser refuses locks here, as in some private windows: go on without
+            .catch(() => {
+              if (!hasRun) run();
+            });
+        })
     : null;
 
 const listen = (target: EventTarget, names: string[], listener: () => void) => {

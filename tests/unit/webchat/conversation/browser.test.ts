@@ -122,6 +122,18 @@ describe("in a browser", () => {
     await expect(browserPorts({ ...options, window: view }).exclusive!("name", () => 7)).resolves.toBe(7);
   });
 
+  it("keeps the lock until the other tabs can read what was written, without making its own caller wait", async () => {
+    vi.useFakeTimers();
+    let isFree = false;
+    const locks = { request: async (_name: string, held: () => Promise<void>) => held().then(() => (isFree = true)) };
+    const view = Object.create(window, { navigator: { value: { locks, onLine: true } } }) as typeof window;
+    await expect(browserPorts({ ...options, window: view }).exclusive!("name", () => 7)).resolves.toBe(7);
+    expect(isFree).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(isFree).toBe(true);
+    vi.useRealTimers();
+  });
+
   it("stops listening when it is told to", () => {
     const { page: port, storage } = browserPorts(options);
     const listener = vi.fn();

@@ -18,7 +18,10 @@ export interface SharedStorage {
   onChange(listener: () => void): () => void;
 }
 
-/** Runs `task` while no other tab runs one under the same name. */
+/**
+ * Runs `task` while no other tab runs one under the same name. The next one sees in storage what this one wrote there,
+ * which a lock alone does not promise.
+ */
 export type Exclusive = <T>(name: string, task: () => T) => Promise<T>;
 
 export interface PageState {
