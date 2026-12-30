@@ -154,7 +154,7 @@ export const extraShots: Record<string, Scene> = {
     act: async (parts, page, visited) => {
       const { api } = await begin(page, visited);
       api.lead.messages.push({
-        id: "msg_new",
+        id: "msg_hologram",
         sender: "business",
         created_at: new Date().toISOString(),
         type: "hologram",

@@ -7,27 +7,21 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   unicode-bidi: plaintext;
 }
 
-.line {
-  max-width: 100%;
-  display: flex;
+.message.business {
+  flex-flow: row wrap;
   align-items: center;
-
-  .business > & {
-    width: 100%;
-  }
+  gap: 2px 0;
 
   .bubble {
+    // Room for the button beside it
+    max-width: min(85%, calc(100% - 44px));
     min-width: 0;
   }
 
-  // Room for the button beside it
-  .business > & .bubble {
-    max-width: min(85%, calc(100% - 44px));
+  .meta,
+  .emoji-line {
+    flex: 1 0 100%;
   }
-}
-
-.visitor > .line {
-  justify-content: flex-end;
 }
 
 // A file in a message or in the list of files to send: always dark on white, whatever colour the bubble has
@@ -405,9 +399,16 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   background: none;
   color: #6b7280;
 
-  svg {
-    width: 20px;
-    height: 20px;
+  // A face
+  &::before {
+    content: "";
+    width: 24px;
+    height: 24px;
+    background: currentcolor;
+    clip-path: path(
+      "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm-3.5-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm7 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM12 17.5a5.5 5.5 0 0 0 5.2-3.7H6.8a5.5 5.5 0 0 0 5.2 3.7Z"
+    );
+    scale: 0.84;
   }
 
   &:hover,
@@ -423,6 +424,7 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
 }
 
 .emojis {
+  width: fit-content;
   max-width: 100%;
   display: flex;
   flex-wrap: wrap;
@@ -921,6 +923,11 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
 }
 
 @media (forced-colors: active) {
+  .react::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+
   .option.chosen,
   .emoji[aria-pressed="true"] {
     forced-color-adjust: none;

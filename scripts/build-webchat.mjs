@@ -39,13 +39,18 @@ const run = (entry, fileName, format, define = {}, target = undefined) =>
       lib: { entry: `${root}/${entry}`, name: "ESWebChatLoader", formats: [format], fileName: () => fileName },
       rolldownOptions: {
         // Vite leaves whitespace and comments in ES libraries unless the bundler itself is told to minify
-        output: { minify: true, postBanner: `/*! es-webchat v${version} (${mode}) | EasySocial Web chat */` },
+        output: {
+          minify: true,
+          comments: false,
+          postBanner: `/*! es-webchat v${version} (${mode}) | EasySocial Web chat */`,
+        },
       },
     },
   });
 
-// The same browsers as its styles, so that nothing is rewritten for older ones, which could not show the chat anyway
-await run("src/webchat/app/index.ts", "app.js", "es", {}, ["chrome89", "firefox89", "safari15"]);
+// Nothing is rewritten for browsers that could not show its styles anyway. A list would only add to the target of
+// vite.config.ts, and not replace it
+await run("src/webchat/app/index.ts", "app.js", "es", {}, "es2020");
 const app = readFileSync(new URL(`../${outDir}/webchat/v1/app.js`, import.meta.url));
 
 // The loader asks for app.js?v=<hash>, so a browser never pairs a new loader with an app.js cached before it

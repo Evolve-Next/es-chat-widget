@@ -90,14 +90,14 @@ test("a date: only the offered days, also with the arrow keys and into the next 
   await expect(chooser.locator(".month")).toHaveText("January 2027");
   await expect(chooser.locator(".day")).toHaveText(["7", "8", "15"]);
   expect(await focused(page)).toBe("7, Date 07/01/2027");
-  // A day that is not offered is no button
-  await chooser.getByRole("gridcell", { name: "9", exact: true }).click({ force: true });
-  await expect(chooser).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await expect(chooser.getByRole("button", { name: "15, Date 15/01/2027" })).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(chooser.locator(".month")).toHaveText("February 2027");
   await chooser.getByRole("button", { name: "Previous month" }).click();
+  // A day that is not offered is no button
+  await chooser.getByRole("gridcell", { name: "9", exact: true }).click({ force: true });
+  await expect(chooser).toBeVisible();
   await chooser.getByRole("button", { name: "8, Date 08/01/2027" }).click();
   await expect(sent.last()).toContainText("Date 08/01/2027");
   await expect(received.locator(".option.chosen")).toHaveText("Date 08/01/2027 (chosen)");
@@ -255,7 +255,12 @@ test("a reaction that was refused says so", async ({ page }) => {
 
 test("a message of a kind that this version does not know leaves the rest usable", async ({ page }) => {
   const { api, received, launcher, sent, finish } = await start(page);
-  api.lead.messages.push({ id: "msg_new", sender: "business", created_at: "2026-12-29T10:30:00Z", type: "hologram" });
+  api.lead.messages.push({
+    id: "msg_hologram",
+    sender: "business",
+    created_at: "2026-12-29T10:30:00Z",
+    type: "hologram",
+  });
   api.say(api.lead, PROMPTS.buttons);
   await page.reload();
   await launcher.click();

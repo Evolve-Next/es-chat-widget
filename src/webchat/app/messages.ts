@@ -70,7 +70,6 @@ const textButton = (label: string, onClick: () => void) => {
 export const createMessageList = (options: MessageListOptions): MessageList => {
   const element = h("div", { className: "messages" });
   const rows = new Map<string, Row>();
-  let gate = "";
 
   const create = (item: ChatItem, canAct: boolean): Row => {
     // Who wrote it: seen by its side and colour, and heard
@@ -80,7 +79,8 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
     const reaction = item.sender === "business" ? options.reactions.control() : null;
     const row = h("div", { className: `message ${item.sender}` }, [
       h("span", { className: "sr-only", text: `${author}: ` }),
-      h("div", { className: "line" }, [body, ...(reaction ? [reaction.button] : [])]),
+      body,
+      ...(reaction ? [reaction.button] : []),
       meta,
     ]);
     const marks = { mine: null, problem: null };
@@ -140,9 +140,6 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
         rows.delete(key);
       }
       // There can be thousands of rows: each does something only when it has to
-      const nextGate = options.reactions.gate();
-      const isGateNew = nextGate !== gate;
-      gate = nextGate;
       let place = element.firstElementChild;
       for (const item of items) {
         let row = rows.get(item.key);
@@ -157,7 +154,7 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
         }
         const marks = options.reactions.marks(item);
         const hasNewMarks = marks.mine !== row.marks.mine || marks.problem !== row.marks.problem;
-        if (!shownItem || isGateNew || hasNewMarks) row.reaction?.update(item);
+        row.reaction?.update(item);
         if (marks.problem && !row.marks.problem) options.say(marks.problem);
         if (!shownItem || row.canAct !== canAct || hasNewMarks || !sameMeta(item, shownItem)) {
           row.meta.replaceChildren(...drawMeta(item, marks, canAct));

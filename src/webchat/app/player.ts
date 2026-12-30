@@ -78,7 +78,8 @@ export const createPlayer = (options: {
   for (const name of ["play", "pause", "timeupdate", "durationchange", "seeked", "ended"])
     audio.addEventListener(name, draw);
   audio.addEventListener("error", () => {
-    if (isLoaded()) options.onUnplayable();
+    // Firefox also says so when it has no loudspeaker, and goes on
+    if (isLoaded() && audio.error) options.onUnplayable();
   });
   draw();
 

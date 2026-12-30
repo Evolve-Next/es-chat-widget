@@ -2,9 +2,8 @@ import { h } from "../../core/dom";
 import type { Actions } from "../actions";
 import { REACTION_FAILED_TEXT } from "../actions";
 import type { ChatItem } from "../conversation";
-import { SMILE_PATH } from "../icons";
 import { APP_TEXT } from "../strings";
-import { activeIn, button, iconButton } from "./ui";
+import { activeIn, button } from "./ui";
 
 /** Those that WhatsApp offers first. */
 const EMOJI: [string, string][] = [
@@ -18,7 +17,7 @@ const EMOJI: [string, string][] = [
 
 /** The Visitor's reaction to one message. */
 export interface ReactionControl {
-  /** Goes beside the message. The choice of emoji opens below the element that holds it. */
+  /** Goes beside the message, and the choice of emoji below it. */
   button: HTMLElement;
   update(item: ChatItem): void;
 }
@@ -29,8 +28,6 @@ export interface Reactions {
   marks(item: ChatItem): { mine: string | null; problem: string | null };
   /** A click somewhere in the chat. */
   clicked(event: Event): void;
-  /** Changes when `ReactionControl.update` has something new to say for every message. */
-  gate(): string;
   close(): void;
   /** @returns true when the choice of emoji used the key */
   handleKey(event: KeyboardEvent): boolean;
@@ -38,7 +35,6 @@ export interface Reactions {
 
 export const createReactions = (options: {
   actions: Pick<Actions, "canReact" | "react" | "reaction" | "reactionNotice">;
-  gate(): string;
   say(text: string): void;
 }): Reactions => {
   const { actions, say } = options;
@@ -69,11 +65,13 @@ export const createReactions = (options: {
     );
     return { emoji, element };
   });
-  const picker = h(
-    "div",
-    { className: "emojis", attrs: { role: "group", "aria-label": APP_TEXT.react } },
-    choices.map(({ element }) => element),
-  );
+  const picker = h("div", { className: "emoji-line" }, [
+    h(
+      "div",
+      { className: "emojis", attrs: { role: "group", "aria-label": APP_TEXT.react } },
+      choices.map(({ element }) => element),
+    ),
+  ]);
   const drawPicker = () => {
     const mine = target && actions.reaction(target.item);
     for (const { emoji, element } of choices) element.setAttribute("aria-pressed", String(emoji === mine));
@@ -82,26 +80,28 @@ export const createReactions = (options: {
   return {
     control() {
       let item: ChatItem | null = null;
-      const opener = iconButton("react", APP_TEXT.react, SMILE_PATH, () => {
+      // There can be thousands, so the style sheet draws the face
+      const opener = button("react", "", () => {
         const isOpenHere = target?.opener === opener;
         close();
         if (isOpenHere || !item) return;
         target = { item, opener };
         opener.setAttribute("aria-expanded", "true");
         drawPicker();
-        opener.parentElement!.after(picker);
+        opener.after(picker);
         picker.scrollIntoView({ block: "nearest" });
         (choices.find(({ element }) => element.getAttribute("aria-pressed") === "true") ?? choices[0]!).element.focus({
           preventScroll: true,
         });
       });
+      opener.setAttribute("aria-label", APP_TEXT.react);
       opener.setAttribute("aria-expanded", "false");
       return {
         button: opener,
         update(next) {
           item = next;
           const isPossible = actions.canReact(next);
-          opener.hidden = !isPossible;
+          if (opener.hidden === isPossible) opener.hidden = !isPossible;
           if (target?.opener !== opener) return;
           target.item = next;
           if (isPossible) drawPicker();
@@ -117,7 +117,6 @@ export const createReactions = (options: {
       const path = event.composedPath();
       if (target && !path.includes(picker) && !path.includes(target.opener)) close();
     },
-    gate: options.gate,
     close,
     handleKey(event) {
       // The message may have left the screen with it

@@ -132,14 +132,7 @@ export const mountPanel = (
   const older = h("button", { className: "text-button older", attrs: { type: "button" } });
   older.addEventListener("click", () => conversation.loadOlder());
   const actions = createActions(conversation);
-  const reactions = createReactions({
-    actions,
-    gate() {
-      const { phase, ended, capabilities } = conversation.getState();
-      return `${phase} ${ended !== null} ${capabilities.canReact}`;
-    },
-    say,
-  });
+  const reactions = createReactions({ actions, say });
   /** A picture, on the whole screen. */
   const viewer = createOverlay({
     className: "viewer",
