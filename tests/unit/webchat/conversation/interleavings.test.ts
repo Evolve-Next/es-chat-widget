@@ -131,7 +131,8 @@ const run = async (seed: number, isHostile = false) => {
     for (const text of written.values())
       if (text.tab === tab && world.clock.time - text.at < 250) text.isExcused = true;
     // Then the page was the only place that had them
-    if (!wasFull && world.clock.time - clearedAt > NOTICED_MS) return;
+    // Or it waits for a key that no page has any more
+    if (!isSplit && world.clock.time - clearedAt > NOTICED_MS) return;
     for (const text of written.values()) if (text.tab === tab || text.at < clearedAt) text.isExcused = true;
     for (const { content, status } of tab.state.items) {
       const text = written.get((content as { text: string }).text);
@@ -360,8 +361,8 @@ const run = async (seed: number, isHostile = false) => {
   // too: nobody could tell that it had arrived, and the Visitor said to send it
   const textsOf = ({ messages }: FakeLead) => messages.map(({ text }) => (text as { body: string }).body);
   for (const lead of world.api.leads) {
-    // Who took a text over could not tell the others, and then the storage was cleared: both asked their Visitor
-    if (wasFull && clearedAt > 0) continue;
+    // Who took a text over in a full storage could not tell the others: both ask their Visitor in the end
+    if (wasFull) continue;
     // Without locks two tabs can offer the text of a third one, if they do so within the lag of the storage
     if (!world.locks && storageLag) continue;
     const twice = textsOf(lead).find((text, index, all) => all.indexOf(text) !== index);

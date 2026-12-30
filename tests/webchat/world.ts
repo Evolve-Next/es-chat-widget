@@ -350,7 +350,7 @@ export class Tab {
                 world.write(this, key, value);
               },
               remove: (key) => {
-                if (world.storage.has(key)) world.write(this, key, null);
+                if (world.read(this, key) !== null) world.write(this, key, null);
               },
               keys: () => world.keys(this),
               onChange: listen(this.#storageListeners),
