@@ -1,5 +1,6 @@
 import { h } from "../../core/dom";
 import { APP_TEXT } from "../strings";
+import { button } from "./ui";
 
 export interface Confirm {
   element: HTMLElement;
@@ -18,11 +19,6 @@ export const createConfirm = (options: {
   onConfirm(): void;
   onCancel(): void;
 }): Confirm => {
-  const button = (className: string, text: string, onClick: () => void) => {
-    const element = h("button", { className, attrs: { type: "button" }, text });
-    element.addEventListener("click", onClick);
-    return element;
-  };
   const set = (open: boolean) => {
     element.hidden = !open;
     for (const part of options.behind()) part.toggleAttribute("inert", open);

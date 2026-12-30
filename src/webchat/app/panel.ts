@@ -1,4 +1,4 @@
-import { h, icon } from "../../core/dom";
+import { h } from "../../core/dom";
 import { WHATSAPP_PATH } from "../../core/icons";
 import { createActions, visibleItems } from "../actions";
 import type { WebChatFrame, WebChatPanel } from "../app-interface";
@@ -28,6 +28,7 @@ import type { Sound } from "./sound";
 import type { Status } from "./status";
 import { statusOf } from "./status";
 import { createTools } from "./tools";
+import { button, glyph, iconButton, newTabNote } from "./ui";
 import { createUploadList } from "./upload-list";
 import { followVisualViewport, PHONE_QUERY } from "./viewport";
 
@@ -35,7 +36,7 @@ const newTabLink = (className: string, label: string, href: string, children: No
   h("a", { className, attrs: { href, target: "_blank", rel: "noopener noreferrer" } }, [
     ...children,
     h("span", { text: label }),
-    h("span", { className: "sr-only", text: ` (${APP_TEXT.newTab})` }),
+    newTabNote(),
   ]);
 
 /** What the chat can do besides text. */
@@ -62,14 +63,12 @@ export const mountPanel = (
   const business = { lang: document.documentElement.lang, dir: "auto" };
   const whatsappLink = (className: string) =>
     settings.whatsappUrl
-      ? newTabLink(className, APP_TEXT.whatsapp, settings.whatsappUrl, [
-          icon(WHATSAPP_PATH, "0 0 24 24", "currentColor"),
-        ])
+      ? newTabLink(className, APP_TEXT.whatsapp, settings.whatsappUrl, [glyph(WHATSAPP_PATH)])
       : null;
   const present = (nodes: (HTMLElement | null)[]) => nodes.filter((node) => node !== null);
 
   // Header
-  const avatar = h("div", { className: "avatar" }, [icon(CHAT_PATH, "0 0 24 24", "currentColor")]);
+  const avatar = h("div", { className: "avatar" }, [glyph(CHAT_PATH)]);
   /** Not before the chat is opened: for a Visitor who comes back, the app is loaded on every page. */
   const showPicture = () => {
     if (!settings.avatarUrl || avatar.querySelector("img")) return;
@@ -77,8 +76,7 @@ export const mountPanel = (
     image.addEventListener("error", () => image.remove(), { once: true });
     avatar.append(image);
   };
-  const newChatItem = h("button", { className: "menu-item", attrs: { type: "button" }, text: APP_TEXT.newChat });
-  newChatItem.addEventListener("click", () => confirm.open());
+  const newChatItem = button("menu-item", APP_TEXT.newChat, () => confirm.open());
   const soundItem = h("button", { className: "menu-item", attrs: { type: "button", role: "menuitemcheckbox" } }, [
     h("span", { text: APP_TEXT.sound }),
     h("span", { className: "switch" }),
@@ -96,12 +94,7 @@ export const mountPanel = (
       settings.privacyUrl ? newTabLink("menu-item", APP_TEXT.privacy, settings.privacyUrl) : null,
     ]),
   );
-  const closeButton = h(
-    "button",
-    { className: "icon-button", attrs: { type: "button", "aria-label": APP_TEXT.close } },
-    [icon(CLOSE_PATH, "0 0 24 24", "currentColor")],
-  );
-  closeButton.addEventListener("click", () => frame.requestClose());
+  const closeButton = iconButton("icon-button", APP_TEXT.close, CLOSE_PATH, () => frame.requestClose());
   // No <header>: outside an article or section that is a landmark of the whole page
   const header = h("div", { className: "header" }, [
     avatar,
@@ -116,12 +109,13 @@ export const mountPanel = (
   ]);
   const privacy = settings.privacyUrl ? newTabLink("privacy", APP_TEXT.privacy, settings.privacyUrl) : null;
   const starters = settings.starters.map((label) => {
-    const button = h("button", { className: "starter", attrs: { type: "button", ...business }, text: label });
-    button.addEventListener("click", () => {
+    const starter = button("starter", label, () => {
       // A second tap while the first message is on its way would start with two
-      if (button.getAttribute("aria-disabled") !== "true") send(label);
+      if (starter.getAttribute("aria-disabled") !== "true") send(label);
     });
-    return button;
+    starter.lang = business.lang;
+    starter.dir = business.dir;
+    return starter;
   });
   const starterGroup = h(
     "div",
@@ -129,8 +123,7 @@ export const mountPanel = (
     starters,
   );
   const loading = h("p", { className: "loading-chat", text: APP_TEXT.loadingChat });
-  const older = h("button", { className: "text-button older", attrs: { type: "button" } });
-  older.addEventListener("click", () => conversation.loadOlder());
+  const older = button("text-button older", "", () => conversation.loadOlder());
   const actions = createActions(conversation);
   const reactions = createReactions({ actions, say });
   /** A picture, on the whole screen. */
@@ -191,10 +184,7 @@ export const mountPanel = (
     present([older, loading, welcome, privacy, starterGroup, log]),
   );
   const jumpText = h("span");
-  const jump = h("button", { className: "jump", attrs: { type: "button" } }, [
-    jumpText,
-    icon(DOWN_PATH, "0 0 24 24", "currentColor"),
-  ]);
+  const jump = h("button", { className: "jump", attrs: { type: "button" } }, [jumpText, glyph(DOWN_PATH)]);
   jump.addEventListener("click", () => {
     scroller.toNews();
     // The button goes away

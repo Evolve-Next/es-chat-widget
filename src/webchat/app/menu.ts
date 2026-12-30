@@ -1,6 +1,7 @@
-import { h, icon } from "../../core/dom";
+import { h } from "../../core/dom";
 import { MENU_PATH } from "../icons";
 import { APP_TEXT } from "../strings";
+import { iconButton } from "./ui";
 
 export interface Menu {
   /** The button and its menu. */
@@ -23,21 +24,12 @@ export const createMenu = (
     "with-icons",
     items.some((item) => item.querySelector("svg")),
   );
-  list.hidden = true;
-  const button = h(
-    "button",
-    {
-      className: "icon-button",
-      attrs: {
-        type: "button",
-        "aria-label": label,
-        "aria-haspopup": "menu",
-        "aria-expanded": "false",
-        "aria-controls": id,
-      },
-    },
-    [icon(path, "0 0 24 24", "currentColor")],
-  );
+  const button = iconButton("icon-button", label, path, () => {
+    set(list.hidden === true);
+    if (!list.hidden) focusItem(0);
+  });
+  button.setAttribute("aria-haspopup", "menu");
+  button.setAttribute("aria-controls", id);
   const visible = () => items.filter((item) => !item.hidden);
   for (const item of items) {
     if (!item.role) item.setAttribute("role", "menuitem");
@@ -48,15 +40,12 @@ export const createMenu = (
     list.hidden = !open;
     button.setAttribute("aria-expanded", String(open));
   };
+  set(false);
   const focusItem = (index: number) => {
     const shown = visible();
     shown[(index + shown.length) % shown.length]?.focus();
   };
 
-  button.addEventListener("click", () => {
-    set(list.hidden === true);
-    if (!list.hidden) focusItem(0);
-  });
   list.addEventListener("click", () => {
     // Unless the item has moved focus on, to its question
     const hasFocus = list.contains((list.getRootNode() as ShadowRoot).activeElement);

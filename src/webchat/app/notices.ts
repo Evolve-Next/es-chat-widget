@@ -4,6 +4,7 @@ import type { WebChatSettings } from "../settings";
 import { APP_TEXT } from "../strings";
 import { formatted } from "./format";
 import type { Status } from "./status";
+import { button } from "./ui";
 
 export interface Notices {
   /** Below the messages: what the Visitor has to know, or to decide. */
@@ -50,11 +51,6 @@ export const createNotices = (options: NoticesOptions): Notices => {
     return content !== null;
   };
   const paragraph = (text: string) => h("p", { text });
-  const button = (className: string, text: string, onClick: () => void) => {
-    const made = h("button", { className, attrs: { type: "button" }, text });
-    made.addEventListener("click", onClick);
-    return made;
-  };
 
   /** Ends "Checking…" of the button that was pressed. */
   let checked: (() => void) | null = null;

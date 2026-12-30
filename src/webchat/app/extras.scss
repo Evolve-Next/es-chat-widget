@@ -1,7 +1,7 @@
 // Files, voice notes, choices, dates, locations and reactions. Beside app.scss, with the same rules.
 @use "look" as *;
 
-$own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem, .zone, .choice-notice, .month, .problem span, .unsent p, .caption-label";
+$own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem, .zone, .choice-notice, .month, .problem span, .unsent p";
 
 #{$own-text} {
   unicode-bidi: plaintext;
@@ -175,12 +175,6 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   }
 
   // Inside, as the edge cuts what is outside: dark on light and light on dark
-  &:focus-visible {
-    outline: 3px solid #111827;
-    outline-offset: -4px;
-    box-shadow: inset 0 0 0 7px #fff;
-  }
-
   &:focus-visible::after {
     content: "";
     position: absolute;
@@ -288,7 +282,7 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   svg {
     width: 36px;
     height: 36px;
-    translate: 0 -10px;
+    transform: translateY(-10px);
   }
 }
 
@@ -309,9 +303,8 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   }
 }
 
-.option,
-.bubble a.option,
-.bubble p.option {
+// Twice, to win over the links and lines of a bubble
+.option.option {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -333,10 +326,6 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
     flex: none;
     width: 18px;
     height: 18px;
-  }
-
-  &[hidden] {
-    display: none;
   }
 
   @include focus-ring;
@@ -402,13 +391,12 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   // A face
   &::before {
     content: "";
-    width: 24px;
-    height: 24px;
+    width: 20px;
+    height: 20px;
     background: currentcolor;
     clip-path: path(
-      "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm-3.5-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm7 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM12 17.5a5.5 5.5 0 0 0 5.2-3.7H6.8a5.5 5.5 0 0 0 5.2 3.7Z"
+      "M10 1a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 16a7 7 0 1 1 0-14 7 7 0 0 1 0 14ZM6 7h2v2H6ZM12 7h2v2h-2ZM6 12h8a4 3 0 0 1-8 0Z"
     );
-    scale: 0.84;
   }
 
   &:hover,
@@ -424,9 +412,8 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
 }
 
 .emojis {
-  width: fit-content;
   max-width: 100%;
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   margin-block: 4px;
   padding: 2px;
@@ -546,10 +533,6 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   gap: 10px;
   padding: 12px 16px 8px;
 
-  &[hidden] {
-    display: none;
-  }
-
   > * {
     flex: none;
   }
@@ -638,10 +621,6 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   margin: 0;
   padding: 0;
   list-style: none;
-
-  &[hidden] {
-    display: none;
-  }
 }
 
 .refused li {
@@ -928,14 +907,14 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
     background: ButtonText;
   }
 
-  .option.chosen,
+  .option.option.chosen,
   .emoji[aria-pressed="true"] {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
   }
 
-  .option[aria-disabled="true"]:not(.chosen) {
+  .option.option[aria-disabled="true"]:not(.chosen) {
     border-color: GrayText;
     color: GrayText;
   }

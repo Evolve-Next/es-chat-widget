@@ -3,6 +3,7 @@ import type { ChatItem } from "../conversation";
 import { APP_TEXT } from "../strings";
 import type { ReactionControl, Reactions } from "./reactions";
 import type { Shown } from "./shown";
+import { button, momentText } from "./ui";
 
 export interface MessageList {
   /** The list itself. */
@@ -55,17 +56,10 @@ const sameMeta = (item: ChatItem, other: ChatItem) =>
 const when = (createdAt: string): HTMLElement | null => {
   const date = new Date(createdAt);
   if (Number.isNaN(date.getTime())) return null;
-  const isToday = date.toDateString() === new Date().toDateString();
-  const day: Intl.DateTimeFormatOptions = isToday ? {} : { day: "numeric", month: "short" };
-  const text = date.toLocaleString("en", { ...day, hour: "numeric", minute: "2-digit" });
-  return h("time", { attrs: { datetime: createdAt }, text });
+  return h("time", { attrs: { datetime: createdAt }, text: momentText(date.getTime()) });
 };
 
-const textButton = (label: string, onClick: () => void) => {
-  const button = h("button", { className: "text-button", attrs: { type: "button" }, text: label });
-  button.addEventListener("click", onClick);
-  return button;
-};
+const textButton = (label: string, onClick: () => void) => button("text-button", label, onClick);
 
 export const createMessageList = (options: MessageListOptions): MessageList => {
   const element = h("div", { className: "messages" });

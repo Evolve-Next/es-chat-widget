@@ -1,7 +1,8 @@
-import { h, icon } from "../../core/dom";
+import { h } from "../../core/dom";
 import { TEXT_LIMIT } from "../contract";
 import { SEND_PATH } from "../icons";
 import { APP_TEXT } from "../strings";
+import { glyph } from "./ui";
 
 export interface Composer {
   element: HTMLElement;
@@ -50,7 +51,7 @@ export const createComposer = ({ send, typing, say, above, before }: ComposerOpt
     },
   });
   const button = h("button", { className: "send", attrs: { type: "submit", "aria-label": APP_TEXT.send } }, [
-    icon(SEND_PATH, "0 0 24 24", "currentColor"),
+    glyph(SEND_PATH),
   ]);
   const hint = h("p", { className: "hint" });
   const counter = h("p", { className: "hint", attrs: { id: "counter" } });
