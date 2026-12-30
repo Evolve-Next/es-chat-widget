@@ -151,7 +151,7 @@ export const createPrompt = (first: ChatItem, content: PromptContent, options: P
     ],
     heard: [content.header, content.body, ...(isInline ? question.options.map(({ title }) => title) : [])]
       .filter(Boolean)
-      .join(". "),
+      .join("\n"),
     update(next) {
       item = next;
       draw();

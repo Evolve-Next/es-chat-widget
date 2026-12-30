@@ -273,6 +273,17 @@ describe("choices", () => {
     expect(find("textarea")).not.toBeNull();
   });
 
+  it("shows and says the header, and shows the footer", async () => {
+    const question: Question = { kind: "button", options: options("Pro") };
+    const conversation = active([received({ type: "text", text: "Hi!" })]);
+    const { all, said } = await mount(conversation);
+    const item = received(ask(question, { header: "Spring offer", footer: "Without tax" }));
+    conversation.set({ items: [...conversation.getState().items, item] });
+    await settle();
+    expect(all(".bubble p").map((line) => line.textContent)).toEqual(["Spring offer", "Which one?", "Without tax"]);
+    expect(said()).toContain("Acme Support: Spring offer\nWhich one?\nPro");
+  });
+
   it("a list opens over the chat, and closes when another tab has answered", async () => {
     const question: Question = {
       kind: "list",

@@ -187,6 +187,21 @@ test("a link button opens in a new tab, again and again, and tells nobody", asyn
   finish();
 });
 
+test("header and footer of a question and of a link, with HTML as text", async ({ page }) => {
+  const { api, received, finish } = await start(page);
+  const words = { header: { text: "Spring *offer* <b>1</b>" }, footer: { text: "Prices without tax" } };
+  for (const message of [...Object.values(PROMPTS), LINK]) {
+    api.say(api.lead, { ...message, interactive: { ...message.interactive, ...words } });
+  }
+  await expect(received).toHaveCount(5);
+  for (const bubble of await received.all()) {
+    await expect(bubble.locator(".prompt-header")).toHaveText("Spring offer <b>1</b>");
+    await expect(bubble.locator(".prompt-header strong")).toHaveText("offer");
+    await expect(bubble.locator(".prompt-footer")).toHaveText("Prices without tax");
+  }
+  finish();
+});
+
 test("reactions: add, replace and remove by keyboard, beside the one of the business", async ({ page }) => {
   const { api, host, message, finish } = await start(page);
   const theirs = api.say(api.lead, "Your order is on its way");
