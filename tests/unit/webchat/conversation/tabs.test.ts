@@ -89,6 +89,27 @@ describe("first messages at the same moment", () => {
 });
 
 describe("a tab beside the one that writes", () => {
+  it("a tab that slept does not send its first text into the next conversation, when another tab had sent it", async () => {
+    // Another business was here: until the API answers for its secret, the first text waits
+    const guest = await talking();
+    guest.close();
+    world.api.addBusiness(["wc_other"], [ORIGIN]);
+    const [sleeper, other] = [open({ widgetKey: "wc_other" }), open({ widgetKey: "wc_other" })];
+    world.isUp = false;
+    sleeper.chat.send("Only once");
+    await world.advance(100);
+    sleeper.suspend();
+    world.isUp = true;
+    await world.advance(120_000);
+    expect(other.texts).toEqual(["Only once"]);
+    world.api.end(world.api.leads[1]!, "CONVERSATION_EXPIRED");
+    await world.advance(1000);
+    sleeper.resume();
+    await world.advance(60_000);
+    expect(world.api.leads).toHaveLength(2);
+    expect(sleeper.state).toMatchObject({ phase: "welcome", items: [], ended: null });
+  });
+
   it("two tabs find a text of a third one that crashed at the same moment: one of them sends it", async () => {
     const [one, other] = await two();
     const third = open();

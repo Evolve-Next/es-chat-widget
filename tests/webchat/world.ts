@@ -95,7 +95,11 @@ export class World {
     this.storageLag = options.storageLag ?? 0;
   }
 
+  /** Hears of every change in the storage, for a trace. */
+  onWrite: (by: Tab, key: string, value: string | null) => void = () => {};
+
   write(by: Tab, key: string, value: string | null): void {
+    this.onWrite(by, key, value);
     if (this.storageLag) this.#writes.push({ key, before: this.storage.get(key) ?? null, at: this.clock.time, by });
     if (value === null) this.storage.delete(key);
     else this.storage.set(key, value);
@@ -178,6 +182,9 @@ export class Tab {
   /** Rises with each page load: what an older page still had under way reaches nobody. */
   #page = 0;
   #isSuspended = false;
+  get widgetKey(): string {
+    return this.#options.widgetKey ?? KEY;
+  }
   #waiting: (() => void)[] = [];
   #pageListeners = new Set<() => void>();
   #leaveListeners = new Set<() => void>();
