@@ -5,6 +5,7 @@
  * state and calls the actions; it needs to know nothing about secrets, tabs, retries, cursors or sockets.
  */
 import type { AvailabilityAnswer, Failure, Submission } from "../contract/visitor";
+import { OVER } from "../contract/visitor";
 import { visitorApi } from "../contract/visitor-api";
 import { backoff } from "./backoff";
 import type { Connection } from "./live";
@@ -101,6 +102,19 @@ export interface Conversation {
   loadOlder(): void;
   /** "Try again" of the unavailable message. */
   checkAvailability(): void;
+  /**
+   * For requests about files: the secret of the accepted conversation, or null. True at this moment, also when another
+   * tab reset or started one just now. A change is announced to the subscribers, without the secret. It belongs into the
+   * `Authorization` header and nowhere else.
+   */
+  secret(): string | null;
+  /**
+   * A request about files was refused. If that means that the conversation or Web chat is over, it ends here just as if
+   * the engine had been told, also while minimised. Anything else changes nothing.
+   *
+   * @param secret the one of that request: a late answer about an older conversation does not end this one
+   */
+  reportFailure(failure: Failure, secret: string): void;
   destroy(): void;
 }
 
@@ -168,6 +182,8 @@ export const createConversation = (options: ConversationOptions): Conversation =
   let isResetIncomplete = false;
   /** Identities under other widget keys were tried, and none is of this business. */
   let strangersTried = false;
+  /** Our word about the identity may not be the last one yet: nothing goes out under it. */
+  let isSettling = false;
   /** The API asked for patience with these until then. */
   let unreadNotBefore = 0;
   let availabilityNotBefore = 0;
@@ -209,7 +225,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       replaceSession();
       adoptOrphans();
     }
-    if (stored && !stopped) enter(stored);
+    if (stored && !stopped && !isSettling) enter(stored);
   }
 
   function enter(identity: Identity): void {
@@ -232,8 +248,10 @@ export const createConversation = (options: ConversationOptions): Conversation =
   /** Decides about the identity while no other tab does. Without locks: until all of them agree on the last word. */
   async function decide(task: () => void): Promise<void> {
     if (ports.exclusive) return ports.exclusive("es-webchat:identity", task);
+    isSettling = true;
     task();
     await life.sleep(SETTLE_MS);
+    isSettling = false;
   }
 
   /** The identity to send under: the stored one, else a new one that every tab agrees on. */
@@ -816,6 +834,17 @@ export const createConversation = (options: ConversationOptions): Conversation =
       applied([]);
     },
     checkAvailability,
+    secret() {
+      checkIdentity();
+      return !stopped && session.identity?.accepted ? session.identity.secret : null;
+    },
+    reportFailure(failure, secret) {
+      checkIdentity();
+      if (stopped || !OVER.has(failure.verdict)) return;
+      // The website or this version is refused as such. The others are about one conversation
+      const isAboutUs = session.identity?.secret === secret;
+      if (isAboutUs || failure.verdict === "hidden" || failure.verdict === "update") over(failure);
+    },
     destroy() {
       leave();
       for (const stop of stopWatching) stop?.();
