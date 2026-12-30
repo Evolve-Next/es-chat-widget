@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
-import { chat, embedCode, HOSTILE_CSS, html, openDocument, SITE, visit } from "./harness.ts";
+import { chat, earlyEmbed, embedCode, HOSTILE_CSS, html, openDocument, SITE, visit } from "./harness.ts";
 
 const expectWorkingChat = async (page: Page) => {
   const { host, launcher, dialog } = chat(page);
@@ -91,7 +91,7 @@ test.describe("React 18 that renders the whole document (Next.js App Router 13/1
   });
 
   for (const order of ["chat first", "React first"]) {
-    test(`hydrates from a deferred script, ${order}`, async ({ page }) => {
+    test(`hydrates from a deferred script, ${order}`, async ({ page, browserName }) => {
       const held = () => {
         let release = () => {};
         const promise = new Promise<void>((resolve) => (release = resolve));
@@ -121,7 +121,7 @@ test.describe("React 18 that renders the whole document (Next.js App Router 13/1
           contentType: "text/html",
           body:
             `<!DOCTYPE html><html lang="en"><head><title>Shop</title><script defer src="/react.production.min.js"></script>` +
-            `<script defer src="/react-dom.production.min.js"></script></head><body><div id="app"><h1>Shop</h1></div>${embedCode()}</body></html>`,
+            `<script defer src="/react-dom.production.min.js"></script></head><body><div id="app"><h1>Shop</h1></div>${earlyEmbed(browserName)}</body></html>`,
         }),
       );
       await page.goto(`${SITE}react`, { waitUntil: "commit" });
@@ -327,6 +327,12 @@ test.describe("a page that rebuilds its body", () => {
         next.innerHTML = "<main>x</main>";
         document.body.replaceWith(next);
         await new Promise((resolve) => setTimeout(resolve));
+        // The chat tells a pause by a message (page.ts), and a busy WebKit can run many timers before it delivers one
+        await new Promise((resolve) => {
+          const { port1, port2 } = new MessageChannel();
+          port1.onmessage = resolve;
+          port2.postMessage(null);
+        });
       }
       return { before, after: JSON.stringify(w.counts), chats: document.querySelectorAll("es-webchat").length };
     });
