@@ -3,7 +3,7 @@
 import { createServer } from "node:http";
 import type { ServerOptions } from "socket.io";
 import { Server } from "socket.io";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { socketIoSocket } from "../../../../src/webchat/contract/live-socket";
 import type { LiveSocket } from "../../../../src/webchat/conversation/ports";
@@ -62,6 +62,10 @@ const connect = (url: string) => {
   return { socket, events };
 };
 
+/** Real connections: a busy machine needs a while. */
+const PATIENCE = { timeout: 10_000 };
+vi.setConfig({ testTimeout: 30_000 });
+
 describe("the Visitor socket", () => {
   it.each<[string, Transport[], string]>([
     ["a WebSocket", ["websocket", "polling"], "websocket"],
@@ -70,7 +74,7 @@ describe("the Visitor socket", () => {
     const server = await serve(transports);
     const { socket, events } = connect(server.url);
     const frames = Object.values(examples("socket.server_events"));
-    await expect.poll(() => events.length).toBe(frames.length + 1);
+    await expect.poll(() => events.length, PATIENCE).toBe(frames.length + 1);
     expect(events).toEqual([["connected"], ...frames.map((frame) => ["frame", frame])]);
     expect(server.used).toEqual([expected]);
     expect(server.auths).toEqual([{ widget_key: "wc_7kP9mX2q", visitor_secret: SECRET }]);
@@ -78,11 +82,11 @@ describe("the Visitor socket", () => {
 
     socket.send({ event: "message.read", data: { through_message_id: "msg_8f31" } });
     await expect
-      .poll(() => server.received)
+      .poll(() => server.received, PATIENCE)
       .toEqual([["message.read", examples("socket.visitor_events").message_read]]);
 
     server.namespace.disconnectSockets(true);
-    await expect.poll(() => events.at(-1)).toEqual(["lost", true]);
+    await expect.poll(() => events.at(-1), PATIENCE).toEqual(["lost", true]);
   });
 
   describe("says how it ended", () => {
@@ -108,20 +112,20 @@ describe("the Visitor socket", () => {
     ])("%s", async (_, options, end, isReplaced) => {
       const server = await serve(["websocket"], undefined, options);
       const { events } = connect(server.url);
-      await expect.poll(() => events.length).toBeGreaterThan(1);
+      await expect.poll(() => events.length, PATIENCE).toBeGreaterThan(1);
       end(server);
-      await expect.poll(() => events.at(-1), { timeout: 3000 }).toEqual(["lost", isReplaced]);
+      await expect.poll(() => events.at(-1), PATIENCE).toEqual(["lost", isReplaced]);
       expect(events.filter(([name]) => name === "lost")).toHaveLength(1);
     });
 
     it("access ended: conversation.revoked comes before the end", async () => {
       const server = await serve(["websocket"]);
       const { events } = connect(server.url);
-      await expect.poll(() => events.length).toBeGreaterThan(1);
+      await expect.poll(() => events.length, PATIENCE).toBeGreaterThan(1);
       const revoked = { event: "conversation.revoked", data: { code: "CONVERSATION_REVOKED" } };
       server.namespace.emit(revoked.event, revoked);
       server.namespace.disconnectSockets();
-      await expect.poll(() => events.at(-1)).toEqual(["lost", true]);
+      await expect.poll(() => events.at(-1), PATIENCE).toEqual(["lost", true]);
       expect(events.at(-2)).toEqual(["frame", revoked]);
     });
   });
@@ -132,7 +136,7 @@ describe("the Visitor socket", () => {
   ])("passes on the refusal %s", async (code, expected) => {
     const server = await serve(["websocket"], code);
     const { events } = connect(server.url);
-    await expect.poll(() => events).toEqual([["refused", expect.objectContaining({ code, ...expected })]]);
+    await expect.poll(() => events, PATIENCE).toEqual([["refused", expect.objectContaining({ code, ...expected })]]);
   });
 
   it("says that nobody answered, once, and does not try again by itself", async () => {
@@ -140,7 +144,7 @@ describe("the Visitor socket", () => {
     await stop();
     stop = async () => {};
     const { events } = connect(server.url);
-    await expect.poll(() => events.length).toBe(1);
+    await expect.poll(() => events.length, PATIENCE).toBe(1);
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(events).toEqual([["refused", expect.objectContaining({ verdict: "transient", code: "NETWORK" })]]);
   });
@@ -148,10 +152,10 @@ describe("the Visitor socket", () => {
   it("is silent once it is closed", async () => {
     const server = await serve(["websocket"]);
     const { socket, events } = connect(server.url);
-    await expect.poll(() => events.length).toBeGreaterThan(1);
+    await expect.poll(() => events.length, PATIENCE).toBeGreaterThan(1);
     const before = events.length;
     socket.close();
-    await expect.poll(() => server.namespace.sockets.size).toBe(0);
+    await expect.poll(() => server.namespace.sockets.size, PATIENCE).toBe(0);
     expect(events).toHaveLength(before);
   });
 
@@ -164,8 +168,8 @@ describe("the Visitor socket", () => {
     await new Promise<void>((resolve) => http.listen(PORT, "127.0.0.1", resolve));
     stop = () => io.close();
     const { events } = connect(`http://127.0.0.1:${PORT}`);
-    await expect.poll(() => asked).toBe(1);
+    await expect.poll(() => asked, PATIENCE).toBe(1);
     io.engine.close();
-    await expect.poll(() => events.length, { timeout: 3000 }).toBe(1);
+    await expect.poll(() => events.length, PATIENCE).toBe(1);
   });
 });

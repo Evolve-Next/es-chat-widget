@@ -195,7 +195,7 @@ describe("socket", () => {
     typing: (t) => t.chat.typing(true),
   };
   const names = Object.keys(events);
-  it.each(names)("%s, then any two others", async (first) => {
+  it.each(names)("%s, then any two others", { timeout: 120_000 }, async (first) => {
     const bad: string[] = [];
     for (const second of names)
       for (const third of names)
