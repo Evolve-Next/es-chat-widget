@@ -404,7 +404,11 @@ test("the labels of the menu start at the same place, with and without an icon",
   const { menuButton, menu } = await startChat(page, network);
   await menuButton.click();
   const starts = await menu.evaluate((list) =>
-    [...list.querySelectorAll(".menu-item > span:first-of-type")].map((label) => label.getBoundingClientRect().x),
+    [...list.querySelectorAll(".menu-item")].map((item) => {
+      const range = document.createRange();
+      range.selectNodeContents(document.createTreeWalker(item, NodeFilter.SHOW_TEXT).nextNode()!);
+      return range.getBoundingClientRect().x;
+    }),
   );
   expect(starts).toHaveLength(4);
   expect(new Set(starts.map(Math.round)).size).toBe(1);
