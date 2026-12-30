@@ -2,6 +2,7 @@
 import { io } from "socket.io-client";
 
 import type { OpenSocket } from "../conversation/ports";
+import type { Failure } from "./visitor";
 import { NO_ANSWER, readFailure } from "./visitor";
 
 const status = (data: unknown): number => {
@@ -22,6 +23,11 @@ export const socketIoSocket =
       forceNew: true,
     });
     let wasConnected = false;
+    let wasRefused = false;
+    const refused = (failure: Failure) => {
+      if (!wasRefused) events.refused(failure);
+      wasRefused = true;
+    };
     socket.on("connect", () => {
       wasConnected = true;
       events.connected();
@@ -29,10 +35,12 @@ export const socketIoSocket =
     socket.on("connect_error", (error: Error & { data?: unknown }) => {
       // Without a code nobody refused: the API was not reached
       const code = status(error.data);
-      events.refused(code ? readFailure(code, error.data) : NO_ANSWER);
+      refused(code ? readFailure(code, error.data) : NO_ANSWER);
     });
     socket.on("disconnect", () => {
       if (wasConnected) events.lost();
+      // The transport was there, and broke before the namespace answered: `connect_error` does not come then
+      else refused(NO_ANSWER);
     });
     socket.onAny((_name: string, frame: unknown) => events.frame(frame));
     return {
