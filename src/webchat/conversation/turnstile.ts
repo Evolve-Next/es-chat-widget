@@ -55,6 +55,7 @@ export const turnstileChallenge =
   (document: Document): Challenge =>
   async (siteKey) => {
     const container = document.createElement("div");
+    let isOver = false;
     let remove = () => {};
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -62,6 +63,8 @@ export const turnstileChallenge =
         const fail = (reason: string) => () => reject(new Error(reason));
         timer = setTimeout(fail("Turnstile did not answer"), TIMEOUT_MS);
         const render = (turnstile: Turnstile) => {
+          // The script can come after the time limit. Then nobody would take away what it draws
+          if (isOver) return;
           // Cloudflare looks its element up in the document, so it cannot be in our shadow root
           document.body.append(container);
           const id = turnstile.render(container, {
@@ -85,6 +88,7 @@ export const turnstileChallenge =
         loadScript(document).then(render).catch(reject);
       });
     } finally {
+      isOver = true;
       clearTimeout(timer);
       remove();
       container.remove();

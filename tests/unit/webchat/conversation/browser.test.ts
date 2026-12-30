@@ -223,4 +223,16 @@ describe("Turnstile", () => {
     await vi.advanceTimersByTimeAsync(30_000);
     await expect(silent).resolves.toContain("did not answer");
   });
+
+  it("a script that arrives after the time limit puts nothing on the page", async () => {
+    vi.useFakeTimers();
+    const before = document.body.children.length;
+    const slow = turnstileChallenge(document)("site-key").catch((error: Error) => error.message);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await slow;
+    load();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(turnstile.render).not.toHaveBeenCalled();
+    expect(document.body.children).toHaveLength(before);
+  });
 });
