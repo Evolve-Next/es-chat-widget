@@ -42,7 +42,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 4096,
-      "description": "Lengths count Unicode code points, everywhere in this contract."
+      "description": "Lengths count Unicode code points, everywhere in this contract. A Visitor text of only spaces gets VALIDATION_FAILED."
     },
     "Caption": {
       "type": "string",
@@ -1376,7 +1376,8 @@
                   },
                   "minItems": 0,
                   "maxItems": 4,
-                  "uniqueItems": true
+                  "uniqueItems": true,
+                  "description": "Different also without regard to upper and lower case."
                 }
               }
             },
@@ -1790,7 +1791,8 @@
               "$ref": "#/$defs/PublicId"
             },
             "upload_url": {
-              "$ref": "#/$defs/HttpsUrl"
+              "$ref": "#/$defs/HttpsUrl",
+              "description": "HTTPS always. Only an API in development or test, without a bucket, gives `http://127.0.0.1:<port>/…`; a check against this schema then leaves this field out."
             },
             "method": {
               "const": "PUT"
@@ -2390,7 +2392,7 @@
       }
     },
     "SocketServerEvent": {
-      "description": "Socket.IO event name = `event`; its one argument is this whole object. Transient events have no sequence.",
+      "description": "Socket.IO event name = `event`; its one argument is this whole object. Transient events have no sequence. The end of a socket: after `conversation.revoked` access ended, do not connect again. \"io server disconnect\" without it: the place went to a newer tab (at most 5 sockets for each conversation) or a frame was over 16 KB; do not connect again by yourself, use GET /events, and connect when the Visitor comes back to this tab. A closed transport: a deploy or the network, reconnect with the waits of the live delivery decision. More than 20 events in 10 seconds from one socket are ignored without an answer.",
       "type": "object",
       "required": ["event", "data"],
       "properties": {
@@ -2659,7 +2661,7 @@
     },
     "SocketConnectError": {
       "type": "object",
-      "description": "The Socket.IO `connect_error`. Only SERVICE_UNAVAILABLE, or an error without `data.code`, may reconnect.",
+      "description": "The Socket.IO `connect_error`. Only SERVICE_UNAVAILABLE, or an error without `data.code`, may reconnect. SERVICE_UNAVAILABLE with `retry_after` can mean too many sockets for this address or business; HTTP goes on.",
       "required": ["message", "data"],
       "properties": {
         "message": {
@@ -3537,7 +3539,8 @@
               },
               "minItems": 0,
               "maxItems": 4,
-              "uniqueItems": true
+              "uniqueItems": true,
+              "description": "Different also without regard to upper and lower case."
             }
           }
         },
@@ -3709,7 +3712,8 @@
               },
               "minItems": 0,
               "maxItems": 4,
-              "uniqueItems": true
+              "uniqueItems": true,
+              "description": "Different also without regard to upper and lower case."
             }
           }
         },
@@ -4934,8 +4938,7 @@
       "required": ["id", "lead_id", "message_id", "sent_by", "platform", "status", "created_at"],
       "properties": {
         "id": {
-          "type": "integer",
-          "minimum": 1
+          "$ref": "#/$defs/MessageRowId"
         },
         "lead_id": {
           "type": "integer",
@@ -5308,8 +5311,7 @@
           "required": ["id", "lead_id", "message_id", "status", "created_at"],
           "properties": {
             "id": {
-              "type": "integer",
-              "minimum": 1
+              "$ref": "#/$defs/MessageRowId"
             },
             "lead_id": {
               "type": "integer",
@@ -5617,8 +5619,7 @@
                     "required": ["id"],
                     "properties": {
                       "id": {
-                        "type": "integer",
-                        "minimum": 1
+                        "$ref": "#/$defs/MessageRowId"
                       },
                       "status": {
                         "type": "string"
@@ -6694,6 +6695,12 @@
       "additionalProperties": {
         "type": ["integer", "array"]
       }
+    },
+    "MessageRowId": {
+      "type": ["integer", "string"],
+      "minimum": 1,
+      "pattern": "^[1-9][0-9]*$",
+      "description": "The internal ID of a message. Every channel sends it as text today (`\"9001\"`), because it is a 64-bit number. Compare IDs as text."
     }
   }
 }

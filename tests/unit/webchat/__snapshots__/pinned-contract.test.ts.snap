@@ -89,14 +89,14 @@ exports[`pinned contract > fixtures/invalid/inbox.acknowledgements.json: every c
     "/1 type null",
     " oneOf",
   ],
-  "success_with_status_200": [
-    "/1/status const",
+  "success_with_public_id_as_id": [
+    "/1/payload/id pattern",
     "/0 type object",
     "/1 type null",
     " oneOf",
   ],
-  "success_with_text_as_id": [
-    "/1/payload/id type integer",
+  "success_with_status_200": [
+    "/1/status const",
     "/0 type object",
     "/1 type null",
     " oneOf",
