@@ -1,5 +1,8 @@
 # Development guide: es-chat website widget
 
+Two products live here: the **WhatsApp widget**, which most of this page is about, and **Web chat**
+([below](#web-chat)). Terms: [GLOSSARY.md](../GLOSSARY.md).
+
 WhatsApp click-to-chat widget that businesses embed on their own websites. They configure it in the EasySocial app
 (**Integrations → Website Widget**, `app/src/Components/BusinessSettings/IntegrationDetail/WebsiteWidget`), copy the
 snippet, and visitors get a launcher that opens a chat card and hands off to `wa.me`.
@@ -18,21 +21,25 @@ snippet, and visitors get a launcher that opens a chat card and hands off to `wa
 
 ## Commands
 
-| Command                 | What it does                                                                                    |
-| ----------------------- | ----------------------------------------------------------------------------------------------- |
-| `npm run dev`           | Playground on http://localhost:5180: fixtures or a live token, every config field editable      |
-| `npm run storybook`     | Storybook on http://localhost:6006: every widget state, controls, a11y checks                   |
-| `npm run build`         | `dist/es.chat.{js,min.js,css,min.css}` for production (`api.easysocial.in`), no source maps     |
-| `npm run build:staging` | Same into `dist-staging/`, pointed at `stg-api.e-so.in`                                         |
-| `npm test`              | Unit tests (happy-dom) + the dist contract test if `dist/` exists                               |
-| `npm run check`         | typecheck + lint + format check + build + all tests (what CI runs)                              |
-| `npm run deploy`        | `check`, then `firebase deploy` of `dist/` to site `easysocial-chat` (project `app-easysocial`) |
+| Command                                | What it does                                                                                                                     |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                          | Playground on http://localhost:5180: fixtures or a live token, every config field editable                                       |
+| `npm run storybook`                    | Storybook on http://localhost:6006: every widget state, controls, a11y checks                                                    |
+| `npm run build`                        | `dist/es.chat.{js,min.js,css,min.css}` for production (`api.easysocial.in`), no source maps; `dist-webchat/`; both in `hosting/` |
+| `npm run build:staging`                | Same into `dist-staging/`, `dist-webchat-staging/` and `hosting-staging/`, pointed at `stg-api.e-so.in`                          |
+| `npm test`                             | Unit tests (happy-dom) + the dist contract tests if `dist/` and `hosting/` exist                                                 |
+| `npm run test:browser`                 | Web chat in real browsers on the built files; `-- --project=chromium`, `firefox` or `webkit` for one                             |
+| `npm run evidence:webchat -- <folder>` | Screenshots and videos of Web chat from the built files, for a pull request                                                      |
+| `npm run check`                        | typecheck + lint + format check + build + all tests (what CI runs)                                                               |
+| `npm run deploy`                       | `check`, then `firebase deploy` of `hosting/` to site `easysocial-chat` (project `app-easysocial`)                               |
 
 Dev pages (with `npm run dev` running):
 
 - `/` playground: switch config source, override any field, toggle nudge, open/close.
 - `/embed.html` loads the **built** `dist/es.chat.min.js` exactly like a customer page, against the dev server's mock
   API (`?fixture=left`, `?min=0`, `?nudge=3`).
+- `/webchat.html` runs Web chat from source with any sample settings; `?built=1` uses the built files, `?rtl=1` a
+  right-to-left page, `?whatsapp=1` puts the WhatsApp widget beside it.
 - `/compare.html` puts the pre-Vite widget (`reference/v0`) next to the new build for the same token.
 
 ## Layout
@@ -46,9 +53,11 @@ src/
   core/dom.ts         tiny element builders (text only, never innerHTML)
   styles/*.scss       es.chat.scss → es.chat.css / es.chat.min.css
   dev/                fixtures + playground (never shipped)
+  webchat/            Web chat, see below
 stories/              Storybook stories (inline mount + fixtures)
-tests/unit            mount / config / embed behaviour
-tests/dist            public file contract (4 files, no maps, classic script, size budget)
+tests/unit            mount / config / embed behaviour; webchat/ for Web chat
+tests/dist            public file contract (4 files, no maps, classic script, size budget); Web chat files and hosting/
+tests/browser         Web chat in real browsers (Playwright)
 reference/v0          the pre-Vite files as served on 2026-11-29, for compare.html
 ```
 
@@ -104,3 +113,42 @@ stylesheet arrived after the API reply (cold cache, slow CDN). If the stylesheet
   `<body>`.
 
 Storybook's controls map onto `WidgetConfig` fields, the same ones the app's settings form saves.
+
+## Web chat
+
+A chat on the customer's own website ([ADR 0002](adr/0002-web-chat-is-a-separate-script.md)). Ships disabled: it shows
+nothing unless the API says `enabled`.
+
+```html
+<script src="https://cdn.easysocial.in/webchat/v1/chat.js" data-widget-key="wc_…" async></script>
+<!-- white-label partners: https://cdn.msgmaker.in/webchat/v1/chat.js -->
+```
+
+`data-api` overrides the API origin, as for the widget.
+
+```
+src/webchat/
+  contract/           the ONLY place that knows the API's paths, headers, envelope and field names; sample payloads
+  loader/             → chat.js: embed tag, settings source and retries, host element, launcher, place beside the widget
+  app/                → app.js: panel, menu, composer, text formatting, phone keyboard
+  app-interface.ts    what the two files know about each other
+  settings.ts         settings as the chat uses them, and their defaults
+  dev/                script of /webchat.html (never shipped)
+```
+
+- **Order of events**: the loader asks for the settings (404, 403 and other 4xx: hidden at once; network errors, 408, 429
+  and 5xx: five quiet retries, then hidden), draws the launcher, and imports `app.js` on the first click. The app gets
+  the settings exactly as the API sent them and reads them with its own contract code.
+- **Sending**: `mountPanel` takes `ChatActions`. Until the conversation API is connected every text is refused, and the
+  chat shows the unavailable state and keeps the draft.
+- **Nothing is stored** in the browser, and nothing but the settings, `app.js` and the business's picture is requested,
+  before the first message.
+- **Styles** are `loader.scss` and `app.scss`, inlined as text into the scripts. px only, logical properties for
+  right-to-left. `PHONE_QUERY` in `viewport.ts` and `$phone` in `app.scss` must match.
+
+### Browser tests
+
+`npm run build`, `npx playwright install chromium firefox` once, then `npm run test:browser`. `tests/browser/harness.ts`
+answers every request, so pages run as `https://shop.example.com` with the real CDN and API addresses and nothing touches
+the network. CI runs them in Chromium, Firefox and Playwright WebKit (`browser` job in `ci.yml`). Playwright WebKit is not
+Safari: check Safari and a real phone keyboard by hand before a release.

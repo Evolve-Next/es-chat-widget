@@ -1,0 +1,35 @@
+# 2. Web chat is a separate script, built and tested beside the WhatsApp widget
+
+Date: 2026-12-30 · Status: accepted
+
+## Context
+
+Web chat is a chat on the customer's own website, not a button that opens WhatsApp. The WhatsApp widget is live on
+customer sites with a fixed contract ([ADR 0001](0001-keep-v0-public-contract.md)): four files, `.es-*` classes that
+customers restyle, no Shadow DOM. `dist/` may hold only those four files. Web chat must not change them, must not slow a
+page down, and must not break one, also when our API is down.
+
+## Decision
+
+- **Its own address and folder.** `https://<cdn>/webchat/v1/chat.js`, from `src/webchat/`, built into `dist-webchat/`. A
+  last build step puts `dist/` and `dist-webchat/` together in `hosting/`, which is what Firebase publishes. The path
+  never matches `es.chat`, by which the WhatsApp script finds itself.
+- **Two files.** `chat.js`, the loader, is what every page pays for: it reads the settings and draws the launcher.
+  `app.js`, the chat, is imported when a Visitor opens it. Both names are fixed, because a deploy removes files that are
+  not in it and a cached loader would then ask for a chunk that is gone. The loader asks for `app.js?v=<hash>`.
+- **One small interface between them** (`app-interface.ts`), because browsers cache each file for an hour and can pair two
+  releases. `app.js` is an ES module, so handing over needs no global. The only global is `ESWebChat`, the guard against
+  double embeds.
+- **Isolation.** One `<es-webchat>` element beside `<body>`, with inline `!important` styles, and everything else in its
+  shadow root. Key events from inside the chat are stopped before the page's own shortcuts see them.
+- **Web chat makes room.** It reads the WhatsApp widget's public classes and moves above its launcher, or steps aside while
+  its chat box is open. The WhatsApp widget knows nothing about Web chat.
+
+## Consequences
+
+- Customers cannot restyle Web chat with CSS. That is intended: settings hold what a business may change.
+- A page listener on `window`, in the capture phase, added before the loader ran, still sees keys typed in the chat.
+  Nothing a script can do prevents that.
+- `import()` rules out browsers from before 2019. There the loader fails to parse and the page goes on without Web chat.
+- `tests/dist/webchat.test.ts` guards the files, `tests/browser/` the behaviour on hostile pages.
+- A breaking change needs `/webchat/v2/`.

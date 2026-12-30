@@ -1,6 +1,11 @@
 # Glossary
 
-**Widget**: the chat launcher + chat box a business embeds on its website. One per business.
+This repository holds two products. "Widget" always means the first.
+
+## WhatsApp widget
+
+**Widget**: the chat launcher + chat box a business embeds on its website, which opens WhatsApp. One per business. In
+the app and in documents about both products: "WhatsApp widget".
 
 **Widget token**: UUID identifying a business's widget (`whatsapp_widgets.token`). Public: it sits in the embed snippet.
 
@@ -30,3 +35,38 @@ and the time the visitor opened the chat.
 **Orientation**: which bottom corner the widget sits in, `left` or `right`.
 
 **Inline mode**: mounting into a host element instead of the viewport (Storybook, a future app preview).
+
+## Web chat
+
+**Web chat**: the channel where people chat with a business on the business's own website, without WhatsApp. A separate
+script from the Widget; both can be on one page.
+
+**Visitor**: a person on the website who has not written yet. The first message or starter makes them a **Lead**.
+
+**Widget key**: the public `data-widget-key` in the Web chat embed code. It selects the settings and gives no access to
+any conversation. Not the Widget token.
+
+**Loader** (`webchat/v1/chat.js`): the small script a business embeds. Reads the public settings, draws the launcher, and
+loads the app when the Visitor opens the chat.
+
+**App** (`webchat/v1/app.js`): everything inside the open chat.
+
+**Frame**: what the loader gives the app to draw in (`WebChatFrame`), and so the interface between the two.
+
+**Public settings** (`WebChatSettings`): name, colours, side, welcome message, starters, links and texts of one
+business's Web chat. The **settings source** (`SettingsSource`) loads them: from the API, or from fixtures.
+
+**Launcher**: the round button that opens the chat. Same word as for the Widget; each product has its own.
+
+**Panel**: the open chat: header, menu, conversation, composer, attribution. Fills the screen on a phone.
+
+**Welcome message**: the business's first text in an empty conversation. Supports WhatsApp-style formatting.
+
+**Starter**: one of up to four buttons under the welcome message. Choosing it sends its label as a text.
+
+**Composer**: the message field and its send button.
+
+**Unavailable state**: shown when a text was refused: the business's own text and, if enabled, "Continue on WhatsApp". The
+refused text stays in the composer.
+
+**Attribution**: the "Powered by" line: EasySocial, or the partner's brand. No line for a partner without a brand name.
