@@ -222,8 +222,8 @@ src/webchat/
   chat for `app.js`, the business's picture, and GET /availability without a secret. `loading.spec.ts` guards it.
 - **Sound**: made with Web Audio, no file. `es-webchat-muted` in `localStorage` says that the Visitor switched it off; it
   can only be there after a first message, and outlives a reset.
-- **Styles** are `loader.scss` and `app.scss`, inlined as text into the scripts. px only, logical properties for
-  right-to-left. `PHONE_QUERY` in `viewport.ts` and `$phone` in `app.scss` must match.
+- **Styles** are `loader.scss`, `app.scss` and `extras.scss`, inlined as text into the scripts. px only, logical properties for
+  right-to-left. `PHONE_QUERY` in `viewport.ts` and `$phone` in `_look.scss` must match.
 
 ### Browser tests
 

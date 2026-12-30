@@ -11,11 +11,9 @@ import type { WebChatSettings } from "../settings";
 import { DEFAULT_SETTINGS } from "../settings";
 import { APP_TEXT } from "../strings";
 import { createAnnouncer } from "./announcer";
-import styles from "./app.scss?inline";
 import { createComposer, isComposing } from "./composer";
 import { createConfirm } from "./confirm";
 import { createContent } from "./content";
-import extraStyles from "./extras.scss?inline";
 import { formatted } from "./format";
 import { createMenu } from "./menu";
 import { createMessageList } from "./messages";
@@ -27,6 +25,7 @@ import { createScroller } from "./scroller";
 import type { Sound } from "./sound";
 import type { Status } from "./status";
 import { statusOf } from "./status";
+import styles from "./styles.scss?inline";
 import { createTools } from "./tools";
 import { button, glyph, iconButton, newTabNote } from "./ui";
 import { createUploadList } from "./upload-list";
@@ -299,8 +298,7 @@ export const mountPanel = (
     reactions.clicked(event);
   });
 
-  // In one piece: an older loader may keep only the last sheet
-  frame.addStyles(styles + extraStyles);
+  frame.addStyles(styles);
   // The colours of the business
   for (const name of ["--primary", "--on-primary", "--accent"]) {
     viewer.element.style.setProperty(name, panel.style.getPropertyValue(name));

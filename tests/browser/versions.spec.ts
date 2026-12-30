@@ -168,6 +168,8 @@ for (const [name, isMinimised] of [
       .poll(
         async () => {
           await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+          // Open, the refused socket can be the first to say it, and then nothing is asked any more
+          if (!isMinimised && !(await dialog.isVisible())) return true;
           return api.requests.slice(count).some(({ status }) => status === 403);
         },
         { timeout: 15_000 },

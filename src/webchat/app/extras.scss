@@ -454,10 +454,6 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
 .uploads {
   display: grid;
   gap: 10px;
-
-  .messages:empty {
-    display: none;
-  }
 }
 
 .progress {
