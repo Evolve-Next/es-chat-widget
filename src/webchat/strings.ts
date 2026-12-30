@@ -43,6 +43,8 @@ export const APP_TEXT = {
   newMessages: (count: number) => (count === 1 ? "1 new message" : `${count} new messages`),
   older: "Show earlier messages",
   loadingOlder: "Loading earlier messages…",
+  olderLoaded: "Earlier messages loaded",
+  olderFailed: "Earlier messages could not be loaded. Try again",
   loadingChat: "Loading your chat…",
   // Decided text (#2814, item 19)
   unknown: "This message cannot be displayed. Please refresh the chat.",

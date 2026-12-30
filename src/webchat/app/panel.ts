@@ -252,10 +252,29 @@ export const mountPanel = (
 
   const news = createNews({ businessName: settings.name, list, say: announcer.say });
 
+  /** While older messages load: the first message so far. */
+  let firstBefore: string | null = null;
+  let hasOlderFailed = false;
+  const drawOlder = ({ items, hasOlder, isLoadingOlder }: ConversationState) => {
+    const first = items[0]?.key ?? null;
+    if (isLoadingOlder && !firstBefore) {
+      hasOlderFailed = false;
+      announcer.say(APP_TEXT.loadingOlder);
+      firstBefore = first;
+    } else if (!isLoadingOlder && firstBefore) {
+      hasOlderFailed = hasOlder && first === firstBefore;
+      // Without any, another conversation is here by now
+      if (first) announcer.say(hasOlderFailed ? APP_TEXT.olderFailed : APP_TEXT.olderLoaded);
+      firstBefore = null;
+    }
+    older.hidden = !hasOlder;
+    older.textContent = isLoadingOlder ? APP_TEXT.loadingOlder : hasOlderFailed ? APP_TEXT.olderFailed : APP_TEXT.older;
+  };
+
   /** The welcome is the first message: it shows when nothing older is missing above it. */
   let isIntroShown = false;
   const drawConversation = (state: ConversationState, status: Status | null) => {
-    const { phase, items, hasOlder, isLoadingOlder } = state;
+    const { phase, items, hasOlder } = state;
     if (phase !== "loading") isIntroShown = !hasOlder;
     welcome.hidden = !isIntroShown;
     if (privacy) privacy.hidden = !isIntroShown;
@@ -263,8 +282,7 @@ export const mountPanel = (
     const isStarting = items.some(({ status }) => status === "sending");
     for (const button of starters) button.setAttribute("aria-disabled", String(isStarting));
     loading.hidden = phase !== "loading" || items.length > 0;
-    older.hidden = !hasOlder;
-    older.textContent = isLoadingOlder ? APP_TEXT.loadingOlder : APP_TEXT.older;
+    drawOlder(state);
     list.update(items, phase !== "outdated");
     typing.hidden = !state.businessTyping;
     return { mustSee: notices.update(state, status) };
@@ -311,7 +329,9 @@ export const mountPanel = (
     if (!menu.hasItems()) menu.element.remove();
     else if (!menu.element.isConnected) closeButton.before(menu.element);
     news.update(state);
-    if (focus && panel.contains(focus) && focus.closest("[hidden]")) focusHome();
+    // The last older messages are here: they are what the Visitor went for
+    if (focus === older && older.hidden) view.focus({ preventScroll: true });
+    else if (focus && panel.contains(focus) && focus.closest("[hidden]")) focusHome();
     else if (focus && !focus.isConnected) focusHome();
   };
   // Several changes often come at once
@@ -356,6 +376,8 @@ export const mountPanel = (
       menu.close();
       confirm.close();
       isOpen = false;
+      // Loading older messages ends here, and that is no failure
+      firstBefore = null;
       panel.hidden = true;
       conversation.minimise();
     },

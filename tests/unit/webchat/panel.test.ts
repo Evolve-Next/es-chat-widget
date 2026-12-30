@@ -438,6 +438,39 @@ describe("what a screen reader hears", () => {
     expect(said()).toHaveLength(1);
   });
 
+  it("an answer that is here before the first history: the chat started in front of the Visitor", async () => {
+    const { conversation, said } = await show({});
+    const hello = sampleItem("visitor", "Hello", { status: "sending" });
+    conversation.set({ items: [hello] });
+    await settle();
+    conversation.set({ phase: "loading", items: [{ ...hello, status: "sent" }] });
+    await settle();
+    conversation.set({ phase: "active", items: [{ ...hello, status: "sent" }, message("Automatic answer")] });
+    await settle();
+    expect(said()).toEqual(["Message sent", "Acme Support: Automatic answer"]);
+  });
+
+  it("that earlier messages load, and whether they came", async () => {
+    const items = [message("New")];
+    const { conversation, said, button, find } = await show({ phase: "active", items, hasOlder: true });
+    conversation.set({ isLoadingOlder: true });
+    await settle();
+    conversation.set({ isLoadingOlder: false });
+    await settle();
+    expect(button("Earlier messages could not be loaded. Try again")).toBeDefined();
+    conversation.set({ isLoadingOlder: true });
+    await settle();
+    conversation.set({ isLoadingOlder: false, hasOlder: false, items: [message("Old"), ...items] });
+    await settle();
+    expect(find(".older")!.hidden).toBe(true);
+    expect(said()).toEqual([
+      "Loading earlier messages…",
+      "Earlier messages could not be loaded. Try again",
+      "Loading earlier messages…",
+      "Earlier messages loaded",
+    ]);
+  });
+
   it("only the number when many arrive at once", async () => {
     const first = message("Hi");
     const { conversation, said } = await show({ phase: "active", items: [first] });
@@ -469,6 +502,16 @@ describe("what a screen reader hears", () => {
     conversation.set({ isOnline: true });
     await settle();
     expect(said()).toEqual(["You are offline. Messages go out when you are back.", "Connected again"]);
+  });
+
+  it("not that it is connected again while it only tries to", async () => {
+    const { conversation, said } = await show({ phase: "active", connection: "reconnecting" });
+    conversation.set({ connection: "connecting" });
+    await settle();
+    expect(said()).toEqual(["Reconnecting…"]);
+    conversation.set({ connection: "polling" });
+    await settle();
+    expect(said()).toEqual(["Reconnecting…", "Connected again"]);
   });
 });
 

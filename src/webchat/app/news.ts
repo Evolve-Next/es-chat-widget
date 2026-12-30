@@ -7,7 +7,7 @@ const READ_OUT = 2;
 
 /**
  * Reads out what is new in an open chat: each new message of the business once, and what became of the Visitor's own.
- * Not a history that was loaded, and neither "Delivered" nor "Read", which can come for every message.
+ * Not the history of a chat that was there already, and neither "Delivered" nor "Read", which can come for every message.
  */
 export const createNews = (options: { businessName: string; list: MessageList; say(text: string): void }) => {
   const { businessName, list, say } = options;
@@ -18,10 +18,20 @@ export const createNews = (options: { businessName: string; list: MessageList; s
 
   return {
     update({ phase, items }: ConversationState) {
+      const results = new Set<string>();
+      for (const { key, status, failure } of items) {
+        if (status === "sending") sending.add(key);
+        else if (sending.delete(key)) {
+          results.add(status === "failed" ? (APP_TEXT.failures[failure!] ?? APP_TEXT.status.failed) : APP_TEXT.sentNow);
+        }
+      }
+      results.forEach(say);
+
       const received = items.filter(({ sender }) => sender === "business");
       const last = received[received.length - 1]?.key ?? null;
       if (phase === "welcome") {
-        isFollowing = false;
+        // What comes next started here: all of it is new, also when the answer is faster than the first history
+        isFollowing = true;
         newest = null;
       } else if (phase === "active") {
         const known = received.findIndex(({ key }) => key === newest);
@@ -36,15 +46,6 @@ export const createNews = (options: { businessName: string; list: MessageList; s
         isFollowing = true;
         newest = last;
       }
-
-      const results = new Set<string>();
-      for (const { key, status, failure } of items) {
-        if (status === "sending") sending.add(key);
-        else if (sending.delete(key)) {
-          results.add(status === "failed" ? (APP_TEXT.failures[failure!] ?? APP_TEXT.status.failed) : APP_TEXT.sentNow);
-        }
-      }
-      results.forEach(say);
     },
   };
 };
