@@ -123,3 +123,18 @@ test("HTML in business text shows as text", async ({ page }) => {
   await expect(host.locator(".bubble a")).toHaveCount(0);
   expect(dialogs).toBe(0);
 });
+
+test("is not printed on the customer's page, closed or open", async ({ page }) => {
+  await visit(page, { whatsapp: "left" });
+  const { launcher, dialog } = chat(page);
+  await expect(launcher).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(launcher).toBeHidden({ timeout: 1000 });
+  await page.emulateMedia({ media: "screen" });
+  await launcher.click();
+  await expect(dialog).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(dialog).toBeHidden({ timeout: 1000 });
+  // The live widget prints as it always has
+  await expect(page.locator(".es-chat-iconButton")).toBeVisible();
+});
