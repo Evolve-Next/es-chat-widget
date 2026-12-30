@@ -1,9 +1,8 @@
 /** A tab with files and a microphone, on top of the tabs of `world.ts`. */
 import type { Features } from "../../src/webchat/contract/features";
-import { Store } from "../../src/webchat/conversation/store";
 import type { Media } from "../../src/webchat/media";
 import { createMedia } from "../../src/webchat/media";
-import type { Chat, MediaPorts, PutRequest, RecorderEvents } from "../../src/webchat/media/ports";
+import type { MediaPorts, PutRequest, RecorderEvents } from "../../src/webchat/media/ports";
 import type { ApiAnswer, FakeLead } from "./fake-api";
 import { routeOf } from "./fake-api";
 import type { Tab, TabOptions, World } from "./world";
@@ -94,6 +93,11 @@ export class MediaTab {
   mostPuts = 0;
   /** A transfer that makes no progress. */
   stalls = false;
+  /** As `stalls`, after this many quarters of the file. */
+  stallsAfter: number | null = null;
+  /** Requests that outlive the page. */
+  keptAlive: string[] = [];
+  #leaveListeners = new Set<() => void>();
   #world: World;
   #made = 0;
 
@@ -104,29 +108,10 @@ export class MediaTab {
     this.media = createMedia({
       apiBase: "https://api.easysocial.in",
       widgetKey: KEY,
-      chat: this.chat(),
+      chat: this.tab.chat,
       features: { uploads: true, voice: true, location: true, ...options.features },
       ports: this.#ports(),
     });
-  }
-
-  /** What the engine has to give, made from what it stores. */
-  chat(): Chat {
-    const { chat } = this.tab;
-    const shared = {
-      get: (key: string) => this.#world.storage.get(key) ?? null,
-      set: () => {},
-      remove: () => {},
-      keys: () => [...this.#world.storage.keys()],
-      onChange: () => () => {},
-    };
-    return {
-      ...chat,
-      secret: () => {
-        const identity = new Store(shared, KEY).identity();
-        return identity?.accepted ? identity.secret : null;
-      },
-    };
   }
 
   /** Opens the chat and gets a first text accepted. */
@@ -135,6 +120,11 @@ export class MediaTab {
     this.tab.chat.send(text);
     await this.#world.advance(1000);
     return this.#world.api.lead;
+  }
+
+  /** The page goes away, or into the browser's back/forward cache. */
+  leave(): void {
+    for (const listener of [...this.#leaveListeners]) listener();
   }
 
   get uploads() {
@@ -154,6 +144,12 @@ export class MediaTab {
       },
       fetch: (input, init) => this.#fetch(String(input), init ?? {}),
       put: (request) => this.#put(request),
+      page: {
+        onLeave: (listener) => {
+          this.#leaveListeners.add(listener);
+          return () => void this.#leaveListeners.delete(listener);
+        },
+      },
       voice: this.voice.port,
       urls: {
         create: (content) => {
@@ -172,6 +168,9 @@ export class MediaTab {
     const world = this.#world;
     const { pathname, search } = new URL(address);
     const method = init.method ?? "GET";
+    if (init.credentials !== "omit") world.api.violations.push(`${address}: cookies`);
+    if (init.cache !== "no-store") world.api.violations.push(`${address}: may be cached`);
+    if (init.keepalive) this.keptAlive.push(routeOf({ method, path: pathname }));
     const fault = world.takeFault(routeOf({ method, path: pathname }));
     const headers = Object.fromEntries(
       Object.entries(init.headers as Record<string, string>).map(([name, value]) => [name.toLowerCase(), value]),
@@ -196,6 +195,7 @@ export class MediaTab {
     const status = await new Promise<number>((resolve) => {
       signal.addEventListener("abort", () => resolve(0));
       const step = (part: number) => {
+        if (part - 1 === this.stallsAfter) return;
         world.clock.after(world.latency(), () => {
           if (signal.aborted) return;
           if (!this.tab.online || (fault === "request" && part === 3)) return resolve(0);

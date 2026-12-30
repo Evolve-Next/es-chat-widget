@@ -112,4 +112,18 @@ describe("the Visitor socket", () => {
     await expect.poll(() => server.namespace.sockets.size).toBe(0);
     expect(events).toHaveLength(before);
   });
+
+  it("the connection breaks before the namespace answered: says so (L19)", async () => {
+    const http = createServer();
+    const io = new Server(http, { path: "/socket.io", transports: ["websocket"], cors: { origin: "*" } });
+    let asked = 0;
+    // An API that is too busy to look the credential up, and is then stopped
+    io.of("/webchat").use(() => void asked++);
+    await new Promise<void>((resolve) => http.listen(PORT, "127.0.0.1", resolve));
+    stop = () => io.close();
+    const { events } = connect(`http://127.0.0.1:${PORT}`);
+    await expect.poll(() => asked).toBe(1);
+    io.engine.close();
+    await expect.poll(() => events.length, { timeout: 3000 }).toBe(1);
+  });
 });

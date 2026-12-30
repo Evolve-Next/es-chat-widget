@@ -170,7 +170,7 @@ src/webchat/
   everything that waits when a conversation or an open chat ends. A `message.*` event applies only right behind the one
   before it; a gap is filled with GET /events first.
 - **Files and voice notes**: `createMedia` (`media/index.ts`) gives `uploads`, `voice` and `files`. It builds on the engine
-  and needs one thing that the engine does not give out yet: `secret()` (`media/ports.ts`, `Chat`). Everything belongs to a
+  and its `secret()`. Everything belongs to a
   `Session`, one conversation: when the secret changes, transfers, recording and `blob:` addresses end at once. A file holds
   one of the two places from its grant until the API checks it, and one that failed gives its reservation back, because the
   API counts reservations too. What the API sends is only shown inline when it is a picture, a video or a sound: a `blob:`
@@ -180,12 +180,21 @@ src/webchat/
 - **A website with a Content-Security-Policy** has to allow the API and the storage in `connect-src`, and `blob:` in
   `img-src` and `media-src`.
 - **What the engine stores** (`localStorage`, from the first send on, keys `es-webchat:…`): the secret, texts without an
-  acknowledgement, the unread count and read position, and after a reset the old secret until the API revoked it.
+  acknowledgement, the unread count and read position, and after a reset the old secret until the API revoked it. Each
+  entry says whose it is: the `scope` of the settings (`readScope`, passed as `ConversationOptions.scope`), or without one
+  the widget key. A secret of another scope is never sent. Without scopes a secret of another key is tried once with GET
+  /conversation. What was stored before the API sent a scope gets it when the chat starts.
+- **A text that disappears from the storage** was finished by another tab, whose storage event says so, or the website
+  cleared the storage: then the Visitor gets it back in `ended`. A tab renews its lease on the texts it sends, and takes
+  over those of a tab that is gone.
+- **For files and voice notes**: `secret()` is the secret for their requests, and `reportFailure(failure, secret)` takes
+  their refusals: one that means the conversation or Web chat is over ends it.
 - **Its tests** (`tests/unit/webchat/conversation/`) run tabs with a simulated clock, storage and network
   (`tests/webchat/world.ts`) against an API in memory (`tests/webchat/fake-api.ts`), which checks every request, frame and
   answer against the pinned contract and knows neither fetch nor Socket.IO, so other tests can use it. `interleavings`
-  runs random orders of events: `WEBCHAT_SEED=<n>` repeats one, `WEBCHAT_SEEDS=<count>` runs more. `media/` has the same for
-  files, with `tests/webchat/media-world.ts` (microphone, storage, `blob:` addresses) and `fake-files.ts` (the API's side).
+  runs random orders of events: on a quiet website and on one that clears and fills the storage: `WEBCHAT_SEED=<n>` repeats
+  one, `WEBCHAT_SEEDS=<count>` runs more. `media/` has the same for files, with
+  `tests/webchat/media-world.ts` (microphone, storage, `blob:` addresses) and `fake-files.ts` (the API's side).
 - **Nothing is stored** in the browser, and nothing but the settings, `app.js` and the business's picture is requested,
   before the first message.
 - **Styles** are `loader.scss` and `app.scss`, inlined as text into the scripts. px only, logical properties for

@@ -1,10 +1,11 @@
 import type { AvailabilityAnswer, ConversationAnswer, Failure, VisitorFrame } from "../contract/visitor";
-import { readFrame } from "../contract/visitor";
+import { OVER, readFrame } from "../contract/visitor";
 import type { VisitorApi } from "../contract/visitor-api";
 import { backoff } from "./backoff";
 import type { Change } from "./message";
 import type { LiveSocket, Ports } from "./ports";
 import type { Scope } from "./scope";
+import { Pause } from "./scope";
 import type { Stream } from "./stream";
 
 /**
@@ -29,11 +30,11 @@ const NOTICE_MS = 3000;
 const HEARTBEAT_MS = 30_000;
 /** The API follows an accepted connection with `conversation.ready`. */
 const READY_TIMEOUT_MS = 20_000;
+/** A connection that lived this long counts as a success: the next one that breaks is replaced quickly again. */
+const HELD_MS = 30_000;
 const TYPING_REFRESH_MS = 3000;
 const TYPING_IDLE_MS = 5000;
 const TYPING_EXPIRES_MS = 8000;
-
-const TERMINAL = new Set(["expired", "revoked", "credential", "hidden", "update"]);
 
 /**
  * Keeps an open chat up to date, from open to minimise: GET /conversation, the history, the events after it, then live
@@ -54,13 +55,19 @@ export class Live {
   /** Ask for events even if we heard of none: at the start, and when polling. */
   private _ask = true;
   private _syncing = false;
-  private _wakeSync: (() => void) | null = null;
+  private _retry: Pause;
+  /** Until the page is online or seen again. */
+  private _page: Pause;
+  private _wasOnline: boolean;
 
   private _socket: LiveSocket | null = null;
   /** The API said `conversation.ready` on this socket. */
   private _isReady = false;
   private _socketFailures = 0;
-  private _cancelReconnect = () => {};
+  private _cancelReconnect: (() => void) | null = null;
+  /** The API asked for patience until then. */
+  private _notBefore = 0;
+  private _cancelHeld = () => {};
   private _pollPlanned = false;
   private _cancelPoll = () => {};
   private _cancelNotice = () => {};
@@ -89,6 +96,9 @@ export class Live {
     this._stream = options.stream;
     this._scope = options.scope;
     this._host = options.host;
+    this._retry = new Pause(this._scope);
+    this._page = new Pause(this._scope);
+    this._wasOnline = this._ports.page.state().online;
     this._scope.onClose(() => {
       this.typing(false);
       this._socket?.close();
@@ -101,16 +111,23 @@ export class Live {
     void this._sync();
   }
 
-  /** The page became visible or hidden, went online or offline. */
+  /**
+   * The page became visible or hidden, went online or offline. Only a connection that returned ends the wait before a
+   * retry: somebody who looks away and back would ask more often than the API can bear.
+   */
   pageChanged(): void {
     const { visible, online } = this._ports.page.state();
+    const isBackOnline = online && !this._wasOnline;
+    this._wasOnline = online;
     this._beat();
     if (!visible) this.typing(false);
     if (!online) return;
-    this._wakeSync?.();
-    if (!this._resumed || this._isReady) return;
-    this._connect();
-    if (this._socketFailures) this._poll();
+    this._page.wake();
+    if (isBackOnline) {
+      this._retry.wake();
+      if (this._resumed) this._reconnectIn(this._notBefore - this._ports.clock.now());
+    }
+    if (this._resumed && this._socketFailures && !this._pollPlanned) this._poll();
   }
 
   /** Tells the API how far the Visitor received and read, as far as it does not know. */
@@ -148,7 +165,7 @@ export class Live {
     this._stream.loaded = false;
     this._resumed = false;
     this._ask = true;
-    this._wakeSync?.();
+    this._retry.wake();
     void this._sync();
   }
 
@@ -160,7 +177,7 @@ export class Live {
     for (let failures = 0; this._incomplete;) {
       const before = this._progress;
       const failure = await this._step();
-      if (failure && TERMINAL.has(failure.verdict)) return this._host.over(failure);
+      if (failure && OVER.has(failure.verdict)) return this._host.over(failure);
       if (failure?.verdict === "cursor") {
         this._stream.loaded = false;
         this._resumed = false;
@@ -175,8 +192,9 @@ export class Live {
       failures++;
       if (failure?.verdict === "cursor" && failures === 1) continue;
       if (failure && this.connection === "polling") this._setConnection("reconnecting");
-      const slowest = this._socketFailures ? POLL_MS : 0;
-      await this._pause(Math.max(backoff(failures, this._ports.random), failure?.retryAfterMs ?? 0, slowest));
+      const slowest = this._socketFailures && !this._isReady ? POLL_MS : 0;
+      const atLeast = failure?.retryAfterMs ?? 0;
+      await this._retry.sleep(Math.max(backoff(failures, this._ports.random), atLeast, slowest), atLeast);
     }
     this._syncing = false;
     this.tellPositions();
@@ -194,7 +212,9 @@ export class Live {
   /** The next request that is missing, in the order of the contract. */
   private async _step(): Promise<Failure | null> {
     const stream = this._stream;
-    while (!this._ports.page.state().online) await this._pause(null);
+    // GET /events tells the API that somebody looks at the chat, so a hidden page catches up when it is seen again
+    const isSeen = () => !this._resumed || !stream.loaded || this._ports.page.state().visible;
+    while (!this._ports.page.state().online || !isSeen()) await this._page.sleep(Infinity);
 
     if (!this._resumed) {
       const answer = await this._scope.settle(this._api.conversation(this._secret));
@@ -202,13 +222,14 @@ export class Live {
       this._resumed = true;
       if (!stream.loaded) stream.begin(answer.value);
       this._host.resumed(answer.value);
-      this._connect();
+      if (!this._cancelReconnect) this._connect();
       return null;
     }
     if (!stream.loaded) {
       const answer = await this._scope.settle(this._api.history(this._secret));
       if (!answer.ok) return answer;
       stream.load(answer.value);
+      this.tellPositions();
       this._host.changed();
       return null;
     }
@@ -220,17 +241,6 @@ export class Live {
     if (!this._isReady && this._socketFailures) this._setConnection("polling");
     this._host.changed(changes);
     return null;
-  }
-
-  /** Waits for `ms`, or with null until something wakes us: the connection returned, or the page is seen again. */
-  private async _pause(ms: number | null): Promise<void> {
-    await this._scope.settle(
-      new Promise<void>((resolve) => {
-        this._wakeSync = resolve;
-        if (ms !== null) this._scope.after(ms, resolve);
-      }),
-    );
-    this._wakeSync = null;
   }
 
   // Without a socket
@@ -260,19 +270,25 @@ export class Live {
 
   private _connect(): void {
     if (this._socket || !this._scope.active || !this._ports.page.state().online) return;
-    this._cancelReconnect();
+    this._cancelReconnect?.();
+    this._cancelReconnect = null;
+    /** For each step, as a connection can die without a word. */
+    const expect = () => {
+      this._cancelReadyTimeout();
+      this._cancelReadyTimeout = this._scope.after(READY_TIMEOUT_MS, () => this._lost(0));
+    };
     /** Late words of a socket that was replaced, or of a conversation that is over, count for nothing. */
     const current = () => this._socket === socket && this._scope.holds();
     const socket: LiveSocket = this._ports.openSocket(this._secret, {
       connected: () => {
-        if (current()) this._cancelReadyTimeout = this._scope.after(READY_TIMEOUT_MS, () => this._lost(0));
+        if (current()) expect();
       },
       frame: (frame) => {
         if (current()) this._receive(frame);
       },
       refused: (failure) => {
         if (!current()) return;
-        if (TERMINAL.has(failure.verdict)) this._host.over(failure);
+        if (OVER.has(failure.verdict)) this._host.over(failure);
         else this._lost(failure.retryAfterMs);
       },
       lost: () => {
@@ -280,6 +296,17 @@ export class Live {
       },
     });
     this._socket = socket;
+    expect();
+  }
+
+  private _reconnectIn(ms: number): void {
+    this._cancelReconnect?.();
+    this._cancelReconnect = null;
+    if (ms <= 0) return this._connect();
+    this._cancelReconnect = this._scope.after(ms, () => {
+      this._cancelReconnect = null;
+      this._connect();
+    });
   }
 
   private _lost(retryAfterMs: number): void {
@@ -290,6 +317,7 @@ export class Live {
     this._typing = false;
     this._cancelTypingIdle();
     this._cancelReadyTimeout();
+    this._cancelHeld();
     this._cancelHeartbeat();
     this._setBusinessTyping(false);
     this._socketFailures++;
@@ -297,8 +325,8 @@ export class Live {
       this._setConnection("connecting");
       this._noticeLater();
     }
-    const wait = Math.max(backoff(this._socketFailures, this._ports.random), retryAfterMs);
-    this._cancelReconnect = this._scope.after(wait, () => this._connect());
+    this._notBefore = this._ports.clock.now() + retryAfterMs;
+    this._reconnectIn(Math.max(backoff(this._socketFailures, this._ports.random), retryAfterMs));
     if (!this._syncing) this._pollLater();
   }
 
@@ -319,7 +347,7 @@ export class Live {
       case "ready":
         this._cancelReadyTimeout();
         this._isReady = true;
-        this._socketFailures = 0;
+        this._cancelHeld = this._scope.after(HELD_MS, () => (this._socketFailures = 0));
         this._cancelPoll();
         this._cancelNotice();
         this._stream.heardOf(received.sequence);

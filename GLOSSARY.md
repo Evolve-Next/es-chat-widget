@@ -77,6 +77,9 @@ browser 30 days after its last message, by a reset, or when the API revokes it. 
 **Secret**: the random text that opens a conversation. Made at the first send, stored in the browser, sent only in the
 `Authorization` header. **Identity**: the secret and what the tabs know about it.
 
+**Scope**: the public ID of the business in the settings of the API. The same for all its widget keys, so a conversation
+survives a new key. An older API does not send it.
+
 **Outbox**: the Visitor's messages that the API has not accepted yet. **Draft**: a text that was never accepted, and that
 the Visitor gets back.
 

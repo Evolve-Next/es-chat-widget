@@ -53,7 +53,7 @@ const run = async (seed: number) => {
 
   const addFiles = () => {
     const now = lead();
-    const secret = me.chat().secret();
+    const secret = me.tab.chat.secret();
     if (!now || now.secret !== secret) return;
     const names = Array.from({ length: pick([1, 2, 5, 5]) }, () => `file-${++made}.pdf`);
     const { keys } = uploads.add(names.map((name) => ({ file: pdf(name) })));
