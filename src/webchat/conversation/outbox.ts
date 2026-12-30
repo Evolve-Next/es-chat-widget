@@ -102,17 +102,7 @@ export class Outbox {
 
   /** Reads what other tabs did: sent, retried, discarded, or left behind. */
   look(): void {
-    const conversation = this.#conversation;
-    if (!conversation) return;
-    const stored = new Map(this.#store.pending(conversation).map((send) => [send.id, send]));
-    this.sends = this.sends.filter((send) => send.accepted || !this.#saved.has(send.id) || stored.has(send.id));
-    for (const theirs of stored.values()) {
-      const known = this.sends.find((send) => send.id === theirs.id);
-      if (!known) this.sends.push({ ...theirs, accepted: null });
-      else if (theirs.owner !== this.#tab && !known.accepted) Object.assign(known, theirs);
-      this.#saved.add(theirs.id);
-    }
-    this.sends.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+    this.#refresh();
     void this.#run();
     this.#watchLeases();
   }
@@ -144,14 +134,12 @@ export class Outbox {
     for (const send of this.sends.filter(isKnown)) this.#drop(send);
   }
 
-  /** Another tab removed the sends of this one, as a reset does. */
-  get wasEmptied(): boolean {
-    const mine = this.sends.filter((send) => !send.accepted && send.owner === this.#tab && this.#saved.has(send.id));
-    return mine.length > 0 && !mine.some((send) => this.#isStored(send));
-  }
-
-  /** The texts that were never accepted and are this tab's to give back. Empties the outbox. */
+  /**
+   * The texts that were never accepted and are this tab's to give back. Empties the outbox. After a reset in another tab
+   * there are none: it took them out of storage.
+   */
   takeDrafts(): string[] {
+    this.#refresh();
     const mine = this.sends.filter((send) => !send.accepted && this.#mayTake(send));
     for (const send of mine) this.#drop(send);
     this.sends = [];
@@ -175,6 +163,19 @@ export class Outbox {
 
   #isStored(send: Outgoing): boolean {
     return this.#conversation !== null && this.#store.pendingSend(this.#conversation, send.id) !== null;
+  }
+
+  #refresh(): void {
+    if (!this.#conversation) return;
+    const stored = new Map(this.#store.pending(this.#conversation).map((send) => [send.id, send]));
+    this.sends = this.sends.filter((send) => send.accepted || !this.#saved.has(send.id) || stored.has(send.id));
+    for (const theirs of stored.values()) {
+      const known = this.sends.find((send) => send.id === theirs.id);
+      if (!known) this.sends.push({ ...theirs, accepted: null });
+      else if (theirs.owner !== this.#tab && !known.accepted) Object.assign(known, theirs);
+      this.#saved.add(theirs.id);
+    }
+    this.sends.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
   }
 
   #mayTake(send: PendingSend): boolean {
@@ -206,13 +207,14 @@ export class Outbox {
     this.#saved.add(send.id);
   }
 
+  /** Looks again when a tab has not come back to its send in time. One whose time is up waits in our own line already. */
   #watchLeases(): void {
-    const now = this.#ports.clock.now();
-    const leases = this.sends
-      .filter((send) => !send.failure && !send.accepted && send.owner !== this.#tab)
-      .map((send) => send.leaseUntil);
     this.#stopWatching();
-    if (leases.length) this.#stopWatching = this.#scope.after(Math.max(Math.min(...leases) - now, 0) + 1, () => this.look());
+    const leases = this.sends
+      .filter((send) => !send.failure && !send.accepted && !this.#mayTake(send))
+      .map((send) => send.leaseUntil);
+    if (!leases.length) return;
+    this.#stopWatching = this.#scope.after(Math.min(...leases) - this.#ports.clock.now(), () => this.look());
   }
 
   /**
@@ -253,8 +255,12 @@ export class Outbox {
   async #deliver(send: Outgoing): Promise<void> {
     let proof: string | null = null;
     for (let failures = 0; !send.failure; ) {
-      await this.#scope.settle(this.#online());
-      const identity = await this.#scope.settle(this.#host.identity());
+      // Comes before the wait for a connection: with an identity, the text is stored
+      let identity = await this.#scope.settle(this.#host.identity());
+      if (!("ok" in identity) && !this.#ports.page.state().online) {
+        await this.#scope.settle(this.#online());
+        identity = await this.#scope.settle(this.#host.identity());
+      }
       let answer: Answer<AcceptedAnswer>;
       if ("ok" in identity) {
         answer = identity;

@@ -41,7 +41,6 @@ export interface Seen {
 }
 
 const PREFIX = "es-webchat:";
-const DAY_MS = 86_400_000;
 const NOTHING_SEEN: Seen = { unread: 0, read: null, polledAt: 0, alerted: null };
 
 /** Whether this browser holds anything of Web chat: a conversation, or a reset that is not finished. */
@@ -144,15 +143,26 @@ export class Store {
   }
 
   /**
-   * Removes what a tab left behind that closed before it noticed the end of its conversation. Sends of the last day stay:
-   * their tab may be open, and still has to give the text back to the Visitor.
+   * Sends of conversations that ended while their tab was gone: nobody has given their text back to the Visitor. A reset
+   * leaves none.
    */
-  tidy(now: number): void {
-    const known = new Set([this.identity(), ...this.strangers()].map((identity) => identity?.id));
-    for (const key of [...this.#keys("out:"), ...this.#keys("seen:")]) {
-      const at = this.#read<Partial<PendingSend>>(key)?.at ?? 0;
-      if (!known.has(key.split(":")[1]) && now - at > DAY_MS) this.#remove(key);
-    }
+  orphans(): { conversation: string; send: PendingSend }[] {
+    const known = this.#conversations();
+    return this.#keys("out:").flatMap((key) => {
+      const conversation = key.split(":")[1]!;
+      const send = known.has(conversation) ? null : this.#read<PendingSend>(key);
+      return send ? [{ conversation, send }] : [];
+    });
+  }
+
+  /** Removes the read state of conversations that are over. */
+  tidy(): void {
+    const known = this.#conversations();
+    for (const key of this.#keys("seen:")) if (!known.has(key.split(":")[1]!)) this.#remove(key);
+  }
+
+  #conversations(): Set<string> {
+    return new Set([this.identity(), ...this.strangers()].flatMap((identity) => identity?.id ?? []));
   }
 
   #keys(start: string): string[] {

@@ -230,9 +230,8 @@ export class Tab {
     this.chat.subscribe((state) => this.states.push(state));
   }
 
-  /** On the clock of the world, as long as this page lives and is not frozen. */
-  #later(ms: number, run: () => void): () => void {
-    const page = this.#page;
+  /** On the clock of the world, as long as `page` lives and is not frozen. */
+  #later(ms: number, run: () => void, page = this.#page): () => void {
     let isCancelled = false;
     const cancel = this.#world.clock.after(ms, () => {
       if (page !== this.#page) return;
@@ -310,6 +309,7 @@ export class Tab {
 
   #fetch(address: string, init: RequestInit, origin: string): Promise<Response> {
     const world = this.#world;
+    const page = this.#page;
     const url = new URL(address);
     const method = init.method ?? "GET";
     const route = `${method} ${url.pathname.replace("/api/v1/webchat", "")}`;
@@ -332,13 +332,15 @@ export class Tab {
       // The request is on its way: it arrives, whatever becomes of the page
       world.clock.after(world.latency(), () => {
         const answer = world.api.handle(request);
-        this.#later(world.latency(), () => (fault === "response" ? fail() : resolve(asResponse(answer))));
+        const deliver = () => (fault === "response" ? fail() : resolve(asResponse(answer)));
+        this.#later(world.latency(), deliver, page);
       });
     });
   }
 
   #openSocket(secret: string, events: SocketEvents, origin: string) {
     const world = this.#world;
+    const page = this.#page;
     let server: ServerSocket | null = null;
     let isClosed = false;
     this.socketsOpened++;
@@ -347,9 +349,10 @@ export class Tab {
     let arrives = 0;
     const deliver = (run: () => void) => {
       arrives = Math.max(arrives, world.clock.time + world.latency());
-      this.#later(arrives - world.clock.time, () => {
+      const arrive = () => {
         if (!isClosed) run();
-      });
+      };
+      this.#later(arrives - world.clock.time, arrive, page);
     };
     const drop = () => {
       this.#closers.delete(drop);
@@ -358,7 +361,7 @@ export class Tab {
       if (this.online || !isClosed) deliver(() => events.lost());
     };
     world.clock.after(world.latency(), () => {
-      if (isClosed) return;
+      if (isClosed || page !== this.#page) return;
       if (!world.socketsWork || !world.isUp || !this.online) return deliver(() => events.refused(NO_ANSWER));
       const inbox: (() => void)[] = [];
       const auth = { widget_key: this.#options.widgetKey ?? KEY, visitor_secret: secret };

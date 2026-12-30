@@ -188,9 +188,10 @@ export const createConversation = (options: ConversationOptions): Conversation =
     const stored = store.identity();
     if (session.identity && stored?.id !== session.identity.id) {
       // A reset takes the pending sends away. An end leaves them: each tab asks its Visitor about its own
-      const drafts = session.outbox.wasEmptied ? [] : session.outbox.takeDrafts();
-      if (drafts.length) ended = { reason: "revoked", drafts };
+      const drafts = session.outbox.takeDrafts();
+      if (drafts.length) giveBack("revoked", drafts);
       replaceSession();
+      adoptOrphans();
     }
     if (stored && !stopped) enter(stored);
   }
@@ -267,8 +268,29 @@ export const createConversation = (options: ConversationOptions): Conversation =
     const wasShown = stream.loaded;
     const drafts = outbox.takeDrafts();
     if (identity) store.forget(identity.id);
-    if (drafts.length || wasShown) ended = { reason, drafts: [...(ended?.drafts ?? []), ...drafts] };
+    if (drafts.length || wasShown) giveBack(reason, drafts);
     replaceSession();
+    adoptOrphans();
+  }
+
+  function giveBack(reason: "expired" | "revoked", drafts: string[]): void {
+    ended = { reason, drafts: [...(ended?.drafts ?? []), ...drafts] };
+  }
+
+  /** The texts of a tab that closed or crashed before it could ask its Visitor. Its lease says when it had its chance. */
+  function adoptOrphans(): void {
+    cancelOrphans();
+    const orphans = store.orphans().sort((a, b) => a.send.at - b.send.at);
+    const due = orphans.filter(({ send }) => send.leaseUntil <= clock.now());
+    for (const { conversation, send } of due) {
+      store.removePending(conversation, send.id);
+      if (send.submission.type === "text") giveBack("expired", [send.submission.text.body]);
+    }
+    if (due.length) changed();
+    const waiting = orphans.filter(({ send }) => !due.some((other) => other.send === send));
+    if (!waiting.length) return;
+    const next = Math.min(...waiting.map(({ send }) => send.leaseUntil));
+    cancelOrphans = life.after(next - clock.now(), adoptOrphans);
   }
 
   function over(failure: Failure): void {
@@ -293,6 +315,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
     void revoke();
   }
 
+  let cancelOrphans = () => {};
   let isRevoking = false;
   let wakeRevoke: (() => void) | null = null;
   /** Tells the API about resets until it knows of all of them. Each one names only its own old secret. */
@@ -626,9 +649,10 @@ export const createConversation = (options: ConversationOptions): Conversation =
     page.onLeave(() => session.outbox.release()),
   ];
 
-  store.tidy(clock.now());
+  store.tidy();
   state = readState();
   checkIdentity();
+  adoptOrphans();
   session.outbox.resume();
   if (store.revocations().length) void revoke();
 
