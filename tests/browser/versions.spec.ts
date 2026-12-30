@@ -1,0 +1,123 @@
+/**
+ * Browsers cache `chat.js` and `app.js` for an hour each, so after a release one can meet the other's previous version.
+ * Here each side meets the first release of the interface: only what `mountV1` had then.
+ */
+import { expect, test } from "@playwright/test";
+
+import type { WebChatApp } from "../../src/webchat/app-interface.ts";
+import { CDN, chat, newNetwork, SITE, visit } from "./harness.ts";
+
+/** An app of the first release: no conversation, and nothing that was added to the panel later. */
+const FIRST_APP = `export const mountV1 = (frame) => {
+  const names = Object.keys(frame);
+  const panel = document.createElement("div");
+  panel.setAttribute("role", "dialog");
+  panel.textContent = "First app";
+  panel.hidden = true;
+  panel.style.cssText = "position:fixed;right:20px;bottom:20px;width:200px;height:200px";
+  frame.container.append(panel);
+  window.frameNames = names;
+  return {
+    open: () => (panel.hidden = false),
+    hide: () => (panel.hidden = true),
+    handleKey: (event) => event.key === "Escape" && frame.requestClose(),
+  };
+};`;
+
+test("this loader with the first app, also for a Visitor who comes back", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("es-webchat:id:wc_test", "{}"));
+  const { errors } = await visit(page, { embeds: 0 });
+  await page.route(/\/webchat\/v1\/app\.js/, (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      contentType: "text/javascript",
+      body: FIRST_APP,
+    }),
+  );
+  await page.evaluate((src) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.dataset.widgetKey = "wc_test";
+    document.head.append(script);
+  }, `${CDN.easysocial}/webchat/v1/chat.js`);
+  const { launcher, dialog } = chat(page);
+  await launcher.click();
+  await expect(dialog).toHaveText("First app");
+  await page.evaluate(() => document.body.replaceWith(document.createElement("body")));
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => {
+    const panel = document.querySelector("es-webchat")!.shadowRoot!.querySelector<HTMLElement>("[role=dialog]")!;
+    panel.tabIndex = -1;
+    panel.focus();
+  });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(launcher).toBeFocused();
+  // What the first app knows about is still handed over
+  const names = await page.evaluate(() => (window as unknown as { frameNames: string[] }).frameNames);
+  expect(names).toEqual(expect.arrayContaining(["container", "addStyles", "settings", "requestClose"]));
+  expect(errors).toEqual([]);
+});
+
+/** What the first loader handed over, and no more. */
+const mountWithFirstLoader = async ([address]: string[]) => {
+  const { mountV1 } = (await import(address!)) as WebChatApp;
+  const host = document.body.appendChild(document.createElement("es-webchat"));
+  const container = document.createElement("div");
+  container.dataset.side = "right";
+  const shadow = host.attachShadow({ mode: "open" });
+  shadow.append(container);
+  const answer = await fetch("https://api.easysocial.in/api/v1/webchat/settings", {
+    headers: { "X-Widget-Key": "wc_test" },
+  });
+  const { payload } = (await answer.json()) as { payload: unknown };
+  const state = { closed: 0 };
+  const panel = mountV1({
+    container,
+    addStyles(css) {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      shadow.adoptedStyleSheets = [sheet];
+    },
+    settings: payload,
+    requestClose() {
+      state.closed++;
+      panel.hide();
+    },
+  });
+  panel.open(true);
+  Object.assign(window, { state });
+};
+
+test("the first loader with this app: chats, and closes when Web chat is switched off", async ({ page }) => {
+  const network = newNetwork();
+  const { api } = network;
+  const { errors } = await visit(page, { network, embeds: 0 });
+  // The tag of the first loader is on the page, and the app finds the widget key there
+  await page.route(`${CDN.easysocial}/webchat/v1/chat.js`, (route) =>
+    route.fulfill({ contentType: "text/javascript", body: "" }),
+  );
+  await page.evaluate((src) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.dataset.widgetKey = "wc_test";
+    document.head.append(script);
+  }, `${CDN.easysocial}/webchat/v1/chat.js`);
+  expect(page.url()).toBe(SITE);
+  await page.evaluate(mountWithFirstLoader, [`${CDN.easysocial}/webchat/v1/app.js`]);
+  const { field, sent, received } = chat(page);
+  await field.fill("Hello");
+  await chat(page).send.click();
+  await expect(sent).toContainText("Sent");
+  api.say(api.lead, "Hi!");
+  await expect(received).toHaveText("Hi!");
+  api.business.enabled = false;
+  await field.fill("Hello?");
+  await chat(page).send.click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { state: { closed: number } }).state.closed))
+    .toBeGreaterThan(0);
+  await expect(chat(page).dialog).toBeHidden();
+  expect(errors).toEqual([]);
+  expect(api.violations).toEqual([]);
+});

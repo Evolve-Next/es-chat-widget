@@ -91,15 +91,10 @@ export const createNotices = (options: NoticesOptions): Notices => {
     element,
     update(state) {
       const { ended, phase, isAvailable } = state;
-      let isNew = false;
       const isOutdated = phase === "outdated";
-      if (
-        put("ended card", ended && !isOutdated ? JSON.stringify(ended) : null, () => endedQuestion(ended!)) &&
-        ended
-      ) {
-        isNew = true;
-        say(`${APP_TEXT.ended[ended.reason]} ${ended.drafts.length ? APP_TEXT.endedAsk : ""}`);
-      }
+      const question = isOutdated ? null : ended;
+      let isNew = put("ended card", question && JSON.stringify(question), () => endedQuestion(question!));
+      if (isNew) say(`${APP_TEXT.ended[question!.reason]} ${question!.drafts.length ? APP_TEXT.endedAsk : ""}`);
 
       const wasAsked = checked !== null;
       checked?.();

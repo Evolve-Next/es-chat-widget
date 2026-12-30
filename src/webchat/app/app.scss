@@ -258,7 +258,7 @@ a {
   overflow-y: auto;
   background: rgb(17 24 39 / 60%);
 
-  h3 {
+  h2 {
     font-size: 16px;
   }
 }
@@ -508,7 +508,7 @@ code {
   background: #f9fafb;
 
   p,
-  h3 {
+  h2 {
     margin: 0;
   }
 }
@@ -679,6 +679,38 @@ code {
   color: $muted;
   font-size: 12px;
   text-align: center;
+}
+
+// A small window at 400% zoom: the space belongs to the messages
+@media (max-height: 320px) {
+  .header {
+    padding-block: 2px;
+  }
+
+  .avatar {
+    display: none;
+  }
+
+  .composer {
+    padding-block: 6px 4px;
+  }
+
+  .field {
+    max-height: 64px;
+  }
+
+  .strip {
+    padding-block: 2px;
+  }
+
+  .hint {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .attribution {
+    padding-bottom: 4px;
+  }
 }
 
 @keyframes appear {

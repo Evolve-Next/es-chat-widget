@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import limits from "../../../contract/webchat/v1/limits.json";
-import type { WebChatFrame } from "../../../src/webchat/app-interface";
 import { mountPanel } from "../../../src/webchat/app/panel";
+import type { WebChatFrame } from "../../../src/webchat/app-interface";
 import { readSettings, TEXT_LIMIT } from "../../../src/webchat/contract";
 import { wireFixtures } from "../../../src/webchat/contract/fixtures";
 import type { Conversation, ConversationState } from "../../../src/webchat/conversation";

@@ -1,0 +1,132 @@
+/** Several tabs of one browser, reloads, and answers that get lost, on the screen. */
+import type { BrowserContext, Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
+import { chat, newNetwork, startChat, visit } from "./harness.ts";
+import type { Network } from "./network.ts";
+
+const tab = async (context: BrowserContext, network: Network) => {
+  const page = await context.newPage();
+  const { errors } = await visit(page, { network });
+  return { page, errors, ...chat(page) };
+};
+const write = async (page: Page, text: string) => {
+  await chat(page).field.fill(text);
+  await chat(page).field.press("Enter");
+};
+
+test("two tabs send at the same moment, the first answer is lost, and a reload: one Lead, two messages", async ({
+  context,
+}) => {
+  const network = newNetwork();
+  const { api } = network;
+  const [one, two] = [await tab(context, network), await tab(context, network)];
+  for (const { launcher } of [one, two]) await launcher.click();
+  network.lose("response", "POST /conversations");
+  await Promise.all([write(one.page, "From one"), write(two.page, "From two")]);
+  await expect.poll(() => api.leads.length).toBe(1);
+  await one.page.reload();
+  await one.launcher.click();
+  for (const { sent } of [one, two]) {
+    await expect(sent).toHaveCount(2, { timeout: 20_000 });
+    for (const text of ["From one", "From two"]) await expect(sent.filter({ hasText: text })).toContainText("Sent");
+  }
+  expect(api.lead.messages).toHaveLength(2);
+  expect(api.violations).toEqual([]);
+  expect([...one.errors, ...two.errors]).toEqual([]);
+});
+
+test("a reload while the answer is on its way: the message is there once, and was not sent twice", async ({ page }) => {
+  const { network } = await visit(page);
+  const { api } = network;
+  const { field, sent, launcher } = await startChat(page, network);
+  network.lose("response", "POST /messages");
+  await field.fill("Did this arrive?");
+  await field.press("Enter");
+  await expect.poll(() => api.lead.messages.length).toBe(2);
+  await page.reload();
+  await launcher.click();
+  await expect(sent).toHaveCount(2);
+  await expect(sent.last()).toContainText("Sent");
+  await page.waitForTimeout(1500);
+  await expect(sent).toHaveCount(2);
+  expect(api.lead.messages).toHaveLength(2);
+});
+
+test("socket, then HTTP, then the socket again: every message once, on both sides", async ({ page }) => {
+  const { network } = await visit(page);
+  const { api } = network;
+  const { message, field, received } = await startChat(page, network);
+  const say = async (text: string) => {
+    await field.fill(text);
+    await field.press("Enter");
+  };
+  api.say(api.lead, "Over the socket");
+  await expect(received).toHaveCount(1);
+  network.socketsWork = false;
+  network.breakSockets();
+  await say("Without a socket");
+  api.say(api.lead, "Asked for");
+  await expect(received).toHaveCount(2, { timeout: 15_000 });
+  network.lose("response", "POST /messages");
+  await say("Answer lost");
+  network.socketsWork = true;
+  await expect.poll(() => api.lead.sockets.size, { timeout: 20_000 }).toBe(1);
+  api.say(api.lead, "Live again");
+  await expect(received).toHaveCount(3);
+  await page.waitForTimeout(500);
+  await expect(message.locator(".bubble")).toHaveText([
+    "Hello",
+    "Over the socket",
+    "Without a socket",
+    "Asked for",
+    "Answer lost",
+    "Live again",
+  ]);
+  expect(api.lead.messages).toHaveLength(6);
+  expect(api.violations).toEqual([]);
+});
+
+test("reading in one tab clears the badge in the other", async ({ context }) => {
+  const network = newNetwork();
+  const { api } = network;
+  const one = await tab(context, network);
+  await startChat(one.page, network);
+  await one.close.click();
+  const two = await tab(context, network);
+  api.say(api.lead, "News");
+  // A tab that comes into view asks at once
+  for (const { page } of [one, two]) await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  for (const { badge } of [one, two]) await expect(badge).toHaveText("1");
+  await two.launcher.click();
+  await expect(two.received).toHaveText("News");
+  await expect(one.badge).toBeHidden();
+});
+
+test("a reset in a second tab clears the first one, and its draft stays", async ({ context }) => {
+  const network = newNetwork();
+  const { api } = network;
+  const one = await tab(context, network);
+  await startChat(one.page, network);
+  const two = await tab(context, network);
+  await two.launcher.click();
+  await expect(two.message).toHaveCount(1);
+  await one.field.fill("half a sen");
+  await two.menuButton.click();
+  await two.menu.getByRole("menuitem", { name: "Start new chat" }).click();
+  await two.host.getByRole("button", { name: "Start new chat" }).click();
+  for (const { message, starters } of [one, two]) {
+    await expect(message).toHaveCount(0);
+    await expect(starters).toHaveCount(4);
+  }
+  await expect(one.field).toHaveValue("half a sen");
+  await expect.poll(() => api.lead.over).toBe("CONVERSATION_REVOKED");
+  api.leads[0]!.over = null;
+  // A late word of the old chat reaches nobody
+  api.say(api.leads[0]!, "Too late");
+  await one.page.waitForTimeout(300);
+  for (const { message } of [one, two]) await expect(message).toHaveCount(0);
+  await write(one.page, "A new start");
+  await expect(two.sent).toContainText("A new start");
+  expect(api.leads).toHaveLength(2);
+});

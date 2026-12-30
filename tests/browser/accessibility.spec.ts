@@ -131,7 +131,7 @@ for (const primary_color of ["#2563EB", "#FDE047", "#767676"]) {
 }
 
 test("everything works by keyboard alone", async ({ page }) => {
-  await visit(page, { network: unavailableNow() });
+  const { network } = await visit(page);
   const { launcher, dialog, field, menuButton, menu, unavailable, starters } = chat(page);
   await expect(launcher).toBeVisible();
   await expect(launcher).toHaveAttribute("aria-expanded", "false");
@@ -178,6 +178,7 @@ test("everything works by keyboard alone", async ({ page }) => {
   await expect(menuButton).toBeFocused();
   await expect(dialog).toBeVisible();
 
+  network.api.business.isAvailable = false;
   await starters.first().focus();
   await page.keyboard.press("Space");
   await expect(unavailable).toBeVisible();

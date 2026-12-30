@@ -2,8 +2,8 @@ import { h, icon } from "../../core/dom";
 import { WHATSAPP_PATH } from "../../core/icons";
 import type { WebChatFrame, WebChatPanel } from "../app-interface";
 import { paint } from "../colour";
-import { CHAT_PATH, CLOSE_PATH } from "../icons";
 import type { ChatItem, Conversation, ConversationState } from "../conversation";
+import { CHAT_PATH, CLOSE_PATH } from "../icons";
 import type { WebChatSettings } from "../settings";
 import { DEFAULT_SETTINGS } from "../settings";
 import { APP_TEXT } from "../strings";
@@ -162,8 +162,15 @@ export const mountPanel = (
   };
   const composer = createComposer({ send, typing: (active) => conversation.typing(active), say: announcer.say });
 
+  const attribution = settings.brandName
+    ? h("p", { className: "attribution", attrs: { dir: "ltr" } }, [
+        document.createTextNode(`${APP_TEXT.poweredBy} `),
+        h("bdi", { text: settings.brandName }),
+      ])
+    : null;
+
   const confirm = createConfirm({
-    behind: () => [header, strip, view, jump, composer.element],
+    behind: () => present([header, strip, view, jump, composer.element, attribution]),
     onConfirm() {
       conversation.reset();
       focusHome();
@@ -177,21 +184,7 @@ export const mountPanel = (
       className: "panel",
       attrs: { role: "dialog", "aria-labelledby": "name", "aria-describedby": "welcome", tabindex: "-1" },
     },
-    present([
-      header,
-      strip,
-      view,
-      jump,
-      composer.element,
-      settings.brandName
-        ? h("p", { className: "attribution", attrs: { dir: "ltr" } }, [
-            document.createTextNode(`${APP_TEXT.poweredBy} `),
-            h("bdi", { text: settings.brandName }),
-          ])
-        : null,
-      confirm.element,
-      announcer.element,
-    ]),
+    present([header, strip, view, jump, composer.element, attribution, confirm.element, announcer.element]),
   );
   panel.hidden = true;
 

@@ -47,7 +47,7 @@ export const createConfirm = (options: {
       },
     },
     [
-      h("h3", { attrs: { id: "confirm-title" }, text: APP_TEXT.resetTitle }),
+      h("h2", { attrs: { id: "confirm-title" }, text: APP_TEXT.resetTitle }),
       h("p", { attrs: { id: "confirm-text" }, text: APP_TEXT.resetText }),
       h("div", { className: "actions" }, [cancel, confirm]),
     ],

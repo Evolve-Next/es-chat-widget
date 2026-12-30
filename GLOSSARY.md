@@ -66,8 +66,13 @@ business's Web chat. The **settings source** (`SettingsSource`) loads them: from
 
 **Composer**: the message field and its send button.
 
-**Unavailable state**: shown when a text was refused: the business's own text and, if enabled, "Continue on WhatsApp". The
-refused text stays in the composer.
+**Unavailable state**: shown while the business takes no messages: the business's own text, "Try again" and, if enabled,
+"Continue on WhatsApp". A typed text stays in the composer.
+
+**Notice**: something below the messages that the Visitor has to know or decide: unavailable, expired, storage blocked, an
+incomplete reset, an update. The **strip** under the header is about the connection.
+
+**Unread badge**: the number on the launcher. Up to 99, then "99+".
 
 **Attribution**: the "Powered by" line: EasySocial, or the partner's brand. No line for a partner without a brand name.
 

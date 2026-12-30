@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page, Route } from "@playwright/test";
+import type { FrameLocator, Locator, Page, Route } from "@playwright/test";
 import { expect } from "@playwright/test";
 
 import { fixtures as whatsappFixtures } from "../../src/dev/fixtures.ts";
@@ -144,7 +144,7 @@ export const openDocument = async (page: Page, document: string) => {
 };
 
 /** Finds parts of the chat by role, as a person or a screen reader would. */
-export const chat = (page: Page) => {
+export const chat = (page: Page | FrameLocator) => {
   const host = page.locator("es-webchat");
   return {
     host,
@@ -192,8 +192,9 @@ export const startChat = async (page: Page, { api }: Network) => {
   await parts.field.fill("Hello");
   await parts.send.click();
   await expect(parts.sent).toContainText("Sent");
-  // Live from here on
+  // Live, and complete, from here on: the events are asked for after the history
   await expect.poll(() => api.lead.sockets.size).toBe(1);
+  await expect.poll(() => api.count("GET /events")).toBeGreaterThan(0);
   return parts;
 };
 
