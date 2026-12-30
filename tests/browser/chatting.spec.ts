@@ -250,9 +250,11 @@ test("the keyboard reaches retry, the menu and the question before a reset", asy
   await field.fill("Refused");
   await field.press("Enter");
   await expect(sent.last()).toContainText("This message was not accepted");
-  await page.keyboard.press("Shift+Tab");
-  // The conversation comes before what is in it
-  expect(await focused(page)).toBe("Edit");
+  // Back over what else can be sent
+  for (const stop of ["Record a voice message", "Attach", "Edit"]) {
+    await page.keyboard.press("Shift+Tab");
+    expect(await focused(page)).toBe(stop);
+  }
   await page.keyboard.press("Enter");
   await expect(field).toBeFocused();
   await expect(field).toHaveValue("Refused");

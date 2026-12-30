@@ -35,7 +35,8 @@ export const createPlayer = (options: {
   const isLoaded = () => audio.src !== "";
   // A recording that the browser made itself has no length in it, and reads as endless
   const total = () => (Number.isFinite(audio.duration) ? audio.duration : (options.durationSeconds ?? 0));
-  const position = () => (isLoaded() ? audio.currentTime : startAt);
+  // After its end it starts over. Not every browser can go back there in a recording of its own
+  const position = () => (audio.ended ? 0 : isLoaded() ? audio.currentTime : startAt);
 
   const button = iconButton("icon-button play", `${APP_TEXT.play}: ${options.name}`, PLAY_PATH, () => {
     if (!isLoaded()) {
@@ -74,11 +75,8 @@ export const createPlayer = (options: {
     else startAt = Number(slider.value);
     draw();
   });
-  for (const name of ["play", "pause", "timeupdate", "durationchange", "seeked"]) audio.addEventListener(name, draw);
-  audio.addEventListener("ended", () => {
-    audio.currentTime = 0;
-    draw();
-  });
+  for (const name of ["play", "pause", "timeupdate", "durationchange", "seeked", "ended"])
+    audio.addEventListener(name, draw);
   audio.addEventListener("error", () => {
     if (isLoaded()) options.onUnplayable();
   });

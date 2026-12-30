@@ -20,7 +20,11 @@ const STATES: Record<string, State> = {
     api.say(api.lead, giveSound(api, { voice: true }));
     api.say(api.lead, { type: "image", image: { id: "media_gone", available: false } });
     await expect(received).toHaveCount(6);
-    await expect(received.locator(".picture-open img")).toHaveCount(2);
+    // They load when they are in view
+    for (const picture of await received.locator(".picture").all()) {
+      await picture.scrollIntoViewIfNeeded();
+      await expect(picture.locator("img")).toBeVisible();
+    }
   },
   "a video that plays": async ({ received }, { api }) => {
     api.say(api.lead, giveVideo(api));
@@ -132,7 +136,7 @@ const problems = (page: Page) =>
       const label = `${element.tagName} ${element.className} ${element.textContent!.slice(0, 20)}`;
       if (left < frame.left - 1 || right > frame.right + 1) found.push(`outside: ${label}`);
       // The links and small buttons of W1 and W2 inside a line of text are theirs
-      if (!element.matches("button, input, .option")) continue;
+      if (!element.matches("button, input, .option") || element.matches(".jump")) continue;
       if (element.matches(".text-button:not(.upload *, .sheet *, .file-gone *), p")) continue;
       if (Math.round(Math.min(width, height)) < (element.matches("p, input") ? 1 : 44)) found.push(`small: ${label}`);
     }

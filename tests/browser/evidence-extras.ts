@@ -137,7 +137,7 @@ export const extraShots: Record<string, Scene> = {
   "extra-03-video-and-sounds": {
     act: received((_, { network: { api } }) => [
       giveVideo(api, { caption: "How it is made" }),
-      giveSound(api, { filename: "workshop.mp3" }),
+      giveSound(api, { filename: "workshop.wav" }),
       giveSound(api, { voice: true }),
     ]),
   },

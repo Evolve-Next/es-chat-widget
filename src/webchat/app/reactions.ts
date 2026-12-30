@@ -29,6 +29,8 @@ export interface Reactions {
   marks(item: ChatItem): { mine: string | null; problem: string | null };
   /** A click somewhere in the chat. */
   clicked(event: Event): void;
+  /** Changes when `ReactionControl.update` has something new to say for every message. */
+  gate(): string;
   close(): void;
   /** @returns true when the choice of emoji used the key */
   handleKey(event: KeyboardEvent): boolean;
@@ -36,6 +38,7 @@ export interface Reactions {
 
 export const createReactions = (options: {
   actions: Pick<Actions, "canReact" | "react" | "reaction" | "reactionNotice">;
+  gate(): string;
   say(text: string): void;
 }): Reactions => {
   const { actions, say } = options;
@@ -59,8 +62,11 @@ export const createReactions = (options: {
     close();
   };
   const choices = EMOJI.map(([emoji, name]) => {
-    const element = button("emoji", emoji, () => choose(emoji));
-    element.setAttribute("aria-label", name);
+    const element = button("emoji", "", () => choose(emoji));
+    element.append(
+      h("span", { attrs: { "aria-hidden": "true" }, text: emoji }),
+      h("span", { className: "sr-only", text: name }),
+    );
     return { emoji, element };
   });
   const picker = h(
@@ -111,6 +117,7 @@ export const createReactions = (options: {
       const path = event.composedPath();
       if (target && !path.includes(picker) && !path.includes(target.opener)) close();
     },
+    gate: options.gate,
     close,
     handleKey(event) {
       // The message may have left the screen with it

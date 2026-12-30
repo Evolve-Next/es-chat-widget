@@ -132,7 +132,14 @@ export const mountPanel = (
   const older = h("button", { className: "text-button older", attrs: { type: "button" } });
   older.addEventListener("click", () => conversation.loadOlder());
   const actions = createActions(conversation);
-  const reactions = createReactions({ actions, say });
+  const reactions = createReactions({
+    actions,
+    gate() {
+      const { phase, ended, capabilities } = conversation.getState();
+      return `${phase} ${ended !== null} ${capabilities.canReact}`;
+    },
+    say,
+  });
   /** A picture, on the whole screen. */
   const viewer = createOverlay({
     className: "viewer",
@@ -309,8 +316,8 @@ export const mountPanel = (
     reactions.clicked(event);
   });
 
-  frame.addStyles(styles);
-  frame.addStyles(extraStyles);
+  // In one piece: an older loader may keep only the last sheet
+  frame.addStyles(styles + extraStyles);
   // The colours of the business
   for (const name of ["--primary", "--on-primary", "--accent"]) {
     viewer.element.style.setProperty(name, panel.style.getPropertyValue(name));
@@ -435,10 +442,11 @@ export const mountPanel = (
     if (!menu.hasItems()) menu.element.remove();
     else if (!menu.element.isConnected) closeButton.before(menu.element);
     news.update(state);
+    // Drawing can have moved focus itself, such as back from a list that closed
+    const now = activeElement();
     // The last older messages are here: they are what the Visitor went for
     if (focus === older && older.hidden) view.focus({ preventScroll: true });
-    else if (focus && panel.contains(focus) && focus.closest("[hidden]")) focusHome();
-    else if (focus && !focus.isConnected) focusHome();
+    else if (focus && (!now || (panel.contains(now) && now.closest("[hidden]")))) focusHome();
   };
   // Several changes often come at once
   const redraw = () => {

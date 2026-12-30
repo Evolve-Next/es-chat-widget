@@ -644,12 +644,16 @@ const jobs = [
           take(name, shot),
     ),
 ];
+const failed: unknown[] = [];
 const worker = async () => {
-  for (let job = jobs.shift(); job; job = jobs.shift()) await job();
+  // One that fails must not cost the others
+  for (let job = jobs.shift(); job; job = jobs.shift()) await job().catch((error: unknown) => failed.push(error));
 };
 try {
   await Promise.all([1, 2, 3, 4].map(worker));
 } finally {
   await browser.close();
 }
+for (const error of failed) console.error(error);
 console.info(`Evidence in ${out}`);
+process.exitCode = failed.length ? 1 : 0;

@@ -352,15 +352,15 @@ describe("reactions", () => {
     expect(all(".react")).toHaveLength(1);
     const opener = button("React")!;
     opener.click();
-    expect(focus()!.textContent).toBe("👍");
+    expect(focus()!.textContent).toBe("👍Thumbs up");
     press("ArrowRight");
-    expect(focus()!.textContent).toBe("❤️");
+    expect(focus()!.textContent).toBe("❤️Heart");
     press("Escape");
     expect(find(".emojis")).toBeNull();
     expect(focus()).toBe(opener);
     expect(frame.requestClose).not.toHaveBeenCalled();
     opener.click();
-    button("Thumbs up")!.click();
+    button("👍Thumbs up")!.click();
     expect(send).toHaveBeenLastCalledWith({ type: "reaction", reaction: { message_id: theirs.id, emoji: "👍" } });
     conversation.set({});
     await settle();

@@ -111,10 +111,10 @@ test("a video plays in the chat with its own controls, and loads only then", asy
 
 test("sounds: play, pause, seek by keyboard, and never two at once", async ({ page }) => {
   const { api, received, finish } = await start(page);
-  api.say(api.lead, giveSound(api, { filename: "jingle.mp3" }));
+  api.say(api.lead, giveSound(api, { filename: "jingle.wav" }));
   api.say(api.lead, giveSound(api, { voice: true }));
   const [song, voice] = [received.first(), received.last()];
-  await expect(song).toContainText("jingle.mp3");
+  await expect(song).toContainText("jingle.wav");
   await expect(song.locator(".time")).toHaveText("0:06");
   await song.getByRole("button", { name: "Play: Audio" }).click();
   await expect(song.getByRole("button", { name: "Pause: Audio" })).toBeVisible();
@@ -244,7 +244,8 @@ test.describe("sending files", () => {
     ).toEqual(["brief.pdf", "one.pdf", "two.pdf"]);
     expect(of("image")[0]).toMatchObject({ image: { caption: "Front *view*" } });
     expect(api.files.overbooked).toBe(0);
-    // The Visitor's own picture, as the API has it now
+    // The Visitor's own picture, as the API has it now. It loads when it is in view
+    await sent.locator(".picture").scrollIntoViewIfNeeded();
     await expect(sent.locator(".picture img")).toBeVisible();
     await uploads.getByRole("button", { name: "Remove: secret.pdf" }).click();
     await expect(uploads).toHaveCount(0);

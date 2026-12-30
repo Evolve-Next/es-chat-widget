@@ -18,7 +18,7 @@ const { version } = JSON.parse(readFileSync(new URL("../package.json", import.me
 
 rmSync(new URL(`../${outDir}`, import.meta.url), { recursive: true, force: true });
 
-const run = (entry, fileName, format, define = {}) =>
+const run = (entry, fileName, format, define = {}, target = undefined) =>
   build({
     root,
     mode,
@@ -31,6 +31,7 @@ const run = (entry, fileName, format, define = {}) =>
       emptyOutDir: false,
       sourcemap: false,
       minify: true,
+      ...(target && { target }),
       // Native logical properties: for older targets they are turned into left and right, which breaks right-to-left
       cssTarget: ["chrome89", "firefox89", "safari15"],
       copyPublicDir: false,
@@ -43,7 +44,8 @@ const run = (entry, fileName, format, define = {}) =>
     },
   });
 
-await run("src/webchat/app/index.ts", "app.js", "es");
+// The same browsers as its styles, so that nothing is rewritten for older ones, which could not show the chat anyway
+await run("src/webchat/app/index.ts", "app.js", "es", {}, ["chrome89", "firefox89", "safari15"]);
 const app = readFileSync(new URL(`../${outDir}/webchat/v1/app.js`, import.meta.url));
 
 // The loader asks for app.js?v=<hash>, so a browser never pairs a new loader with an app.js cached before it

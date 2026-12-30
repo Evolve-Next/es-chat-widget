@@ -40,13 +40,13 @@ for (const [kind, title, reply] of [
     await expect(received.locator(".option.chosen")).toBeFocused();
     for (const option of await options.all()) {
       await expect(option).toHaveAttribute("aria-disabled", "true");
-      await option.click();
+      await option.click({ force: true });
     }
     await expect(sent.last()).toContainText("Sent");
     expect(answers()).toHaveLength(1);
     expect(answers()[0]).toMatchObject({
       reply_to: prompt.id,
-      interactive: { type: reply, [reply]: { id: `opt_${title.toLowerCase()}` } },
+      interactive: { type: reply, [reply]: { id: `opt_${title.toLowerCase()}_1` } },
     });
     await field.fill("One more question");
     await field.press("Enter");
@@ -77,7 +77,7 @@ test("a list: sections and rows over the chat, all by keyboard", async ({ page }
   await page.keyboard.press("Enter");
   await expect(sent.last()).toContainText("Support");
   await expect(received.locator(".option.chosen")).toHaveText("Support (chosen)");
-  await opener.click();
+  await opener.click({ force: true });
   await expect(chooser).toBeHidden();
   expect(answers()).toHaveLength(1);
   finish();
@@ -91,7 +91,7 @@ test("a date: only the offered days, also with the arrow keys and into the next 
   await expect(chooser.locator(".day")).toHaveText(["7", "8", "15"]);
   expect(await focused(page)).toBe("7, Date 07/01/2027");
   // A day that is not offered is no button
-  await chooser.getByRole("gridcell", { name: "9", exact: true }).click();
+  await chooser.getByRole("gridcell", { name: "9", exact: true }).click({ force: true });
   await expect(chooser).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await expect(chooser.getByRole("button", { name: "15, Date 15/01/2027" })).toBeFocused();

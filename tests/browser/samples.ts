@@ -45,14 +45,14 @@ export const giveVideo = (api: FakeApi, more: Record<string, unknown> = {}) => (
 });
 export const giveSound = (api: FakeApi, more: Record<string, unknown> = {}) => ({
   type: "audio",
-  audio: give(api, "audio/mpeg", bytes("sound.mp3"), { duration_seconds: 6, voice: false, ...more }),
+  audio: give(api, "audio/wav", bytes("sound.wav"), { duration_seconds: 6, voice: false, ...more }),
 });
 export const giveDocument = (api: FakeApi, more: Record<string, unknown> = {}) => ({
   type: "document",
   document: give(api, "application/pdf", "%PDF-1.4 brief", { filename: "brief.pdf", ...more }),
 });
 
-const options = (titles: string[]) => titles.map((title) => ({ id: `opt_${title.toLowerCase()}`, title }));
+const options = (titles: string[]) => titles.map((title) => ({ id: `opt_${title.toLowerCase()}_1`, title }));
 const ask = (type: string, body: string, action: unknown) => ({
   type: "interactive",
   interactive: { type, body: { text: body }, action },
@@ -67,7 +67,7 @@ export const PROMPTS = {
     sections: [
       {
         title: "Before you buy",
-        rows: [{ id: "opt_sales", title: "Sales", description: "Plans and pricing" }, ...options(["Demo"])],
+        rows: [{ id: "opt_sales_1", title: "Sales", description: "Plans and pricing" }, ...options(["Demo"])],
       },
       { title: "After you bought", rows: options(["Support", "Returns"]) },
     ],

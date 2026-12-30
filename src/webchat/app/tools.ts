@@ -60,7 +60,6 @@ export const createTools = (options: ToolsOptions): Tools => {
   });
 
   const fileItem = button("menu-item", APP_TEXT.attachFile, () => {
-    owner = conversation.secret();
     tray.browse();
   });
   const locationItem = button("menu-item", APP_TEXT.location, () => location.ask());
@@ -98,6 +97,8 @@ export const createTools = (options: ToolsOptions): Tools => {
   const sheetProblem = h("p", { className: "sheet-problem" });
   const sheet = h("div", { className: "sheet-place" }, [sheetProblem]);
   sheet.hidden = true;
+  /** The secret of the conversation that the files in the tray were picked for. */
+  let owner: string | null = null;
   let isReady = false;
   /** One of the three, or none. */
   let shown: { element: HTMLElement; focus(): void } | null = null;
@@ -113,6 +114,7 @@ export const createTools = (options: ToolsOptions): Tools => {
     const wasOpen = shown !== null;
     shown = next;
     if (next) note = "";
+    if (next === tray && !wasOpen) owner = conversation.secret();
     for (const part of parts) part.element.hidden = part !== next;
     sheet.hidden = !next;
     sheetProblem.hidden = true;
@@ -141,9 +143,6 @@ export const createTools = (options: ToolsOptions): Tools => {
   sheet.append(tray.element, recorder.element, locationSheet.element);
   isReady = true;
   for (const part of [tray, recorder, locationSheet]) part.element.hidden = true;
-
-  /** The secret of the conversation that the files in the tray were picked for. */
-  let owner: string | null = null;
 
   return {
     buttons: [microphone],

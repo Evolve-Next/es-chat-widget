@@ -228,11 +228,10 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
     const opener = button("picture-open", "", () => {
       if (!opener.classList.contains("busy")) watch.see(media, show);
     });
-    opener.setAttribute("aria-label", `${APP_TEXT.play}: ${name}`);
+    const length = media.durationSeconds === null ? "" : timeText(media.durationSeconds);
+    opener.setAttribute("aria-label", [`${APP_TEXT.play}: ${name}`, length].filter(Boolean).join(", "));
     opener.append(h("span", { className: "play-sign" }, [glyph(PLAY_PATH)]));
-    if (media.durationSeconds !== null) {
-      opener.append(h("span", { className: "length", text: timeText(media.durationSeconds) }));
-    }
+    if (length) opener.append(h("span", { className: "length", text: length }));
     const show = (view: FileView) => {
       opener.classList.toggle("busy", view.state === "loading");
       if (view.state === "loading") swap(place, opener);
