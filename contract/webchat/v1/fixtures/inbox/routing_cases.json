@@ -1,0 +1,559 @@
+{
+  "new_client": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-webchat-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      null,
+      {
+        "status": 201,
+        "success": true,
+        "payload": {
+          "id": 9002,
+          "lead_id": 72,
+          "message_id": "msg_b001",
+          "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+          "status": "sent",
+          "created_at": "2026-12-29T10:30:00Z"
+        }
+      }
+    ],
+    "delivered_to": "WEBCHAT"
+  },
+  "retry_same_id": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-webchat-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      null,
+      {
+        "status": 201,
+        "success": true,
+        "payload": {
+          "id": 9002,
+          "lead_id": 72,
+          "message_id": "msg_b001",
+          "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+          "status": "sent",
+          "created_at": "2026-12-29T10:30:00Z"
+        }
+      }
+    ],
+    "delivered_to": "WEBCHAT",
+    "repeat_of": "new_client"
+  },
+  "same_text_new_id": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-webchat-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a99",
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      null,
+      {
+        "status": 201,
+        "success": true,
+        "payload": {
+          "id": 9010,
+          "lead_id": 72,
+          "message_id": "msg_b010",
+          "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a99",
+          "status": "sent",
+          "created_at": "2026-12-29T10:30:00Z"
+        }
+      }
+    ],
+    "delivered_to": "WEBCHAT"
+  },
+  "same_id_other_text": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-webchat-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Changed"
+        }
+      }
+    },
+    "acknowledgement": [
+      {
+        "name": "Exception",
+        "message": "This message ID was used for other content.",
+        "data": {
+          "status": 409,
+          "code": "MESSAGE_ID_CONFLICT"
+        }
+      },
+      null
+    ],
+    "delivered_to": null
+  },
+  "legacy_send_message": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      null,
+      {
+        "status": 201,
+        "success": true,
+        "payload": {
+          "id": 9002,
+          "lead_id": 72,
+          "message_id": "msg_b001",
+          "status": "sent",
+          "created_at": "2026-12-29T10:30:00Z"
+        }
+      }
+    ],
+    "delivered_to": "WEBCHAT"
+  },
+  "legacy_send_fb_message": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-fb-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      null,
+      {
+        "status": 201,
+        "success": true,
+        "payload": {
+          "id": 9002,
+          "lead_id": 72,
+          "message_id": "msg_b001",
+          "status": "sent",
+          "created_at": "2026-12-29T10:30:00Z"
+        }
+      }
+    ],
+    "delivered_to": "WEBCHAT"
+  },
+  "legacy_send_ig_message": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-ig-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      null,
+      {
+        "status": 201,
+        "success": true,
+        "payload": {
+          "id": 9002,
+          "lead_id": 72,
+          "message_id": "msg_b001",
+          "status": "sent",
+          "created_at": "2026-12-29T10:30:00Z"
+        }
+      }
+    ],
+    "delivered_to": "WEBCHAT"
+  },
+  "legacy_image_link": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 173,
+      "message": {
+        "type": "image",
+        "message": {
+          "link": "https://cdn.example.com/assets/oak.jpg",
+          "caption": "Oak"
+        }
+      }
+    },
+    "acknowledgement": [
+      null,
+      {
+        "status": 201,
+        "success": true,
+        "payload": {
+          "id": 9002,
+          "lead_id": 72,
+          "message_id": "msg_b001",
+          "status": "sent",
+          "created_at": "2026-12-29T10:30:00Z"
+        }
+      }
+    ],
+    "delivered_to": "WEBCHAT"
+  },
+  "legacy_quote": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 174,
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        },
+        "lead_message_id": 9001
+      }
+    },
+    "acknowledgement": [
+      null,
+      {
+        "status": 201,
+        "success": true,
+        "payload": {
+          "id": 9002,
+          "lead_id": 72,
+          "message_id": "msg_b001",
+          "status": "sent",
+          "created_at": "2026-12-29T10:30:00Z"
+        }
+      }
+    ],
+    "delivered_to": "WEBCHAT"
+  },
+  "legacy_template": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 175,
+      "message": {
+        "type": "template",
+        "message": {
+          "name": "offer"
+        }
+      }
+    },
+    "acknowledgement": [
+      {
+        "name": "Exception",
+        "message": "Web chat does not support this message type. Update the app if you need it.",
+        "data": {
+          "status": 422,
+          "code": "UNSUPPORTED_CONTENT"
+        }
+      },
+      null
+    ],
+    "delivered_to": null
+  },
+  "conversation_expired": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-webchat-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      {
+        "name": "Exception",
+        "message": "The visitor can no longer receive messages in this conversation.",
+        "data": {
+          "status": 410,
+          "code": "CONVERSATION_EXPIRED"
+        }
+      },
+      null
+    ],
+    "delivered_to": null
+  },
+  "conversation_revoked": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-webchat-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      {
+        "name": "Exception",
+        "message": "The visitor can no longer receive messages in this conversation.",
+        "data": {
+          "status": 410,
+          "code": "CONVERSATION_REVOKED"
+        }
+      },
+      null
+    ],
+    "delivered_to": null
+  },
+  "channel_disabled": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-webchat-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      {
+        "name": "Exception",
+        "message": "Web chat is off. Turn it on in Business Settings to reply.",
+        "data": {
+          "status": 403,
+          "code": "CHANNEL_DISABLED"
+        }
+      },
+      null
+    ],
+    "delivered_to": null
+  },
+  "web_chat_unavailable": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-webchat-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      {
+        "name": "Exception",
+        "message": "Web chat is not available for this business.",
+        "data": {
+          "status": 403,
+          "code": "WEB_CHAT_UNAVAILABLE"
+        }
+      },
+      null
+    ],
+    "delivered_to": null
+  },
+  "e_authorization_failure": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-webchat-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      {
+        "name": "Exception",
+        "message": "E_AUTHORIZATION_FAILURE: Not authorized to perform this action",
+        "data": {
+          "status": 403,
+          "code": "E_AUTHORIZATION_FAILURE"
+        }
+      },
+      null
+    ],
+    "delivered_to": null
+  },
+  "lead_not_found": {
+    "stored_platform": "WEBCHAT",
+    "event": "send-webchat-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      {
+        "name": "Exception",
+        "message": "No lead found",
+        "data": {
+          "status": 404,
+          "code": "LEAD_NOT_FOUND"
+        }
+      },
+      null
+    ],
+    "delivered_to": null
+  },
+  "unknown_stored_channel": {
+    "stored_platform": "TELEGRAM",
+    "event": "send-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      {
+        "name": "Exception",
+        "message": "This channel is not supported.",
+        "data": {
+          "status": 422,
+          "code": "UNKNOWN_CHANNEL"
+        }
+      },
+      null
+    ],
+    "delivered_to": null
+  },
+  "web_chat_event_for_whatsapp_lead": {
+    "stored_platform": "WHATSAPP",
+    "event": "send-webchat-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": [
+      {
+        "name": "Exception",
+        "message": "This contact is not on Web chat.",
+        "data": {
+          "status": 409,
+          "code": "CHANNEL_MISMATCH"
+        }
+      },
+      null
+    ],
+    "delivered_to": null
+  },
+  "whatsapp_unchanged": {
+    "stored_platform": "WHATSAPP",
+    "event": "send-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": null,
+    "delivered_to": "WHATSAPP"
+  },
+  "instagram_unchanged": {
+    "stored_platform": "INSTAGRAM",
+    "event": "send-ig-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": null,
+    "delivered_to": "INSTAGRAM"
+  },
+  "messenger_unchanged": {
+    "stored_platform": "MESSENGER",
+    "event": "send-fb-message",
+    "request": {
+      "leadId": 72,
+      "lastId": 172,
+      "message": {
+        "type": "text",
+        "message": {
+          "text": "Hello, how can I help?"
+        }
+      }
+    },
+    "acknowledgement": null,
+    "delivered_to": "MESSENGER"
+  }
+}

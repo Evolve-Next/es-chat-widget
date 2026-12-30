@@ -1,0 +1,6 @@
+{
+  "web_chat_without_state": {
+    "name": "Acme Support",
+    "type": "WEBCHAT"
+  }
+}

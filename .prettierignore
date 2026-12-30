@@ -4,3 +4,4 @@ storybook-static
 package-lock.json
 reference
 lib
+contract/webchat/v1

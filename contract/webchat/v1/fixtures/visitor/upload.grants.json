@@ -1,0 +1,32 @@
+{
+  "decision_example": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  },
+  "repeat_of_decision_example": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "upload_url": "https://storage.example.com/temporary-upload",
+      "method": "PUT",
+      "required_headers": {
+        "Content-Type": "application/pdf",
+        "x-goog-content-length-range": "0,245760"
+      },
+      "expires_in": 600
+    }
+  }
+}

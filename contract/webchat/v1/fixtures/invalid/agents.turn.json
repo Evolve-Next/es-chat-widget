@@ -1,0 +1,78 @@
+{
+  "contact_number_on_web_chat": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 72,
+      "platform": "WEBCHAT",
+      "contact_number": "447700900123",
+      "timezone": "Asia/Kolkata",
+      "visitor_timezone": "Europe/London",
+      "web_context": {
+        "page_url": "https://example.com/products/chair",
+        "page_title": "Office Chair",
+        "referrer": "https://google.com",
+        "utm_source": "google"
+      }
+    }
+  },
+  "given_number_without_country_code": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 72,
+      "platform": "WEBCHAT",
+      "contact_number": null,
+      "timezone": "Asia/Kolkata",
+      "visitor_timezone": "Europe/London",
+      "web_context": {
+        "page_url": "https://example.com/products/chair",
+        "page_title": "Office Chair",
+        "referrer": "https://google.com",
+        "utm_source": "google"
+      },
+      "given_number": "07700900123"
+    }
+  },
+  "given_number_on_whatsapp": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 73,
+      "platform": "WHATSAPP",
+      "contact_number": "919876543210",
+      "timezone": "Asia/Kolkata",
+      "given_number": "+447700900123"
+    }
+  },
+  "page_url_with_query": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 72,
+      "platform": "WEBCHAT",
+      "contact_number": null,
+      "timezone": "Asia/Kolkata",
+      "visitor_timezone": "Europe/London",
+      "web_context": {
+        "page_url": "https://example.com/?token=abc"
+      }
+    }
+  }
+}

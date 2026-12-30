@@ -1,0 +1,225 @@
+{
+  "text": {
+    "type": "text",
+    "message": {
+      "text": "View pricing"
+    }
+  },
+  "image": {
+    "type": "image",
+    "message": {
+      "file_id": "media_351c",
+      "link": null,
+      "mime_type": "image/jpeg",
+      "file_size": 180,
+      "caption": "Front view",
+      "preview_id": "media_351p"
+    }
+  },
+  "voice_note": {
+    "type": "audio",
+    "message": {
+      "file_id": "media_8a25",
+      "link": null,
+      "mime_type": "audio/mp4",
+      "file_size": 40,
+      "voice": true
+    }
+  },
+  "audio": {
+    "type": "audio",
+    "message": {
+      "file_id": "media_431b",
+      "link": null,
+      "mime_type": "audio/mpeg",
+      "file_size": 900,
+      "voice": false
+    }
+  },
+  "video": {
+    "type": "video",
+    "message": {
+      "file_id": "media_7cf1",
+      "link": null,
+      "mime_type": "video/mp4",
+      "file_size": 5120,
+      "caption": "Demo"
+    }
+  },
+  "document": {
+    "type": "document",
+    "message": {
+      "file_id": "media_944f",
+      "link": null,
+      "mime_type": "application/pdf",
+      "file_size": 240,
+      "filename": "brief.pdf",
+      "caption": "Project brief"
+    }
+  },
+  "location": {
+    "type": "location",
+    "message": {
+      "latitude": 28.6129,
+      "longitude": 77.2295,
+      "name": "India Gate",
+      "address": "New Delhi"
+    }
+  },
+  "button_selection": {
+    "type": "interactive",
+    "message": {
+      "type": "button_reply",
+      "button_reply": {
+        "id": "opt_72ad",
+        "title": "Pro"
+      }
+    }
+  },
+  "list_selection": {
+    "type": "interactive",
+    "message": {
+      "type": "list_reply",
+      "list_reply": {
+        "id": "opt_ae21",
+        "title": "Sales",
+        "description": "Plans and pricing"
+      }
+    }
+  },
+  "date_selection": {
+    "type": "interactive",
+    "message": {
+      "type": "list_reply",
+      "list_reply": {
+        "id": "opt_a54e",
+        "title": "Thursday - 07/01/2027"
+      }
+    }
+  },
+  "csat_answer": {
+    "type": "interactive",
+    "message": {
+      "type": "list_reply",
+      "list_reply": {
+        "id": "opt_114a",
+        "title": "Good"
+      }
+    }
+  },
+  "prompt_buttons": {
+    "type": "interactive",
+    "message": {
+      "type": "button",
+      "body": {
+        "text": "Choose a plan"
+      },
+      "action": {
+        "buttons": [
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_72ad",
+              "title": "Pro"
+            }
+          },
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_89ca",
+              "title": "Basic"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "prompt_list": {
+    "type": "interactive",
+    "message": {
+      "type": "list",
+      "body": {
+        "text": "Which department?"
+      },
+      "action": {
+        "button": "Choose",
+        "sections": [
+          {
+            "title": "Departments",
+            "rows": [
+              {
+                "id": "opt_ae21",
+                "title": "Sales",
+                "description": "Plans and pricing"
+              },
+              {
+                "id": "opt_ace2",
+                "title": "Support"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "prompt_link": {
+    "type": "interactive",
+    "message": {
+      "type": "cta_url",
+      "body": {
+        "text": "Explore plans"
+      },
+      "action": {
+        "name": "cta_url",
+        "parameters": {
+          "display_text": "View plans",
+          "url": "https://example.com/plans"
+        }
+      }
+    }
+  },
+  "prompt_date_picker": {
+    "type": "interactive",
+    "message": {
+      "type": "date_picker",
+      "body": {
+        "text": "Choose a date"
+      },
+      "action": {
+        "time_zone": "Asia/Kolkata",
+        "dates": [
+          {
+            "id": "opt_a54e",
+            "title": "Thursday - 07/01/2027",
+            "date": "2027-01-07"
+          }
+        ]
+      }
+    }
+  },
+  "prompt_csat": {
+    "type": "interactive",
+    "message": {
+      "type": "csat",
+      "body": {
+        "text": "How was your experience?"
+      },
+      "action": {
+        "options": [
+          {
+            "id": "opt_879a",
+            "title": "Poor"
+          },
+          {
+            "id": "opt_114a",
+            "title": "Good"
+          },
+          {
+            "id": "opt_634f",
+            "title": "Excellent"
+          }
+        ]
+      }
+    }
+  }
+}

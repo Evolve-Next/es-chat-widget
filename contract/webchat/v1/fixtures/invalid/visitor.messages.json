@@ -1,0 +1,370 @@
+{
+  "fourth_reply_button": {
+    "id": "msg_9bb2",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "button",
+      "body": {
+        "text": "Choose a plan"
+      },
+      "action": {
+        "buttons": [
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_72ad",
+              "title": "Pro"
+            }
+          },
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_89ca",
+              "title": "Basic"
+            }
+          },
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_0003",
+              "title": "Three"
+            }
+          },
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_0004",
+              "title": "Four"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "eleventh_list_row": {
+    "id": "msg_7ce2",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "list",
+      "body": {
+        "text": "Which department?"
+      },
+      "action": {
+        "button": "Choose",
+        "sections": [
+          {
+            "title": "All",
+            "rows": [
+              {
+                "id": "opt_0000",
+                "title": "Row 0"
+              },
+              {
+                "id": "opt_0001",
+                "title": "Row 1"
+              },
+              {
+                "id": "opt_0002",
+                "title": "Row 2"
+              },
+              {
+                "id": "opt_0003",
+                "title": "Row 3"
+              },
+              {
+                "id": "opt_0004",
+                "title": "Row 4"
+              },
+              {
+                "id": "opt_0005",
+                "title": "Row 5"
+              },
+              {
+                "id": "opt_0006",
+                "title": "Row 6"
+              },
+              {
+                "id": "opt_0007",
+                "title": "Row 7"
+              },
+              {
+                "id": "opt_0008",
+                "title": "Row 8"
+              },
+              {
+                "id": "opt_0009",
+                "title": "Row 9"
+              },
+              {
+                "id": "opt_0010",
+                "title": "Row 10"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "button_title_21_characters": {
+    "id": "msg_9bb2",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "button",
+      "body": {
+        "text": "Choose a plan"
+      },
+      "action": {
+        "buttons": [
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_72ad",
+              "title": "xxxxxxxxxxxxxxxxxxxxx"
+            }
+          },
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_89ca",
+              "title": "Basic"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "row_title_25_characters": {
+    "id": "msg_7ce2",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "list",
+      "body": {
+        "text": "Which department?"
+      },
+      "action": {
+        "button": "Choose",
+        "sections": [
+          {
+            "title": "Departments",
+            "rows": [
+              {
+                "id": "opt_ae21",
+                "title": "xxxxxxxxxxxxxxxxxxxxxxxxx",
+                "description": "Plans and pricing"
+              },
+              {
+                "id": "opt_ace2",
+                "title": "Support"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "row_description_73_characters": {
+    "id": "msg_7ce2",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "list",
+      "body": {
+        "text": "Which department?"
+      },
+      "action": {
+        "button": "Choose",
+        "sections": [
+          {
+            "title": "Departments",
+            "rows": [
+              {
+                "id": "opt_ae21",
+                "title": "Sales",
+                "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              },
+              {
+                "id": "opt_ace2",
+                "title": "Support"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "section_title_21_characters": {
+    "id": "msg_7ce2",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "list",
+      "body": {
+        "text": "Which department?"
+      },
+      "action": {
+        "button": "Choose",
+        "sections": [
+          {
+            "title": "xxxxxxxxxxxxxxxxxxxxx",
+            "rows": [
+              {
+                "id": "opt_ae21",
+                "title": "Sales",
+                "description": "Plans and pricing"
+              },
+              {
+                "id": "opt_ace2",
+                "title": "Support"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "interactive_body_1025_characters": {
+    "id": "msg_9bb2",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "button",
+      "body": {
+        "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "action": {
+        "buttons": [
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_72ad",
+              "title": "Pro"
+            }
+          },
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_89ca",
+              "title": "Basic"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "script_link": {
+    "id": "msg_d9ee",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "cta_url",
+      "body": {
+        "text": "Explore plans"
+      },
+      "action": {
+        "name": "cta_url",
+        "parameters": {
+          "display_text": "View plans",
+          "url": "javascript:alert(1)"
+        }
+      }
+    }
+  },
+  "sixth_csat_option": {
+    "id": "msg_ab02",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "csat",
+      "body": {
+        "text": "How was your experience?"
+      },
+      "action": {
+        "options": [
+          {
+            "id": "opt_0000",
+            "title": "0"
+          },
+          {
+            "id": "opt_0001",
+            "title": "1"
+          },
+          {
+            "id": "opt_0002",
+            "title": "2"
+          },
+          {
+            "id": "opt_0003",
+            "title": "3"
+          },
+          {
+            "id": "opt_0004",
+            "title": "4"
+          },
+          {
+            "id": "opt_0005",
+            "title": "5"
+          }
+        ]
+      }
+    }
+  },
+  "database_id": {
+    "id": 8131,
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "text",
+    "text": {
+      "body": "How can we help you?"
+    }
+  },
+  "choice_without_reply_to": {
+    "id": "msg_a101",
+    "sender": "visitor",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "button_reply",
+      "button_reply": {
+        "id": "opt_72ad",
+        "title": "Pro"
+      }
+    },
+    "client_message_id": "cmsg_92b2"
+  },
+  "third_reaction": {
+    "id": "msg_8f31",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "text",
+    "text": {
+      "body": "How can we help you?"
+    },
+    "reactions": [
+      {
+        "sender": "visitor",
+        "emoji": "👍"
+      },
+      {
+        "sender": "business",
+        "emoji": "🙏"
+      },
+      {
+        "sender": "visitor",
+        "emoji": "🎉"
+      }
+    ]
+  }
+}

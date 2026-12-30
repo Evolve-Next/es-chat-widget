@@ -1,0 +1,28 @@
+{
+  "success_with_message": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      },
+      "message": "success"
+    }
+  ],
+  "refusal_without_code": [
+    {
+      "message": "No.",
+      "data": {
+        "status": 409
+      }
+    },
+    null
+  ],
+  "both_null": [null, null]
+}

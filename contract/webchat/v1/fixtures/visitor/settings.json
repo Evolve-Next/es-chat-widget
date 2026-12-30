@@ -1,0 +1,202 @@
+{
+  "decision_example": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "enabled": true,
+      "appearance": {
+        "name": "Acme Support",
+        "avatar_url": "https://cdn.example.com/support.png",
+        "primary_color": "#2563EB",
+        "position": "right"
+      },
+      "welcome": {
+        "message": "Hello! How can we help you?",
+        "starters": ["View pricing", "Book a demo", "Talk to sales", "Get support"]
+      },
+      "features": {
+        "file_uploads": true,
+        "voice_notes": true,
+        "location": true
+      },
+      "whatsapp": {
+        "enabled": true,
+        "url": "https://wa.me/919876543210"
+      },
+      "branding": {
+        "name": "EasySocial"
+      },
+      "privacy_url": "https://example.com/privacy",
+      "unavailable_message": "We're currently unavailable."
+    }
+  },
+  "full": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "enabled": true,
+      "appearance": {
+        "name": "Acme Support",
+        "avatar_url": "https://cdn.example.com/support.png",
+        "primary_color": "#2563EB",
+        "position": "left",
+        "visitor_bubble_color": "#1D4ED8",
+        "business_bubble_color": "#F3F4F6"
+      },
+      "welcome": {
+        "message": "Hello! How can we help you?",
+        "starters": ["View pricing", "Book a demo", "Talk to sales", "Get support"]
+      },
+      "features": {
+        "file_uploads": true,
+        "voice_notes": true,
+        "location": true
+      },
+      "whatsapp": {
+        "enabled": true,
+        "url": "https://wa.me/919876543210?text=Hello%2C%20I%20was%20chatting%20on%20your%20website%20and%20would%20like%20to%20continue%20here."
+      },
+      "branding": {
+        "name": "EasySocial"
+      },
+      "privacy_url": "https://example.com/privacy",
+      "unavailable_message": "We're currently unavailable."
+    }
+  },
+  "minimal": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "enabled": true,
+      "appearance": {
+        "name": "Acme",
+        "avatar_url": null,
+        "primary_color": "#2563EB",
+        "position": "right",
+        "visitor_bubble_color": null,
+        "business_bubble_color": null
+      },
+      "welcome": {
+        "message": "Hello! How can we help you?",
+        "starters": []
+      },
+      "features": {
+        "file_uploads": false,
+        "voice_notes": false,
+        "location": true
+      },
+      "whatsapp": {
+        "enabled": false,
+        "url": null
+      },
+      "branding": {
+        "name": "EasySocial"
+      },
+      "privacy_url": null,
+      "unavailable_message": "We're currently unavailable. Please try again later."
+    }
+  },
+  "white_label": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "enabled": true,
+      "appearance": {
+        "name": "Acme",
+        "avatar_url": null,
+        "primary_color": "#2563EB",
+        "position": "right",
+        "visitor_bubble_color": null,
+        "business_bubble_color": null
+      },
+      "welcome": {
+        "message": "Hello! How can we help you?",
+        "starters": []
+      },
+      "features": {
+        "file_uploads": false,
+        "voice_notes": false,
+        "location": true
+      },
+      "whatsapp": {
+        "enabled": false,
+        "url": null
+      },
+      "branding": {
+        "name": "MsgMaker"
+      },
+      "privacy_url": null,
+      "unavailable_message": "We're currently unavailable. Please try again later."
+    }
+  },
+  "white_label_without_brand": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "enabled": true,
+      "appearance": {
+        "name": "Acme",
+        "avatar_url": null,
+        "primary_color": "#2563EB",
+        "position": "right",
+        "visitor_bubble_color": null,
+        "business_bubble_color": null
+      },
+      "welcome": {
+        "message": "Hello! How can we help you?",
+        "starters": []
+      },
+      "features": {
+        "file_uploads": false,
+        "voice_notes": false,
+        "location": true
+      },
+      "whatsapp": {
+        "enabled": false,
+        "url": null
+      },
+      "branding": null,
+      "privacy_url": null,
+      "unavailable_message": "We're currently unavailable. Please try again later."
+    }
+  },
+  "unicode_at_limit": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "enabled": true,
+      "appearance": {
+        "name": "Acme",
+        "avatar_url": null,
+        "primary_color": "#2563EB",
+        "position": "right",
+        "visitor_bubble_color": null,
+        "business_bubble_color": null
+      },
+      "welcome": {
+        "message": "नमस्ते! 👋\nهل يمكننا مساعدتك؟",
+        "starters": ["😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀", "الأسعار"]
+      },
+      "features": {
+        "file_uploads": false,
+        "voice_notes": false,
+        "location": true
+      },
+      "whatsapp": {
+        "enabled": false,
+        "url": null
+      },
+      "branding": {
+        "name": "EasySocial"
+      },
+      "privacy_url": null,
+      "unavailable_message": "We're currently unavailable. Please try again later."
+    }
+  }
+}

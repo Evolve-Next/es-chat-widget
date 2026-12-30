@@ -1,0 +1,13 @@
+{
+  "with_web_chat": {
+    "bucket": "2026-12-29T00:00:00.000+05:30",
+    "whatsapp_sessions": 10,
+    "webchat_sessions": 4,
+    "total_sessions": 14
+  },
+  "old_api": {
+    "bucket": "2026-12-29T00:00:00.000+05:30",
+    "whatsapp_sessions": 10,
+    "total_sessions": 10
+  }
+}

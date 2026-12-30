@@ -1,0 +1,86 @@
+{
+  "decision_example": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "available": true,
+      "can_start": true,
+      "can_send": true,
+      "can_upload": true,
+      "can_react": true,
+      "can_submit_csat": true,
+      "retry_after": null
+    }
+  },
+  "new_visitor": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "available": true,
+      "can_start": true,
+      "can_send": true,
+      "can_upload": false,
+      "can_react": false,
+      "can_submit_csat": false,
+      "retry_after": null
+    }
+  },
+  "daily_cap_new_visitor": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "available": false,
+      "can_start": false,
+      "can_send": false,
+      "can_upload": false,
+      "can_react": false,
+      "can_submit_csat": false,
+      "retry_after": 60
+    }
+  },
+  "daily_cap_existing_chat": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "available": true,
+      "can_start": false,
+      "can_send": true,
+      "can_upload": true,
+      "can_react": true,
+      "can_submit_csat": true,
+      "retry_after": null
+    }
+  },
+  "unfunded_existing_chat": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "available": false,
+      "can_start": false,
+      "can_send": false,
+      "can_upload": false,
+      "can_react": true,
+      "can_submit_csat": true,
+      "retry_after": 60
+    }
+  },
+  "uploads_off": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "available": true,
+      "can_start": true,
+      "can_send": true,
+      "can_upload": false,
+      "can_react": true,
+      "can_submit_csat": true,
+      "retry_after": null
+    }
+  }
+}

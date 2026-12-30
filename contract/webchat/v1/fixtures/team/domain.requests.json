@@ -1,0 +1,8 @@
+{
+  "hostname": {
+    "domain": "example.com"
+  },
+  "url": {
+    "domain": "https://www.example.com/pricing?x=1"
+  }
+}

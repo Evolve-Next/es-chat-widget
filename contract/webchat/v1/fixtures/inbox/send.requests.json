@@ -1,0 +1,122 @@
+{
+  "text": {
+    "leadId": 72,
+    "lastId": 172,
+    "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+    "message": {
+      "type": "text",
+      "message": {
+        "text": "Hello, how can I help?"
+      }
+    }
+  },
+  "image": {
+    "leadId": 72,
+    "lastId": 172,
+    "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a02",
+    "message": {
+      "type": "image",
+      "message": {
+        "link": "https://cdn.example.com/assets/oak.jpg",
+        "caption": "Oak"
+      }
+    }
+  },
+  "video": {
+    "leadId": 72,
+    "lastId": 172,
+    "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a03",
+    "message": {
+      "type": "video",
+      "message": {
+        "link": "https://cdn.example.com/assets/oak.mp4"
+      }
+    }
+  },
+  "audio": {
+    "leadId": 72,
+    "lastId": 172,
+    "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a04",
+    "message": {
+      "type": "audio",
+      "message": {
+        "link": "https://cdn.example.com/assets/oak.m4a"
+      }
+    }
+  },
+  "document": {
+    "leadId": 72,
+    "lastId": 172,
+    "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a05",
+    "message": {
+      "type": "document",
+      "message": {
+        "link": "https://cdn.example.com/assets/oak.pdf",
+        "filename": "oak.pdf"
+      }
+    }
+  },
+  "location": {
+    "leadId": 72,
+    "lastId": 172,
+    "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a06",
+    "message": {
+      "type": "location",
+      "message": {
+        "latitude": 28.6129,
+        "longitude": 77.2295,
+        "name": "India Gate",
+        "address": "New Delhi"
+      }
+    }
+  },
+  "reaction_set": {
+    "leadId": 72,
+    "lastId": 172,
+    "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a07",
+    "message": {
+      "type": "reaction",
+      "message": {
+        "message_id": "msg_73dd",
+        "emoji": "👍"
+      }
+    }
+  },
+  "reaction_remove": {
+    "leadId": 72,
+    "lastId": 172,
+    "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a08",
+    "message": {
+      "type": "reaction",
+      "message": {
+        "message_id": "msg_73dd",
+        "emoji": ""
+      }
+    }
+  },
+  "text_and_resolve": {
+    "leadId": 72,
+    "lastId": 172,
+    "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a20",
+    "message": {
+      "type": "text",
+      "message": {
+        "text": "Hello, how can I help?"
+      }
+    },
+    "disengage": false,
+    "journey": "resolved"
+  },
+  "voice_note": {
+    "leadId": 72,
+    "lastId": 172,
+    "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a21",
+    "message": {
+      "type": "audio",
+      "message": {
+        "link": "https://cdn.example.com/assets/oak.m4a",
+        "voice": true
+      }
+    }
+  }
+}

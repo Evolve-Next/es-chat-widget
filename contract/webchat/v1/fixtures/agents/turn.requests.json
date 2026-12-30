@@ -1,0 +1,195 @@
+{
+  "decision_example": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 72,
+      "platform": "WEBCHAT",
+      "contact_number": null,
+      "timezone": "Asia/Kolkata",
+      "visitor_timezone": "Europe/London",
+      "web_context": {
+        "page_url": "https://example.com/products/chair",
+        "page_title": "Office Chair",
+        "referrer": "https://google.com",
+        "utm_source": "google"
+      }
+    }
+  },
+  "with_given_number": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 72,
+      "platform": "WEBCHAT",
+      "contact_number": null,
+      "timezone": "Asia/Kolkata",
+      "visitor_timezone": "Europe/London",
+      "web_context": {
+        "page_url": "https://example.com/products/chair",
+        "page_title": "Office Chair",
+        "referrer": "https://google.com",
+        "utm_source": "google"
+      },
+      "given_number": "+447700900123",
+      "lead_data": {
+        "name": null
+      }
+    }
+  },
+  "without_browser_data": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 72,
+      "platform": "WEBCHAT",
+      "contact_number": null,
+      "timezone": "Asia/Kolkata"
+    }
+  },
+  "invalid_visitor_timezone": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 72,
+      "platform": "WEBCHAT",
+      "contact_number": null,
+      "timezone": "Asia/Kolkata",
+      "visitor_timezone": "Mars/Phobos",
+      "web_context": {
+        "page_url": "https://example.com/products/chair",
+        "page_title": "Office Chair",
+        "referrer": "https://google.com",
+        "utm_source": "google"
+      }
+    }
+  },
+  "null_visitor_timezone": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 72,
+      "platform": "WEBCHAT",
+      "contact_number": null,
+      "timezone": "Asia/Kolkata",
+      "visitor_timezone": null,
+      "web_context": {
+        "page_url": "https://example.com/products/chair",
+        "page_title": "Office Chair",
+        "referrer": "https://google.com",
+        "utm_source": "google"
+      }
+    }
+  },
+  "all_campaign_fields": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 72,
+      "platform": "WEBCHAT",
+      "contact_number": null,
+      "timezone": "Asia/Kolkata",
+      "visitor_timezone": "Europe/London",
+      "web_context": {
+        "page_url": "https://example.com/products/chair",
+        "page_title": "Office Chair",
+        "referrer": "https://google.com",
+        "utm_source": "google",
+        "utm_medium": "cpc",
+        "utm_campaign": "summer_sale",
+        "utm_term": "chair",
+        "utm_content": "banner"
+      }
+    }
+  },
+  "named_lead": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 72,
+      "platform": "WEBCHAT",
+      "contact_number": null,
+      "timezone": "Asia/Kolkata",
+      "visitor_timezone": "Europe/London",
+      "web_context": {
+        "page_url": "https://example.com/products/chair",
+        "page_title": "Office Chair",
+        "referrer": "https://google.com",
+        "utm_source": "google"
+      },
+      "lead_data": {
+        "name": "Asha"
+      }
+    }
+  },
+  "whatsapp": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 73,
+      "platform": "WHATSAPP",
+      "contact_number": "919876543210",
+      "timezone": "Asia/Kolkata"
+    }
+  },
+  "instagram": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 73,
+      "platform": "INSTAGRAM",
+      "contact_number": null,
+      "timezone": "Asia/Kolkata"
+    }
+  },
+  "messenger": {
+    "version": 1,
+    "event_id": "evt_81",
+    "event_type": "ai_superbot.observation.unresponsive_lead",
+    "pickup_reason": "inbound_message",
+    "business_id": 41,
+    "timestamp": "2026-12-29T10:30:00Z",
+    "payload": {
+      "lead_id": 73,
+      "platform": "MESSENGER",
+      "contact_number": null,
+      "timezone": "Asia/Kolkata"
+    }
+  }
+}

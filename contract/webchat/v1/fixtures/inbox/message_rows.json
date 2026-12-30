@@ -1,0 +1,134 @@
+{
+  "visitor_text": {
+    "id": 9001,
+    "lead_id": 72,
+    "message_id": "msg_t9001",
+    "sent_by": "user",
+    "platform": "WEBCHAT",
+    "status": "read",
+    "created_at": "2026-12-29T10:30:00Z",
+    "sender_id": null,
+    "label": null,
+    "replied_msg_id": null,
+    "reactions": null,
+    "type": "text",
+    "message": {
+      "text": "View pricing"
+    }
+  },
+  "team_reply": {
+    "id": 9002,
+    "lead_id": 72,
+    "message_id": "msg_t9002",
+    "sent_by": "self",
+    "platform": "WEBCHAT",
+    "status": "sent",
+    "created_at": "2026-12-29T10:30:00Z",
+    "sender_id": 12,
+    "label": null,
+    "replied_msg_id": null,
+    "reactions": null,
+    "type": "text",
+    "message": {
+      "text": "View pricing"
+    }
+  },
+  "visitor_image": {
+    "id": 9003,
+    "lead_id": 72,
+    "message_id": "msg_t9003",
+    "sent_by": "user",
+    "platform": "WEBCHAT",
+    "status": "read",
+    "created_at": "2026-12-29T10:30:00Z",
+    "sender_id": null,
+    "label": null,
+    "replied_msg_id": null,
+    "reactions": null,
+    "type": "image",
+    "message": {
+      "file_id": "media_351c",
+      "link": null,
+      "mime_type": "image/jpeg",
+      "file_size": 180,
+      "caption": "Front view",
+      "preview_id": "media_351p"
+    }
+  },
+  "visitor_choice": {
+    "id": 9004,
+    "lead_id": 72,
+    "message_id": "msg_t9004",
+    "sent_by": "user",
+    "platform": "WEBCHAT",
+    "status": "read",
+    "created_at": "2026-12-29T10:30:00Z",
+    "sender_id": null,
+    "label": null,
+    "replied_msg_id": 8990,
+    "reactions": null,
+    "type": "interactive",
+    "message": {
+      "type": "button_reply",
+      "button_reply": {
+        "id": "opt_72ad",
+        "title": "Pro"
+      }
+    }
+  },
+  "with_reactions": {
+    "id": 9005,
+    "lead_id": 72,
+    "message_id": "msg_t9005",
+    "sent_by": "user",
+    "platform": "WEBCHAT",
+    "status": "read",
+    "created_at": "2026-12-29T10:30:00Z",
+    "sender_id": null,
+    "label": null,
+    "replied_msg_id": null,
+    "reactions": {
+      "self": {
+        "emoji": "👍"
+      }
+    },
+    "type": "text",
+    "message": {
+      "text": "View pricing"
+    }
+  },
+  "superbot_reply": {
+    "id": 9006,
+    "lead_id": 72,
+    "message_id": "msg_t9006",
+    "sent_by": "self",
+    "platform": "WEBCHAT",
+    "status": "delivered",
+    "created_at": "2026-12-29T10:30:00Z",
+    "sender_id": 8157,
+    "label": "AI",
+    "replied_msg_id": null,
+    "reactions": null,
+    "type": "text",
+    "message": {
+      "text": "View pricing"
+    }
+  },
+  "unknown_type": {
+    "id": 9007,
+    "lead_id": 72,
+    "message_id": "msg_t9007",
+    "sent_by": "user",
+    "platform": "WEBCHAT",
+    "status": "read",
+    "created_at": "2026-12-29T10:30:00Z",
+    "sender_id": null,
+    "label": null,
+    "replied_msg_id": null,
+    "reactions": null,
+    "type": "hologram",
+    "message": {
+      "id": "x"
+    }
+  }
+}

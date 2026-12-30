@@ -1,0 +1,27 @@
+{
+  "web_chat_installed": {
+    "name": "Acme Support",
+    "type": "WEBCHAT",
+    "state": "installed"
+  },
+  "web_chat_not_installed": {
+    "name": "Acme Support",
+    "type": "WEBCHAT",
+    "state": "not_installed"
+  },
+  "web_chat_disabled": {
+    "name": "Acme Support",
+    "type": "WEBCHAT",
+    "state": "disabled"
+  },
+  "web_chat_suspended": {
+    "name": "Acme Support",
+    "type": "WEBCHAT",
+    "state": "suspended"
+  },
+  "whatsapp": {
+    "name": "Acme",
+    "type": "WHATSAPP",
+    "phone_number": "919876543210"
+  }
+}

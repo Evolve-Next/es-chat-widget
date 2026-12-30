@@ -1,0 +1,36 @@
+{
+  "not_signed_in": {
+    "status": 401,
+    "success": false,
+    "message": "Unauthorized Access"
+  },
+  "no_permission": {
+    "status": 403,
+    "success": false,
+    "message": "Not authorized to perform this action"
+  },
+  "invalid_field": {
+    "status": 422,
+    "success": false,
+    "message": "VALIDATION_FAILURE",
+    "messages": {
+      "errors": [
+        {
+          "rule": "maxLength",
+          "field": "appearance.name",
+          "message": "At most 60 characters."
+        }
+      ]
+    }
+  },
+  "no_chatbot_before_first_save": {
+    "status": 404,
+    "success": false,
+    "message": "No chatbot found."
+  },
+  "old_api": {
+    "status": 404,
+    "success": false,
+    "message": "page not found"
+  }
+}

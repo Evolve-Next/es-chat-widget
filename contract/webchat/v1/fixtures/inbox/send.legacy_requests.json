@@ -1,0 +1,57 @@
+{
+  "text": {
+    "leadId": 72,
+    "lastId": 172,
+    "message": {
+      "type": "text",
+      "message": {
+        "text": "Hello, how can I help?"
+      }
+    }
+  },
+  "last_id_as_digits": {
+    "leadId": 72,
+    "lastId": "1798626600000",
+    "message": {
+      "type": "text",
+      "message": {
+        "text": "Hello, how can I help?"
+      }
+    }
+  },
+  "image_link": {
+    "leadId": 72,
+    "lastId": 173,
+    "message": {
+      "type": "image",
+      "message": {
+        "link": "https://cdn.example.com/assets/oak.jpg",
+        "caption": "Oak"
+      }
+    }
+  },
+  "text_with_quote": {
+    "leadId": 72,
+    "lastId": 174,
+    "message": {
+      "type": "text",
+      "message": {
+        "text": "Hello, how can I help?"
+      },
+      "lead_message_id": 9001
+    }
+  },
+  "reaction": {
+    "leadId": 72,
+    "lastId": 9001,
+    "lmId": 9001,
+    "message": {
+      "type": "reaction",
+      "message": {
+        "emoji": "👍",
+        "message_id": "msg_73dd",
+        "reaction": "👍"
+      }
+    }
+  }
+}

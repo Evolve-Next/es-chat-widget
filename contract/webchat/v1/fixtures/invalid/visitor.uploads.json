@@ -1,0 +1,30 @@
+{
+  "ready_without_media_id": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "ready"
+    }
+  },
+  "media_id_before_ready": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "processing",
+      "media_id": "media_944f"
+    }
+  },
+  "rejected_without_reason": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "rejected"
+    }
+  }
+}

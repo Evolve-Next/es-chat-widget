@@ -1,0 +1,8 @@
+{
+  "some": {
+    "web_chat_excluded_count": 3
+  },
+  "none": {
+    "web_chat_excluded_count": 0
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "decision_example": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31"
+    }
+  }
+}
