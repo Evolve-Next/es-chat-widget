@@ -16,7 +16,8 @@ const { WEBCHAT_SEED, WEBCHAT_SEEDS, WEBCHAT_FIRST } = (
 const SEEDS = WEBCHAT_SEED
   ? [Number(WEBCHAT_SEED)]
   : Array.from({ length: Number(WEBCHAT_SEEDS ?? 200) }, (_, index) => Number(WEBCHAT_FIRST ?? 1) + index);
-const STEPS = 60;
+const STEPS = 80;
+const MODE = (globalThis as unknown as { process: { env: Record<string, string> } }).process.env.WEBCHAT_MODE ?? "";
 
 const items = (state: ConversationState) => state.items.map(({ id, status }) => `${id}/${status}`).join(" ");
 
@@ -98,7 +99,10 @@ const run = async (seed: number, isHostile = false) => {
     world.api.business.keys = [KEY, SECOND_KEY];
     world.api.addBusiness([GUEST_KEY], [ORIGIN]);
   }
-  const tabs = [world.tab({ scope }), world.tab({ scope })];
+  const isMixed = isHostile && isScoped && MODE === "mixed";
+  const scopeNow = () => (isMixed && chance(0.4) ? undefined : scope);
+  const tabs = [world.tab({ scope: scopeNow() }), world.tab({ scope: scopeNow() })];
+  const resetSecrets = new Set<string>();
   /** The chat of the other business. Its texts are its own, and so is its conversation. */
   const guest = isHostile ? world.tab({ widgetKey: GUEST_KEY, scope: isScoped ? "biz_guest" : undefined }) : null;
   const keepApart = () => {
@@ -202,7 +206,7 @@ const run = async (seed: number, isHostile = false) => {
       () => {
         const tab = pick(awake());
         leave(tab);
-        tab.reload();
+        tab.reload(isMixed ? { scope: scopeNow() } : {});
         watch(tab);
         if (chance(0.7)) tab.chat.open();
       },
@@ -215,7 +219,7 @@ const run = async (seed: number, isHostile = false) => {
         leave(tab);
         crashedAt = world.clock.time;
         tab.close(true);
-        const next = world.tab({ scope, widgetKey: tab.widgetKey });
+        const next = world.tab({ scope: scopeNow(), widgetKey: tab.widgetKey });
         tabs.splice(tabs.indexOf(tab), 1, next);
         watch(next);
         next.chat.open();
@@ -247,7 +251,10 @@ const run = async (seed: number, isHostile = false) => {
         // In a split each tab can have a conversation of its own
         const lead = isHostile ? leadOf(tab) : current();
         for (const text of written.values()) text.isExcused = true;
+        const secret = tab.chat.secret();
         tab.chat.reset();
+        if (secret && [...world.storage].some(([k, v]) => k.includes(":revoke:") && v.includes(secret)))
+          resetSecrets.add(secret);
         resetAt = world.clock.time;
         if (lead) resets.push({ at: world.clock.time, lead });
         endings++;
@@ -309,7 +316,19 @@ const run = async (seed: number, isHostile = false) => {
     [1, "guest confirms", () => guest!.chat.confirmNewChat()],
     [0.5, "guest resets", () => guest!.chat.reset()],
   ];
-  if (isHostile) actions.push(...hostile);
+  if (isHostile) actions.push(...(isMixed ? hostile.filter(([, name]) => /guest|switch/.test(name)) : hostile));
+  // Looks away and back quickly
+  actions.push([
+    2,
+    "flicker",
+    () => {
+      const tab = pick(awake());
+      for (let i = 0; i < 10; i++) {
+        tab.hide();
+        tab.show();
+      }
+    },
+  ]);
   const total = actions.reduce((sum, [weight]) => sum + weight, 0);
 
   for (let step = 0; step < STEPS; step++) {
@@ -368,6 +387,28 @@ const run = async (seed: number, isHostile = false) => {
     const twice = textsOf(lead).find((text, index, all) => all.indexOf(text) !== index);
     if (twice) problems.push(`"${twice}" is stored twice`);
   }
+  // Invariants of the re-check
+  for (const tab of tabs) if (tab.state.ended) problems.push("the notice cannot be left");
+  const wasCleared = clearedAt > 0;
+  for (const secret of resetSecrets) {
+    const lead = world.api.leads.find((l) => l.secret === secret);
+    if (!wasFull && !wasCleared && lead && !lead.over) problems.push("a reset never reached the API");
+  }
+  for (const key of world.storage.keys())
+    // Without a scope an unfinished reset waits for its old key: a known limit
+    if (/:(revoke|end):/.test(key) && !wasFull && !(key.includes(":revoke:") && isSplit && !isScoped))
+      problems.push(`left ${key.slice(0, 30)}`);
+  if (!isSplit && !wasCleared && tabs[0]!.chat.secret() !== tabs[1]!.chat.secret()) problems.push("two identities");
+  for (const tab of tabs) {
+    const secret = tab.chat.secret();
+    if (secret && world.api.leads.find((l) => l.secret === secret)?.over)
+      problems.push("secret of an old conversation");
+  }
+  const before = { ran: world.clock.ran, requests: world.api.requests.length };
+  await world.advance(300_000);
+  if (world.clock.ran - before.ran > 600) problems.push(`${world.clock.ran - before.ran} timers in 5 quiet minutes`);
+  if (world.api.requests.length - before.requests > 60)
+    problems.push(`${world.api.requests.length - before.requests} requests in 5 quiet minutes`);
   const texts = world.api.leads.flatMap(textsOf);
   for (const [text, { isExcused }] of written) {
     if (!isExcused && !texts.includes(text)) problems.push(`"${text}" is lost`);
@@ -390,8 +431,11 @@ const run = async (seed: number, isHostile = false) => {
     }
     // Without a scope nobody can know, so there the API is asked
     const isKeyOf = (key: string) => theirs.business.keys.includes(key);
-    const isTried = ({ headers }: (typeof world.api.requests)[number]) =>
-      headers.authorization === `Bearer ${theirs.secret}` && !isKeyOf(headers["x-widget-key"]!);
+    // A page without the scope may ask GET /conversation once (contract 1.4.0), and nothing else
+    const isTried = ({ headers, method, path }: (typeof world.api.requests)[number]) =>
+      !(isMixed && method === "GET" && path.endsWith("/conversation")) &&
+      headers.authorization === `Bearer ${theirs.secret}` &&
+      !isKeyOf(headers["x-widget-key"]!);
     if (isScoped && world.api.requests.some(isTried)) problems.push("a secret went to the wrong business");
   }
   const secretOf = new Map<string, string>();
@@ -414,7 +458,7 @@ describe("two tabs in any order of events", () => {
     ["on a website that gets in the way", true],
   ])(
     `%s: lose nothing, repeat nothing and mix nothing (${SEEDS.length} seeds)`,
-    { timeout: 120_000 },
+    { timeout: 400_000 },
     async (_, isHostile) => {
       const failures: string[] = [];
       let messages = 0;

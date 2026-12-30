@@ -116,7 +116,8 @@ export class World {
     run(
       () => {
         if ((this.#freeAt.get(name) ?? 0) > this.clock.time) return this.lock(name, run, task);
-        this.#freeAt.set(name, this.clock.time + (this.storageLag ? LOCK_HELD_MS : 0));
+        // Without a lag it is free at once, whatever a test does to the clock
+        if (this.storageLag) this.#freeAt.set(name, this.clock.time + LOCK_HELD_MS);
         task();
       },
       Math.max(this.latency() / 5, (this.#freeAt.get(name) ?? 0) - this.clock.time),

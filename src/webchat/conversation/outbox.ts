@@ -5,7 +5,7 @@ import type { Ports } from "./ports";
 import type { Scope } from "./scope";
 import { Pause } from "./scope";
 import type { Identity, PendingSend, Store } from "./store";
-import { FIRST } from "./store";
+import { FIRST, leaseLeft } from "./store";
 
 /** Other tabs take over a send when its own tab has not touched it for this long. */
 const LEASE_MS = 30_000;
@@ -99,7 +99,7 @@ export class Outbox {
       failure: null,
       resumes: false,
       owner: this._tab,
-      leaseUntil: this._ports.clock.now() + LEASE_MS,
+      ...this._lease(),
       accepted: null,
     };
     this.sends.push(send);
@@ -215,7 +215,7 @@ export class Outbox {
    */
   private _takeOver(send: Outgoing): void {
     send.owner = this._tab;
-    if (!send.failure) send.leaseUntil = this._ports.clock.now() + LEASE_MS;
+    if (!send.failure) Object.assign(send, this._lease());
     this._save(send);
   }
 
@@ -224,10 +224,9 @@ export class Outbox {
     this._stopRenewing();
     const ours = this.sends.filter((send) => this._isOpen(send) && send.owner === this._tab);
     if (!ours.length) return;
-    const now = this._ports.clock.now();
     for (const send of ours) {
-      if (send.leaseUntil > now + LEASE_MS - RENEW_MS || !this._isStored(send)) continue;
-      send.leaseUntil = now + LEASE_MS;
+      if (leaseLeft(send, this._ports.clock.now()) > LEASE_MS - RENEW_MS || !this._isStored(send)) continue;
+      Object.assign(send, this._lease());
       this._save(send);
     }
     this._stopRenewing = this._scope.after(RENEW_MS, () => this._renew());
@@ -241,7 +240,12 @@ export class Outbox {
   }
 
   private _mayTake(send: PendingSend): boolean {
-    return send.owner === this._tab || send.leaseUntil <= this._ports.clock.now();
+    return send.owner === this._tab || !leaseLeft(send, this._ports.clock.now());
+  }
+
+  private _lease(ms = LEASE_MS): Pick<PendingSend, "leasedAt" | "leaseUntil"> {
+    const now = this._ports.clock.now();
+    return { leasedAt: now, leaseUntil: now + ms };
   }
 
   private _reopen(send: Outgoing): void {
@@ -250,7 +254,7 @@ export class Outbox {
     send.failure = null;
     send.resumes = false;
     send.owner = this._tab;
-    send.leaseUntil = this._ports.clock.now() + LEASE_MS;
+    Object.assign(send, this._lease());
     this._save(send);
     this._host.changed();
   }
@@ -278,9 +282,9 @@ export class Outbox {
     this._stopWatching();
     const leases = this.sends
       .filter((send) => !send.failure && !send.accepted && !this._mayTake(send))
-      .map((send) => send.leaseUntil);
+      .map((send) => leaseLeft(send, this._ports.clock.now()));
     if (!leases.length) return;
-    this._stopWatching = this._scope.after(Math.min(...leases) - this._ports.clock.now(), () => this.look());
+    this._stopWatching = this._scope.after(Math.min(...leases), () => this.look());
   }
 
   /**
@@ -288,7 +292,7 @@ export class Outbox {
    *
    * @returns false when another tab sends it, has sent it, or gave it up
    */
-  private async _claim(send: Outgoing, leaseMs: number): Promise<boolean> {
+  private async _claim(send: Outgoing): Promise<boolean> {
     const conversation = this._conversation;
     if (send.submission.type !== "text") return true;
     const claim = () => {
@@ -300,7 +304,7 @@ export class Outbox {
         return false;
       }
       send.owner = this._tab;
-      send.leaseUntil = this._ports.clock.now() + leaseMs;
+      Object.assign(send, this._lease());
       this._save(send);
       return true;
     };
@@ -333,11 +337,14 @@ export class Outbox {
       if ("ok" in identity) {
         answer = identity;
       } else {
-        const isOurs = await this._claim(send, LEASE_MS);
+        const isOurs = await this._claim(send);
         if (!this._isOpen(send)) return;
         if (!isOurs) {
-          // Gone from storage: another tab finished it. The conversation will show the message
-          if (send.owner === this._tab) this.sends = this.sends.filter((other) => other !== send);
+          // Gone from storage. If another tab finished it, the conversation will show the message
+          if (send.owner === this._tab) {
+            this.sends = this.sends.filter((other) => other !== send);
+            this._host.missing([send]);
+          }
           this._host.changed();
           return this.look();
         }
@@ -364,7 +371,7 @@ export class Outbox {
           if (++failures > MAX_RETRIES) return this._fail(send, answer.code, true);
           const wait = Math.max(backoff(failures, this._ports.random), answer.retryAfterMs);
           if (answer.code === "MESSAGE_RATE_LIMITED") this.limitedUntil = this._ports.clock.now() + wait;
-          send.leaseUntil = this._ports.clock.now() + wait + LEASE_MS;
+          Object.assign(send, this._lease(wait + LEASE_MS));
           this._save(send);
           this._host.changed();
           await this._retry.sleep(wait, answer.retryAfterMs);
@@ -374,7 +381,7 @@ export class Outbox {
         }
         case "verify":
           if (proof || !answer.siteKey) return this._fail(send, "VERIFICATION_FAILED");
-          send.leaseUntil = this._ports.clock.now() + CHALLENGE_TIMEOUT_MS + LEASE_MS;
+          Object.assign(send, this._lease(CHALLENGE_TIMEOUT_MS + LEASE_MS));
           this._save(send);
           proof = await this._prove(answer.siteKey);
           if (!proof) return this._fail(send, "VERIFICATION_FAILED");
