@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/html-vite";
 
 import { mountPanel } from "../src/webchat/app/panel";
 import { createSound } from "../src/webchat/app/sound";
+import styles from "../src/webchat/app/styles.scss?inline";
 import { readSettings } from "../src/webchat/contract";
 import type { WireFixtureName } from "../src/webchat/contract/fixtures";
 import { wireFixtureNames, wireFixtures } from "../src/webchat/contract/fixtures";
@@ -43,11 +44,13 @@ const start = async ({ settings, state, conversation, media }: WebChatArgs) => {
     loadApp: async () => {
       if (state === "app fails to load") throw new SettingsError("offline", true);
       return {
-        mountV1: (frame) =>
-          mountPanel(frame, readSettings(frame.settings)!, sampleConversation(conversation), createSound(), {
+        mountV1(frame) {
+          frame.addStyles(styles);
+          return mountPanel(frame, readSettings(frame.settings)!, sampleConversation(conversation), createSound(), {
             media: sampleMedia(sampleFiles(), media),
             features: ALL_FEATURES,
-          }),
+          });
+        },
       };
     },
   });

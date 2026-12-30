@@ -25,7 +25,6 @@ import { createScroller } from "./scroller";
 import type { Sound } from "./sound";
 import type { Status } from "./status";
 import { statusOf } from "./status";
-import styles from "./styles.scss?inline";
 import { createTools } from "./tools";
 import { button, glyph, iconButton, newTabNote } from "./ui";
 import { createUploadList } from "./upload-list";
@@ -298,7 +297,6 @@ export const mountPanel = (
     reactions.clicked(event);
   });
 
-  frame.addStyles(styles);
   // The colours of the business
   for (const name of ["--primary", "--on-primary", "--accent"]) {
     viewer.element.style.setProperty(name, panel.style.getPropertyValue(name));

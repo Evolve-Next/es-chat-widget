@@ -10,6 +10,7 @@ import { createMedia } from "../media";
 import { browserMediaPorts } from "../media/browser";
 import { mountPanel } from "./panel";
 import { createSound } from "./sound";
+import styles from "./styles.scss?inline";
 
 /** From the loader, or as the first loader did not hand it over: from the script tag. */
 const embedOf = (frame: WebChatFrame): NonNullable<WebChatFrame["embed"]> => {
@@ -34,5 +35,7 @@ export const mountV1: WebChatApp["mountV1"] = (frame) => {
   });
   const features = readFeatures(frame.settings);
   const media = createMedia({ ...embed, chat: conversation, features, ports: browserMediaPorts(ports) });
+  // Here and not in the panel: app.js is 1% smaller when its styles do not stand between its code
+  frame.addStyles(styles);
   return mountPanel(frame, settings, conversation, sound, { media, features, geolocation: navigator.geolocation });
 };
