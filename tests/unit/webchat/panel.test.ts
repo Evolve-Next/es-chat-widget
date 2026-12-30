@@ -261,6 +261,31 @@ describe("messages", () => {
     expect(find(".message .bubble")!.textContent).toBe(text);
   });
 
+  it("keeps the order while messages come at both ends, in between, move and go", async () => {
+    const all = Array.from({ length: 260 }, (_, index) => sampleItem("business", `Message ${index}`));
+    const { conversation, find, all: every } = await show({ phase: "active", items: all.slice(200, 230) });
+    const element = find(".message")!;
+    const shows = async (items: typeof all) => {
+      conversation.set({ items });
+      await settle();
+      const texts = every(".message .bubble").map(({ textContent }) => textContent);
+      expect(texts).toEqual(items.map(({ content }) => (content.type === "text" ? content.text : "")));
+      // No group is empty, and none grows without end
+      const sizes = every(".group").map(({ childElementCount }) => childElementCount);
+      expect(Math.min(...sizes, 1)).toBe(1);
+      expect(Math.max(...sizes, 1)).toBeLessThanOrEqual(100);
+    };
+    for (let from = 170; from >= 20; from -= 30) await shows(all.slice(from, 230));
+    for (let to = 231; to <= 260; to++) await shows(all.slice(20, to));
+    await shows([...all.slice(20, 100), all[0]!, ...all.slice(100, 260)]);
+    await shows([...all.slice(20, 258), all[259]!, all[258]!]);
+    await shows([...all.slice(20, 60), ...all.slice(180, 260)]);
+    expect(element.isConnected).toBe(true);
+    await shows([]);
+    expect(find(".messages")!.childElementCount).toBe(0);
+    await shows(all.slice(0, 3));
+  });
+
   it("opens a link button only at a safe address", async () => {
     const button = (url: string) => sampleItem("business", { type: "link", label: "Go", url, ...words });
     const { all } = await show({
