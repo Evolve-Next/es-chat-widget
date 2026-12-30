@@ -2919,7 +2919,7 @@
             },
             "uploads": {
               "type": "object",
-              "description": "New Visitor uploads.",
+              "description": "New Visitor uploads. A suspension stops Visitors only: the team can still send files. STORAGE_FULL stops new files of both.",
               "required": ["available", "reason"],
               "properties": {
                 "available": {
@@ -3001,7 +3001,7 @@
                 "type": "string"
               },
               "uniqueItems": true,
-              "description": "MIME types."
+              "description": "MIME types that nobody can send on Web chat now: not the Visitor, the team, Superbot or a chatflow."
             }
           }
         }
@@ -3580,6 +3580,11 @@
               "type": "string",
               "enum": ["connected", "disconnected", "confirmation_required"],
               "description": "The action shows only when enabled and connected. confirmation_required: another number is connected now."
+            },
+            "connected_number": {
+              "type": ["string", "null"],
+              "pattern": "^\\+[1-9]\\d{6,14}$",
+              "description": "The number that is connected now, for the confirmation. Null when none is."
             }
           }
         },
@@ -4349,7 +4354,7 @@
     },
     "LeadRow": {
       "type": "object",
-      "description": "The fields of an existing Lead row that this contract uses.",
+      "description": "The fields of an existing Lead row that this contract uses. `platform` is on every Lead.",
       "required": ["id", "platform", "contact_number"],
       "properties": {
         "id": {
@@ -4387,6 +4392,16 @@
               "type": "null"
             }
           ]
+        },
+        "last_message": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LeadLastMessage"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "allOf": [
@@ -4415,6 +4430,89 @@
           }
         }
       ]
+    },
+    "LeadLastMessage": {
+      "type": "object",
+      "description": "`last_message` of a Lead in a list or a search. A part of the row. Take the channel from the Lead, not from here.",
+      "required": ["id", "type", "sent_by", "created_at"],
+      "properties": {
+        "id": {
+          "type": ["integer", "string"]
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platform": {
+          "type": "string"
+        },
+        "message_id": {
+          "type": ["string", "null"]
+        },
+        "client_message_id": {
+          "$ref": "#/$defs/ClientId"
+        },
+        "sent_by": {
+          "type": "string",
+          "enum": ["user", "self", "system"]
+        },
+        "message": {
+          "type": ["object", "null"]
+        },
+        "status": {
+          "type": ["string", "null"]
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "FoundMessage": {
+      "type": "object",
+      "description": "One row of `payload.lms.data` of the existing Lead search, for a message of a Web chat Lead. The text is masked like the message itself.",
+      "required": ["id", "lead_id", "type", "sent_by", "created_at", "lead"],
+      "properties": {
+        "id": {
+          "type": ["integer", "string"]
+        },
+        "lead_id": {
+          "type": ["integer", "string"]
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sent_by": {
+          "type": "string"
+        },
+        "status": {
+          "type": ["string", "null"]
+        },
+        "message": {
+          "type": "object"
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "lead": {
+          "type": "object",
+          "required": ["platform", "contact_number", "web_chat"],
+          "properties": {
+            "name": {
+              "type": ["string", "null"]
+            },
+            "platform": {
+              "const": "WEBCHAT"
+            },
+            "contact_number": {
+              "type": "null"
+            },
+            "web_chat": {
+              "$ref": "#/$defs/LeadWebChat"
+            }
+          }
+        }
+      }
     },
     "PushData": {
       "type": "object",
@@ -4869,7 +4967,7 @@
     },
     "InboxSend": {
       "type": "object",
-      "description": "Argument of `send-webchat-message` on the team's existing namespace. Fields as in the existing send events, plus client_message_id. A second authorized socket, such as a notification reply, may send it too.",
+      "description": "Argument of `send-webchat-message` on the team's existing namespace. Fields as in the existing send events, plus client_message_id. A second authorized socket, such as a notification reply, may send it too. A reaction never takes control and starts no automation. Clients offer none while a bot has control (BOT_IN_CONTROL), as for a reply; the API does not refuse one that arrives, for example from an older app. The business side has one reaction per message, shared by the team and the bots.",
       "required": ["leadId", "lastId", "client_message_id", "message"],
       "properties": {
         "leadId": {
@@ -5863,18 +5961,35 @@
       "description": "GET /api/engage/v1/lead/dashboard/queue: the existing answer with `visitor_code`.",
       "required": ["unassigned", "oldest"],
       "properties": {
-        "unassigned": { "type": "integer", "minimum": 0 },
+        "unassigned": {
+          "type": "integer",
+          "minimum": 0
+        },
         "oldest": {
           "anyOf": [
-            { "type": "null" },
+            {
+              "type": "null"
+            },
             {
               "type": "object",
               "required": ["lead_id", "name", "platform", "waiting_sec"],
               "properties": {
-                "lead_id": { "type": "integer", "minimum": 1 },
-                "name": { "type": ["string", "null"] },
-                "platform": { "type": "string", "minLength": 1, "description": "Lowercase here, as today: `webchat`." },
-                "waiting_sec": { "type": "integer", "minimum": 0 },
+                "lead_id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "name": {
+                  "type": ["string", "null"]
+                },
+                "platform": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Lowercase here, as today: `webchat`."
+                },
+                "waiting_sec": {
+                  "type": "integer",
+                  "minimum": 0
+                },
                 "visitor_code": {
                   "type": ["string", "null"],
                   "pattern": "^[A-Z0-9]{4,8}$",

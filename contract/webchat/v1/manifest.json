@@ -1,6 +1,6 @@
 {
   "contract": "web-chat",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "schema_dialect": "https://json-schema.org/draft/2020-12/schema",
   "files": [
     {
@@ -9,11 +9,11 @@
     },
     {
       "path": "openapi.json",
-      "sha256": "5eb7c83bfb9701eaaa51b920200d443bf1e502b819f4464a37ad8a6cd42528b2"
+      "sha256": "9f954c1b129850ed3f121c088e5773bc5e8cccb2aa59ed30f38ec054564c5368"
     },
     {
       "path": "schemas.json",
-      "sha256": "aa90ef358de3e331564d84c984cb1d745963a42ca00b865b78a9703ed90695bf"
+      "sha256": "56d9ff886df233d706f5af32d9f4f8b5e1c4ca74b0f863f42d486e8826767f1d"
     }
   ],
   "fixtures": [
@@ -110,8 +110,8 @@
       "schema": "schemas.json#/$defs/LeadRow",
       "direction": "api_to_team",
       "valid": true,
-      "cases": 12,
-      "sha256": "17d7ab484512e8ca69ebca3c6c8f05d5a55ba8ab49ce964f0a7af01c184f2640"
+      "cases": 14,
+      "sha256": "0d6c531d4344fe6943e04bf2447f9111ac4a9bf20936473ced9923e7578cee40"
     },
     {
       "path": "fixtures/inbox/message_rows.json",
@@ -352,7 +352,7 @@
       "direction": "api_to_team",
       "valid": true,
       "cases": 11,
-      "sha256": "2fc8085be471a2e0b2b3540936a4c57658185786b5b43655803478174c481725"
+      "sha256": "a3a1d5d7b0ac420915277579923866145719bf117695d904f5f7a65beaa1149d"
     },
     {
       "path": "fixtures/team/capability.json",
@@ -360,7 +360,7 @@
       "direction": "api_to_team",
       "valid": true,
       "cases": 19,
-      "sha256": "893734815dd9074b3251add29584d54430f4c46ec41be977b12ccd13dbdb7dc9"
+      "sha256": "bdfbc9ff266a525255268c258cb22c6a12802597126039a34664ea981e0bbf97"
     },
     {
       "path": "fixtures/team/chatbot_mode.requests.json",
@@ -459,6 +459,14 @@
       "sha256": "40b552afe040f0422279ed7657fbe0102a3008c70804b3d8d5e331cee925746a"
     },
     {
+      "path": "fixtures/team/found_messages.json",
+      "schema": "schemas.json#/$defs/FoundMessage",
+      "direction": "api_to_team",
+      "valid": true,
+      "cases": 3,
+      "sha256": "24e32787cf1f631448a6f3977789bd627655023c5de6fd9755047d39b2d93119"
+    },
+    {
       "path": "fixtures/team/given_number.requests.json",
       "schema": "schemas.json#/$defs/GivenNumberRequest",
       "direction": "team_to_api",
@@ -496,7 +504,7 @@
       "direction": "api_to_team",
       "valid": true,
       "cases": 12,
-      "sha256": "4cd93eebd59234dc09533c3c5b963450b58ca1b3ba0e83798b3e360dbc9b1d75"
+      "sha256": "9101ecf744b1e80b3d6de620e4faabb4b250f1ee008fffc5ea61702e495148f1"
     },
     {
       "path": "fixtures/team/settings.requests.json",

@@ -4,7 +4,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": true,
         "reason": null,
@@ -30,7 +30,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": true,
         "reason": null,
@@ -56,7 +56,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": false,
         "reason": "NOT_RELEASED",
@@ -82,7 +82,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": false,
         "reason": "NOT_IN_BETA",
@@ -108,7 +108,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": false,
         "reason": "PLAN_NOT_ELIGIBLE",
@@ -134,7 +134,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": false,
         "reason": "SUSPENDED_GLOBALLY",
@@ -160,7 +160,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": false,
         "reason": "SUSPENDED_FOR_BUSINESS",
@@ -186,7 +186,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": true,
         "reason": null,
@@ -212,7 +212,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": true,
         "reason": null,
@@ -238,7 +238,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": true,
         "reason": null,
@@ -264,7 +264,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": true,
         "reason": null,
@@ -290,7 +290,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": true,
         "reason": null,
@@ -316,7 +316,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": true,
         "reason": null,
@@ -342,7 +342,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": true,
         "reason": null,
@@ -368,7 +368,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": true,
         "reason": null,
@@ -394,7 +394,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": true,
         "reason": null,
@@ -420,7 +420,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": true,
         "reason": null,
@@ -446,7 +446,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": false,
         "reason": "SUSPENDED_GLOBALLY",
@@ -472,7 +472,7 @@
     "success": true,
     "message": "success",
     "payload": {
-      "contract_version": "1.4.0",
+      "contract_version": "1.5.0",
       "web_chat": {
         "available": true,
         "reason": null,
