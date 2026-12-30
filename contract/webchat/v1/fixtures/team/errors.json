@@ -258,5 +258,23 @@
         }
       ]
     }
+  },
+  "SUPERBOT_UNAVAILABLE_suspended_globally": {
+    "status": 422,
+    "success": false,
+    "message": "Superbot unavailable.",
+    "payload": {
+      "code": "SUPERBOT_UNAVAILABLE",
+      "reason": "SUSPENDED_GLOBALLY"
+    }
+  },
+  "SUPERBOT_UNAVAILABLE_suspended_for_business": {
+    "status": 422,
+    "success": false,
+    "message": "Superbot unavailable.",
+    "payload": {
+      "code": "SUPERBOT_UNAVAILABLE",
+      "reason": "SUSPENDED_FOR_BUSINESS"
+    }
   }
 }

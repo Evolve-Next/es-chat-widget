@@ -311,5 +311,68 @@
       "attachments": 0,
       "as": "text"
     }
+  },
+  "reaction_without_text": {
+    "data": {
+      "turn_id": "turn_81",
+      "invocation_id": "inv_81",
+      "event_id": "out_1",
+      "reply_mode": "reaction",
+      "end_conversation": false,
+      "text": "",
+      "attachments": [],
+      "action": null,
+      "reaction": "🙏"
+    },
+    "expect": {
+      "attachments": 0,
+      "as": "reaction"
+    }
+  },
+  "plain_text_with_empty_action": {
+    "data": {
+      "turn_id": "turn_81",
+      "invocation_id": "inv_81",
+      "event_id": "out_1",
+      "reply_mode": "text",
+      "end_conversation": false,
+      "text": "*Hello*",
+      "attachments": [],
+      "action": {
+        "type": null,
+        "display_text": null,
+        "url": null,
+        "button": null,
+        "sections": null,
+        "buttons": null
+      }
+    },
+    "expect": {
+      "attachments": 0,
+      "as": "text"
+    }
+  },
+  "link_with_unused_fields_null": {
+    "data": {
+      "turn_id": "turn_81",
+      "invocation_id": "inv_81",
+      "event_id": "out_1",
+      "reply_mode": "text",
+      "end_conversation": false,
+      "text": "Our plans",
+      "attachments": [],
+      "action": {
+        "type": "cta_url",
+        "display_text": "View plans",
+        "url": "https://example.com/plans",
+        "button": null,
+        "sections": null,
+        "buttons": null
+      }
+    },
+    "expect": {
+      "attachments": 0,
+      "as": "cta_url"
+    }
   }
 }

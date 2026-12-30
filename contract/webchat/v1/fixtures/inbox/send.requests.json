@@ -118,5 +118,16 @@
         "voice": true
       }
     }
+  },
+  "last_id_as_digits": {
+    "leadId": 72,
+    "lastId": "1798626600000",
+    "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a22",
+    "message": {
+      "type": "text",
+      "message": {
+        "text": "Hello, how can I help?"
+      }
+    }
   }
 }

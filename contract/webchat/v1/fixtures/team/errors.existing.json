@@ -23,6 +23,20 @@
       ]
     }
   },
+  "web_chat_not_released": {
+    "status": 422,
+    "success": false,
+    "message": "VALIDATION_FAILURE",
+    "messages": {
+      "errors": [
+        {
+          "rule": "enum",
+          "field": "platform",
+          "message": "enum validation failed"
+        }
+      ]
+    }
+  },
   "no_chatbot_before_first_save": {
     "status": 404,
     "success": false,
