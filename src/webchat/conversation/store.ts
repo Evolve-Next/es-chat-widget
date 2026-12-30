@@ -176,10 +176,14 @@ export class Store {
     this._write(`seen:${conversation}`, { ...this.seen(conversation), ...change });
   }
 
+  forgetSeen(conversation: string): void {
+    this._remove(`seen:${conversation}`);
+  }
+
   /** The conversation is over for this browser. Pending sends stay: their tabs still have to ask the Visitor. */
   forget(conversation: string): void {
     for (const { id, name } of this._identities()) if (id === conversation) this._remove(name);
-    this._remove(`seen:${conversation}`);
+    this.forgetSeen(conversation);
   }
 
   /**
@@ -188,14 +192,14 @@ export class Store {
    */
   reset(current?: string): void {
     for (const { id } of this.pending(FIRST)) this._remove(`out:${FIRST}:${id}`);
-    for (const { id, secret, ...place } of this._identities()) {
+    for (const { id, secret, name: identity, ...place } of this._identities()) {
       if (id !== current && !this._isOurs(place)) continue;
       for (const send of this._keys(`out:${id}:`)) this._remove(send);
       this._remove(`seen:${id}`);
       const { scope, widgetKey } = this._place;
       const name = `revoke:${widgetKey}:${scope ?? ""}:${id}`;
       const wasStored = this._write(name, secret);
-      this.forget(id);
+      this._remove(identity);
       if (!wasStored) this._write(name, secret);
     }
   }
@@ -214,7 +218,10 @@ export class Store {
     return this._keys("revoke:").some((name) => name.endsWith(`:${conversation}`));
   }
 
+  /** Only under the lock for the identity: the next one may be in the place of this one, and not be visible yet. */
   revoked(conversation: string): void {
+    for (const { id, name } of this._identities(true)) if (id === conversation) this._remove(name);
+    this.forgetSeen(conversation);
     for (const name of this._keys("revoke:")) if (name.endsWith(`:${conversation}`)) this._remove(name);
   }
 
@@ -260,10 +267,15 @@ export class Store {
     return scope && other.scope ? other.scope === scope : other.widgetKey === widgetKey;
   };
 
-  private _identities(): (Identity & Place & { name: string })[] {
+  /**
+   * Without those that a reset took: a tab that had not heard of it yet can have written its identity once more.
+   *
+   * @param isRaw with them
+   */
+  private _identities(isRaw = false): (Identity & Place & { name: string })[] {
     return this._keys("id:").flatMap((name) => {
       const identity = this._read<Identity & Partial<Place>>(name);
-      if (!identity) return [];
+      if (!identity || (!isRaw && this.isBeingRevoked(identity.id))) return [];
       return { ...identity, scope: identity.scope ?? null, widgetKey: identity.widgetKey ?? name.slice(3), name };
     });
   }
