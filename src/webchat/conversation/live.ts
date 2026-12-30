@@ -149,7 +149,7 @@ export class Live implements Listener {
   private async _sync(): Promise<void> {
     if (this._syncing) return;
     this._syncing = true;
-    for (let failures = 0; this._incomplete;) {
+    for (let failures = 0, reloads = 0; this._incomplete;) {
       const before = this._progress;
       const failure = await this._step();
       if (failure && OVER.has(failure.verdict)) return this._host.over(failure);
@@ -161,10 +161,12 @@ export class Live implements Listener {
       // Nothing new, although we know of more: the event is on its way, or something is wrong. Do not hurry
       const stuck = !failure && this._incomplete && this._progress === before;
       if (!failure && !stuck) {
-        failures = 0;
+        if (!this._ask) reloads = 0;
+        failures = reloads;
         continue;
       }
       failures++;
+      if (failure?.verdict === "cursor") reloads++;
       if (failure?.verdict === "cursor" && failures === 1) continue;
       if (failure && this.connection === "polling") this._setConnection("reconnecting");
       const slowest = this._socketFailures && !this._line.isReady ? POLL_MS : 0;
@@ -266,7 +268,7 @@ export class Live implements Listener {
     this._cancelHeld();
     this._setBusinessTyping(false);
     this._socketFailures++;
-    this._notBefore = isReplaced ? Infinity : this._ports.clock.now() + retryAfterMs;
+    this._notBefore = isReplaced ? Infinity : retryAfterMs && this._ports.clock.now() + retryAfterMs;
     this._reconnectIn(
       isReplaced ? Infinity : Math.max(backoff(this._socketFailures, this._ports.random), retryAfterMs),
     );
@@ -281,6 +283,7 @@ export class Live implements Listener {
   /** @param sequence null when it is the socket of a moment ago: what it brought in the meantime is asked for anyway */
   ready(sequence: number | null): void {
     this._cancelHeld = this._scope.after(HELD_MS, () => (this._socketFailures = 0));
+    this._retry.wake();
     this._cancelPoll();
     this._cancelNotice();
     this._stream.heardOf(sequence ?? 0);

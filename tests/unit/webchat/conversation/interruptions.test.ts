@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** Proofs of the second re-check. Red on purpose where a finding is open. */
+/** Any two or three interruptions together, a clock set back, and what is counted as unread. */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { Tab } from "../../../webchat/world";
@@ -23,7 +23,7 @@ const talking = async (): Promise<Tab> => {
 const HOUR = 3_600_000;
 
 describe("loops", () => {
-  it("L1 the API refuses every cursor of events: asks with a growing wait", async () => {
+  it("the API refuses every cursor of events: asks with a growing wait", async () => {
     const tab = await talking();
     world.api.refuseNext("GET /events", "CURSOR_EXPIRED", 10_000);
     tab.chat.minimise();
@@ -35,7 +35,7 @@ describe("loops", () => {
 });
 
 describe("clock set back an hour", () => {
-  it("C1 the socket was lost before: connects when the network is back", async () => {
+  it("the socket was lost before: connects when the network is back", async () => {
     const tab = await talking();
     tab.goOffline();
     await world.advance(5000);
@@ -44,7 +44,7 @@ describe("clock set back an hour", () => {
     await world.advance(120_000);
     expect(tab.state.connection).toBe("live");
   });
-  it("C2 GET /unread failed before: the badge comes", async () => {
+  it("GET /unread failed before: the badge comes", async () => {
     const tab = await talking();
     tab.chat.minimise();
     world.isUp = false;
@@ -57,7 +57,7 @@ describe("clock set back an hour", () => {
     await world.advance(120_000);
     expect(tab.state.unreadCount).toBe(1);
   });
-  it("C3 a send got no answer before: goes out when the network is back", async () => {
+  it("a send got no answer before: goes out when the network is back", async () => {
     const tab = await talking();
     world.isUp = false;
     tab.chat.send("Later");
@@ -73,7 +73,7 @@ describe("clock set back an hour", () => {
 });
 
 describe("unread", () => {
-  it("U1 read and closed at once: what comes later is counted in full", async () => {
+  it("read and closed at once: what comes later is counted in full", async () => {
     const tab = await talking();
     let last = "";
     for (const text of ["One", "Two", "Three"]) last = world.api.say(world.api.lead, text).id;
@@ -86,7 +86,7 @@ describe("unread", () => {
     await world.advance(65_000);
     expect(tab.state.unreadCount).toBe(3);
   });
-  it("U1b read and closed at once: a later message shows at least a badge (no other test holds the lower limit)", async () => {
+  it("read and closed at once: a later message shows at least a badge", async () => {
     const tab = await talking();
     const { id } = world.api.say(world.api.lead, "One");
     await world.advance(100);
@@ -97,7 +97,7 @@ describe("unread", () => {
     await world.advance(65_000);
     expect(tab.state.unreadCount).toBe(1);
   });
-  it("U2 a late answer to a send does not take the badge away", async () => {
+  it("a late answer to a send does not take the badge away", async () => {
     const tab = await talking();
     world.lose("response", "POST /messages", 3);
     tab.chat.send("Question");
@@ -113,7 +113,7 @@ describe("unread", () => {
     expect(first).toBeGreaterThan(-1);
     expect(seen.slice(first)).not.toContain(0);
   });
-  it("U3 an open hidden tab, a reload, another minimised tab: the badge stays", async () => {
+  it("an open hidden tab, a reload, another minimised tab: the badge stays", async () => {
     const one = await talking();
     const two = world.tab();
     await world.advance(100);
@@ -132,7 +132,7 @@ describe("unread", () => {
     expect(two.state.unreadCount).toBe(1);
     expect(world.api.lead.receipts.visitor.read).toBeNull();
   });
-  it("U4 only the read state is lost from storage", async () => {
+  it("only the read state is lost from storage", async () => {
     const tab = await talking();
     world.api.say(world.api.lead, "News");
     await world.advance(100);
@@ -142,7 +142,7 @@ describe("unread", () => {
     await world.advance(35_000);
     expect(tab.state.unreadCount).toBe(1);
   });
-  it.each(["blocked", "full"] as const)("U5 storage %s", async (storage) => {
+  it.each(["blocked", "full"] as const)("storage %s", async (storage) => {
     const tab = world.tab({ storage });
     tab.chat.open();
     tab.chat.send("Hello");
@@ -155,7 +155,7 @@ describe("unread", () => {
 });
 
 describe("socket", () => {
-  it("K1 back after a long outage: what was missed is there soon after `live`", async () => {
+  it("back after a long outage: what was missed is there soon after `live`", async () => {
     const tab = await talking();
     world.isUp = false;
     world.api.disconnect(world.api.lead);
@@ -172,7 +172,7 @@ describe("socket", () => {
     expect(liveAt).toBeGreaterThan(0);
     expect(shownAt - liveAt).toBeLessThan(5000);
   });
-  it("K3 typing is forgotten with the socket: the next one does not say it", async () => {
+  it("typing is forgotten with the socket: the next one does not say it", async () => {
     const tab = await talking();
     tab.chat.typing(true);
     world.api.disconnect(world.api.lead);
@@ -195,7 +195,7 @@ describe("socket", () => {
     typing: (t) => t.chat.typing(true),
   };
   const names = Object.keys(events);
-  it.each(names)("K2 %s, then any two others", async (first) => {
+  it.each(names)("%s, then any two others", async (first) => {
     const bad: string[] = [];
     for (const second of names)
       for (const third of names)

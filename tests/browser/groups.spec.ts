@@ -1,4 +1,4 @@
-/** Second re-check: the groups of rows. */
+/** A long conversation lays out its rows in groups. */
 import { expect, test } from "@playwright/test";
 
 import { chat, readAll, startChat, visit } from "./harness.ts";

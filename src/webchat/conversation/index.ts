@@ -8,7 +8,7 @@ import type { AvailabilityAnswer, Failure, Submission } from "../contract/visito
 import { OVER } from "../contract/visitor";
 import { visitorApi } from "../contract/visitor-api";
 import { backoff } from "./backoff";
-import { Line } from "./line";
+import { LAST_WORDS_MS, Line } from "./line";
 import type { Connection } from "./live";
 import { Live } from "./live";
 import type { Capabilities, Change, Content, Message, Side } from "./message";
@@ -529,6 +529,13 @@ export const createConversation = (options: ConversationOptions): Conversation =
     session.opened = null;
     session.live = null;
     session.line.leave();
+    const { identity, scope, stream } = session;
+    // The API confirms the last receipts until the socket closes: only what is untold then is counted as read by us
+    if (identity && stream.loaded) {
+      scope.after(LAST_WORDS_MS, () => {
+        if (!isOpen) store.saveSeen(identity.id, { untold: stream.readUntold });
+      });
+    }
     session.isLoadingOlder = false;
     watch();
     pollUnread();
@@ -657,7 +664,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       changed();
     }
     if (!answer.ok && !["transient", "refused"].includes(answer.verdict)) return over(answer);
-    if (!answer.ok) unreadNotBefore = clock.now() + answer.retryAfterMs;
+    if (!answer.ok) unreadNotBefore = answer.retryAfterMs && clock.now() + answer.retryAfterMs;
     pollUnread();
   }
 
