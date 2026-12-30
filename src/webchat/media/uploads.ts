@@ -231,6 +231,7 @@ export class UploadQueue {
     await work.settle(item.cleared);
     const outcome = await this._attempt(item, work);
     if (isDone(outcome)) {
+      item.leave();
       item.mediaId = outcome.mediaId;
       return this.handOver();
     }
@@ -338,6 +339,7 @@ export class UploadQueue {
         if (waits > MAX_RETRIES) return { code: "STORAGE_REFUSED", renew: true };
         isNews = true;
       } else {
+        if (item.reservation) item.reservation.isTaken = true;
         this._show(item, { state: "checking", progress: 1 });
         item.leave();
       }
@@ -355,8 +357,8 @@ export class UploadQueue {
       canRetry: !FINAL.has(code),
       retryAt: retryAt ?? null,
     };
-    if (resumes) {
-      // The same reservation serves the next attempt
+    if (resumes && item.reservation?.isTaken) {
+      // A retry only has to ask how the check went. Any other reservation would keep a place from the other files
       item.work?.close();
       item.work = null;
       item.leave();

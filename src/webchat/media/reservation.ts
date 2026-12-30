@@ -14,6 +14,8 @@ export class Reservation {
   expiresAt = Infinity;
   /** The storage has the file. */
   isStored = false;
+  /** The API has taken the file over, so it no longer counts as an upload. */
+  isTaken = false;
 
   private _api: FilesApi;
   private _secret: string;

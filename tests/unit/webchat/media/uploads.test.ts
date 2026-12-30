@@ -186,6 +186,15 @@ describe("several files", () => {
     settled();
   });
 
+  it("files whose check is done at the first answer leave their places too", async () => {
+    await me.start();
+    files().scanMs = 0;
+    world.lose("response", "POST /uploads/:id/complete", 2);
+    add("1.pdf", "2.pdf", "3.pdf", "4.pdf");
+    await world.advance(30_000);
+    expect(received().sort()).toEqual(["1.pdf", "2.pdf", "3.pdf", "4.pdf"]);
+  });
+
   it("one that is checked for long leaves its place to the next", async () => {
     await me.start();
     files().scannerWorks = false;
@@ -308,26 +317,40 @@ describe("lost answers", () => {
     expect(files().uploads).toHaveLength(1);
   });
 
-  it("gives up after five repeats, and a retry by hand goes on with the same reservation", async () => {
+  it("gives up after five repeats, gives the space back, and starts anew when asked to", async () => {
     await me.start();
     world.lose("response", "POST /uploads", 6);
     add("a.pdf");
-    await world.advance(60_000);
+    await world.advance(31_500);
     expect(me.uploads).toMatchObject([{ state: "failed", failure: "NETWORK", canRetry: true }]);
-    expect(count("POST /uploads")).toBe(6);
+    await world.advance(10_000);
+    expect(files().uploads).toMatchObject([{ state: "cancelled" }]);
     retry("a.pdf");
     await world.advance(10_000);
     expect(received()).toEqual(["a.pdf"]);
-    expect(files().uploads).toHaveLength(1);
+    expect(files().uploads).toHaveLength(2);
+    settled();
   });
 
-  it("a retry after the file arrived does not send it again", async () => {
+  it("two files that failed do not keep the places from the others", async () => {
     await me.start();
-    world.lose("request", "POST /uploads/:id/complete", 1);
-    world.lose("request", "GET /uploads/:id", 5);
+    world.lose("request", "PUT storage", 12);
+    add("1.pdf", "2.pdf", "3.pdf", "4.pdf");
+    await world.advance(60_000);
+    expect(shown()).toEqual(["1.pdf NETWORK", "2.pdf NETWORK"]);
+    expect(received().sort()).toEqual(["3.pdf", "4.pdf"]);
+    expect(files().overbooked).toBe(0);
+  });
+
+  it("a retry during the check does not send the file again", async () => {
+    await me.start();
+    files().scannerWorks = false;
     add("a.pdf");
+    await world.advance(5000);
+    world.lose("request", "GET /uploads/:id", 6);
     await world.advance(60_000);
     expect(shown()).toEqual(["a.pdf NETWORK"]);
+    files().scannerWorks = true;
     let puts = 0;
     const put = files().put.bind(files());
     files().put = (...request) => (puts++, put(...request));
@@ -335,6 +358,7 @@ describe("lost answers", () => {
     await world.advance(20_000);
     expect(received()).toEqual(["a.pdf"]);
     expect(puts).toBe(0);
+    expect(files().uploads).toHaveLength(1);
   });
 
   it("gives up a failed file with its reservation", async () => {
