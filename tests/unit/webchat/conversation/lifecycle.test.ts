@@ -584,6 +584,61 @@ describe("start new chat", () => {
 });
 
 describe("revoked by the API", () => {
+  it("while the history loads in the open chat: the Visitor is told", async () => {
+    (await talking()).close();
+    world.lose("response", "GET /messages", 20);
+    const tab = open();
+    await world.advance(1000);
+    expect(tab.state).toMatchObject({ phase: "loading", items: [] });
+    world.api.end(world.api.lead, "CONVERSATION_EXPIRED");
+    await world.advance(1000);
+    expect(tab.state).toMatchObject({ phase: "welcome", ended: { reason: "expired", drafts: [] } });
+  });
+
+  it.each([
+    ["the chat is open", false],
+    ["the chat was minimised", true],
+  ])("right after the first message, before the history is here: the Visitor is told (%s)", async (_, isMinimised) => {
+    world.lose("response", "GET /messages", 20);
+    const tab = open();
+    tab.chat.send("Hello");
+    await world.advance(100);
+    expect(tab.texts).toEqual(["Hello"]);
+    if (isMinimised) tab.chat.minimise();
+    world.api.end(world.api.lead, "CONVERSATION_REVOKED");
+    await world.advance(31_000);
+    expect(tab.state).toMatchObject({ phase: "welcome", items: [], ended: { reason: "revoked", drafts: [] } });
+  });
+
+  it("found on opening, or before anybody opened the chat: a welcome without a word about it", async () => {
+    const tab = await talking();
+    for (const isOpened of [true, false]) {
+      tab.reload();
+      world.api.leads.at(-1)!.over = "CONVERSATION_EXPIRED";
+      if (isOpened) tab.chat.open();
+      await world.advance(60_000);
+      expect(tab.state).toMatchObject({ phase: "welcome", items: [], ended: null });
+      tab.chat.open();
+      expect(tab.state.ended).toBeNull();
+      tab.chat.send("Again");
+      await world.advance(1000);
+    }
+  });
+
+  it("found by one tab: the other one that shows the chat tells its Visitor too, with the reason", async () => {
+    const [one, other, minimised] = [await talking(), open(), world.tab()];
+    await world.advance(1000);
+    // Only the answer to the one tab says so
+    world.api.lead.over = "CONVERSATION_EXPIRED";
+    one.chat.send("Anybody?");
+    await world.advance(50);
+    expect(one.state.ended).toEqual({ reason: "expired", drafts: ["Anybody?"] });
+    expect(other.state).toMatchObject({ phase: "welcome", ended: { reason: "expired", drafts: [] } });
+    expect(minimised.state).toMatchObject({ phase: "welcome", ended: null });
+    await world.advance(1000);
+    expect(world.storage.size).toBe(0);
+  });
+
   it.each(["CONVERSATION_REVOKED", "CONVERSATION_EXPIRED"] as const)("%s over the socket", async (code) => {
     const tab = await talking();
     world.api.end(world.api.lead, code);
