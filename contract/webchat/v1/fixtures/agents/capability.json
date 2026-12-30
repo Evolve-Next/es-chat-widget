@@ -1,0 +1,10 @@
+{
+  "supported": {
+    "version": 1,
+    "platforms": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+  },
+  "without_web_chat": {
+    "version": 1,
+    "platforms": ["WHATSAPP", "INSTAGRAM", "MESSENGER"]
+  }
+}

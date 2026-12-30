@@ -1,0 +1,240 @@
+{
+  "no_number": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      },
+      "given_number": null,
+      "matches": [],
+      "activity": {
+        "site": "https://example.com",
+        "first_page": {
+          "url": "https://example.com/pricing",
+          "title": "Plans and Pricing"
+        },
+        "last_message_page": {
+          "url": "https://example.com/products/chair",
+          "title": "Office Chair"
+        },
+        "referrer": "https://google.com",
+        "utm": {
+          "source": "google",
+          "medium": "cpc",
+          "campaign": "summer_sale"
+        },
+        "device_type": "mobile",
+        "language": "en-IN",
+        "timezone": "Asia/Kolkata",
+        "last_seen_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  },
+  "number_without_visible_match": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      },
+      "given_number": {
+        "number": "+447700900123",
+        "masked": false,
+        "status": "unverified"
+      },
+      "matches": [],
+      "activity": {
+        "site": "https://example.com",
+        "first_page": {
+          "url": "https://example.com/pricing",
+          "title": "Plans and Pricing"
+        },
+        "last_message_page": {
+          "url": "https://example.com/products/chair",
+          "title": "Office Chair"
+        },
+        "referrer": "https://google.com",
+        "utm": {
+          "source": "google",
+          "medium": "cpc",
+          "campaign": "summer_sale"
+        },
+        "device_type": "mobile",
+        "language": "en-IN",
+        "timezone": "Asia/Kolkata",
+        "last_seen_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  },
+  "two_matches": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      },
+      "given_number": {
+        "number": "+447700900123",
+        "masked": false,
+        "status": "unverified"
+      },
+      "matches": [
+        {
+          "lead_id": 31,
+          "name": "Asha",
+          "platform": "WHATSAPP"
+        },
+        {
+          "lead_id": 32,
+          "name": null,
+          "platform": "WHATSAPP"
+        }
+      ],
+      "activity": {
+        "site": "https://example.com",
+        "first_page": {
+          "url": "https://example.com/pricing",
+          "title": "Plans and Pricing"
+        },
+        "last_message_page": {
+          "url": "https://example.com/products/chair",
+          "title": "Office Chair"
+        },
+        "referrer": "https://google.com",
+        "utm": {
+          "source": "google",
+          "medium": "cpc",
+          "campaign": "summer_sale"
+        },
+        "device_type": "mobile",
+        "language": "en-IN",
+        "timezone": "Asia/Kolkata",
+        "last_seen_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  },
+  "masked_viewer": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      },
+      "given_number": {
+        "number": "44*******123",
+        "masked": true,
+        "status": "unverified"
+      },
+      "matches": [
+        {
+          "lead_id": 31,
+          "name": "Asha",
+          "platform": "WHATSAPP"
+        }
+      ],
+      "activity": {
+        "site": "https://example.com",
+        "first_page": {
+          "url": "https://example.com/pricing",
+          "title": "Plans and Pricing"
+        },
+        "last_message_page": {
+          "url": "https://example.com/products/chair",
+          "title": "Office Chair"
+        },
+        "referrer": "https://google.com",
+        "utm": {
+          "source": "google",
+          "medium": "cpc",
+          "campaign": "summer_sale"
+        },
+        "device_type": "mobile",
+        "language": "en-IN",
+        "timezone": "Asia/Kolkata",
+        "last_seen_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  },
+  "nothing_known": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "visitor_code": "A7K2",
+      "reply": {
+        "allowed": true,
+        "reason": null
+      },
+      "presence": {
+        "state": "chat_open",
+        "last_seen_at": "2026-12-29T10:34:40Z"
+      },
+      "last_message_page": {
+        "url": "https://example.com/pricing",
+        "title": "Plans and Pricing"
+      },
+      "given_number": null,
+      "matches": [],
+      "activity": {
+        "site": "https://example.com",
+        "first_page": null,
+        "last_message_page": null,
+        "referrer": null,
+        "utm": {
+          "source": null,
+          "medium": null,
+          "campaign": null
+        },
+        "device_type": null,
+        "language": null,
+        "timezone": null,
+        "last_seen_at": null
+      }
+    }
+  }
+}

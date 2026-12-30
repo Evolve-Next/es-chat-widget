@@ -1,0 +1,139 @@
+{
+  "supported": {
+    "status": 200,
+    "body": {
+      "version": 1,
+      "platforms": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+    },
+    "expect": {
+      "supported": true,
+      "reason": null
+    }
+  },
+  "unknown_extra_field": {
+    "status": 200,
+    "body": {
+      "version": 1,
+      "platforms": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"],
+      "model": "x"
+    },
+    "expect": {
+      "supported": true,
+      "reason": null
+    }
+  },
+  "web_chat_missing": {
+    "status": 200,
+    "body": {
+      "version": 1,
+      "platforms": ["WHATSAPP", "INSTAGRAM", "MESSENGER"]
+    },
+    "expect": {
+      "supported": false,
+      "reason": "AGENTS_UNSUPPORTED"
+    }
+  },
+  "web_chat_lowercase": {
+    "status": 200,
+    "body": {
+      "version": 1,
+      "platforms": ["webchat"]
+    },
+    "expect": {
+      "supported": false,
+      "reason": "AGENTS_UNSUPPORTED"
+    }
+  },
+  "unknown_version": {
+    "status": 200,
+    "body": {
+      "version": 2,
+      "platforms": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+    },
+    "expect": {
+      "supported": false,
+      "reason": "AGENTS_UNSUPPORTED"
+    }
+  },
+  "old_build": {
+    "status": 404,
+    "body": {
+      "detail": "Not Found"
+    },
+    "expect": {
+      "supported": false,
+      "reason": "AGENTS_UNSUPPORTED"
+    }
+  },
+  "unauthorized": {
+    "status": 401,
+    "body": {
+      "detail": "Unauthorized"
+    },
+    "expect": {
+      "supported": false,
+      "reason": "AGENTS_UNVERIFIED"
+    }
+  },
+  "forbidden": {
+    "status": 403,
+    "body": null,
+    "expect": {
+      "supported": false,
+      "reason": "AGENTS_UNVERIFIED"
+    }
+  },
+  "server_error": {
+    "status": 500,
+    "body": null,
+    "expect": {
+      "supported": false,
+      "reason": "AGENTS_UNVERIFIED"
+    }
+  },
+  "unavailable": {
+    "status": 503,
+    "body": null,
+    "expect": {
+      "supported": false,
+      "reason": "AGENTS_UNVERIFIED"
+    }
+  },
+  "timeout": {
+    "status": null,
+    "body": null,
+    "expect": {
+      "supported": false,
+      "reason": "AGENTS_UNVERIFIED"
+    }
+  },
+  "malformed_body": {
+    "status": 200,
+    "body": "<html>",
+    "expect": {
+      "supported": false,
+      "reason": "AGENTS_UNVERIFIED"
+    }
+  },
+  "missing_platforms": {
+    "status": 200,
+    "body": {
+      "version": 1
+    },
+    "expect": {
+      "supported": false,
+      "reason": "AGENTS_UNVERIFIED"
+    }
+  },
+  "platforms_not_a_list": {
+    "status": 200,
+    "body": {
+      "version": 1,
+      "platforms": "WEBCHAT"
+    },
+    "expect": {
+      "supported": false,
+      "reason": "AGENTS_UNVERIFIED"
+    }
+  }
+}

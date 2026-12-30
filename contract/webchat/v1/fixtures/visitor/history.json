@@ -1,0 +1,256 @@
+{
+  "decision_example": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "messages": [
+        {
+          "id": "msg_8f31",
+          "type": "text",
+          "sender": "business",
+          "text": {
+            "body": "How can we help you?"
+          },
+          "created_at": "2026-12-29T10:30:00Z"
+        }
+      ],
+      "pagination": {
+        "has_older": true,
+        "before": "cur_a72bc",
+        "after": "cur_b91df"
+      }
+    }
+  },
+  "latest_with_interactions": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "messages": [
+        {
+          "id": "msg_73dd",
+          "sender": "visitor",
+          "created_at": "2026-12-29T10:30:00Z",
+          "type": "text",
+          "text": {
+            "body": "View pricing"
+          },
+          "client_message_id": "cmsg_92ab"
+        },
+        {
+          "id": "msg_9bb2",
+          "sender": "business",
+          "created_at": "2026-12-29T10:30:00Z",
+          "type": "interactive",
+          "interactive": {
+            "type": "button",
+            "body": {
+              "text": "Choose a plan"
+            },
+            "action": {
+              "buttons": [
+                {
+                  "type": "reply",
+                  "reply": {
+                    "id": "opt_72ad",
+                    "title": "Pro"
+                  }
+                },
+                {
+                  "type": "reply",
+                  "reply": {
+                    "id": "opt_89ca",
+                    "title": "Basic"
+                  }
+                }
+              ]
+            },
+            "state": "answered",
+            "selected_option_id": "opt_72ad"
+          }
+        },
+        {
+          "id": "msg_a101",
+          "sender": "visitor",
+          "created_at": "2026-12-29T10:30:00Z",
+          "type": "interactive",
+          "interactive": {
+            "type": "button_reply",
+            "button_reply": {
+              "id": "opt_72ad",
+              "title": "Pro"
+            }
+          },
+          "client_message_id": "cmsg_92b2",
+          "reply_to": "msg_9bb2"
+        },
+        {
+          "id": "msg_7ce2",
+          "sender": "business",
+          "created_at": "2026-12-29T10:30:00Z",
+          "type": "interactive",
+          "interactive": {
+            "type": "list",
+            "body": {
+              "text": "Which department?"
+            },
+            "action": {
+              "button": "Choose",
+              "sections": [
+                {
+                  "title": "Departments",
+                  "rows": [
+                    {
+                      "id": "opt_ae21",
+                      "title": "Sales",
+                      "description": "Plans and pricing"
+                    },
+                    {
+                      "id": "opt_ace2",
+                      "title": "Support"
+                    }
+                  ]
+                }
+              ]
+            },
+            "state": "closed",
+            "selected_option_id": null
+          }
+        },
+        {
+          "id": "msg_8f31",
+          "sender": "business",
+          "created_at": "2026-12-29T10:30:00Z",
+          "type": "text",
+          "text": {
+            "body": "How can we help you?"
+          },
+          "reactions": [
+            {
+              "sender": "visitor",
+              "emoji": "👍"
+            },
+            {
+              "sender": "business",
+              "emoji": "🙏"
+            }
+          ]
+        }
+      ],
+      "pagination": {
+        "has_older": false,
+        "before": null,
+        "after": "cur_b91df"
+      }
+    }
+  },
+  "unknown_type_between_known": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "messages": [
+        {
+          "id": "msg_8f31",
+          "sender": "business",
+          "created_at": "2026-12-29T10:30:00Z",
+          "type": "text",
+          "text": {
+            "body": "How can we help you?"
+          }
+        },
+        {
+          "id": "msg_a209",
+          "sender": "business",
+          "created_at": "2026-12-29T10:30:00Z",
+          "type": "hologram",
+          "hologram": {
+            "id": "x"
+          }
+        },
+        {
+          "id": "msg_df22",
+          "sender": "visitor",
+          "created_at": "2026-12-29T10:30:00Z",
+          "type": "text",
+          "text": {
+            "body": "Thanks!"
+          }
+        }
+      ],
+      "pagination": {
+        "has_older": false,
+        "before": null,
+        "after": "cur_b91df"
+      }
+    }
+  },
+  "older_page": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "messages": [
+        {
+          "id": "msg_8f31",
+          "sender": "business",
+          "created_at": "2026-12-29T10:30:00Z",
+          "type": "text",
+          "text": {
+            "body": "How can we help you?"
+          }
+        }
+      ],
+      "pagination": {
+        "has_older": false,
+        "before": null,
+        "after": "cur_a72bc"
+      }
+    }
+  },
+  "after_more_pages": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "messages": [
+        {
+          "id": "msg_a101",
+          "sender": "visitor",
+          "created_at": "2026-12-29T10:30:00Z",
+          "type": "interactive",
+          "interactive": {
+            "type": "button_reply",
+            "button_reply": {
+              "id": "opt_72ad",
+              "title": "Pro"
+            }
+          },
+          "client_message_id": "cmsg_92b2",
+          "reply_to": "msg_9bb2"
+        }
+      ],
+      "pagination": {
+        "has_older": true,
+        "before": "cur_a72bc",
+        "after": "cur_c001",
+        "has_newer": true
+      }
+    }
+  },
+  "after_caught_up": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "messages": [],
+      "pagination": {
+        "has_older": true,
+        "before": null,
+        "after": "cur_c001",
+        "has_newer": false
+      }
+    }
+  }
+}

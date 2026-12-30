@@ -1,0 +1,14 @@
+{
+  "off": {
+    "mode": "OFF",
+    "platform": "WEBCHAT"
+  },
+  "chatflow": {
+    "mode": "CHATFLOW",
+    "platform": "WEBCHAT"
+  },
+  "superbot": {
+    "mode": "SUPERBOT",
+    "platform": "WEBCHAT"
+  }
+}

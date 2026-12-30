@@ -1,0 +1,12 @@
+{
+  "last_id_is_not_a_number": {
+    "leadId": 72,
+    "lastId": "abc",
+    "message": {
+      "type": "text",
+      "message": {
+        "text": "Hello, how can I help?"
+      }
+    }
+  }
+}

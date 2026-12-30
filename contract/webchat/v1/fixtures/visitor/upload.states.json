@@ -1,0 +1,127 @@
+{
+  "pending": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "pending"
+    }
+  },
+  "complete_accepted": {
+    "status": 202,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "processing"
+    }
+  },
+  "processing": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "processing"
+    }
+  },
+  "ready": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "ready",
+      "media_id": "media_944f"
+    }
+  },
+  "rejected_unsupported_file_type": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "rejected",
+      "reason": "UNSUPPORTED_FILE_TYPE"
+    }
+  },
+  "rejected_file_too_large": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "rejected",
+      "reason": "FILE_TOO_LARGE"
+    }
+  },
+  "rejected_file_mismatch": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "rejected",
+      "reason": "FILE_MISMATCH"
+    }
+  },
+  "rejected_file_malformed": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "rejected",
+      "reason": "FILE_MALFORMED"
+    }
+  },
+  "rejected_file_encrypted": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "rejected",
+      "reason": "FILE_ENCRYPTED"
+    }
+  },
+  "rejected_file_unsafe": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "rejected",
+      "reason": "FILE_UNSAFE"
+    }
+  },
+  "failed": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "failed",
+      "reason": "PROCESSING_FAILED"
+    }
+  },
+  "cancelled": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "cancelled"
+    }
+  },
+  "expired": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "upload_id": "upload_73ad",
+      "state": "expired"
+    }
+  }
+}

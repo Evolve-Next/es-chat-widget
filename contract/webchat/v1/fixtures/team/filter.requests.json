@@ -1,0 +1,13 @@
+{
+  "web_chat": {
+    "filter": {
+      "platforms": ["WEBCHAT"]
+    }
+  },
+  "with_source": {
+    "filter": {
+      "platforms": ["WEBCHAT"],
+      "source_platform": "GOOGLE"
+    }
+  }
+}

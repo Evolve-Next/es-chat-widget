@@ -1,0 +1,239 @@
+{
+  "success": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "replay_of_success": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "legacy_success": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "E_AUTHORIZATION_FAILURE": [
+    {
+      "name": "Exception",
+      "message": "E_AUTHORIZATION_FAILURE: Not authorized to perform this action",
+      "data": {
+        "status": 403,
+        "code": "E_AUTHORIZATION_FAILURE"
+      }
+    },
+    null
+  ],
+  "LEAD_NOT_FOUND": [
+    {
+      "name": "Exception",
+      "message": "No lead found",
+      "data": {
+        "status": 404,
+        "code": "LEAD_NOT_FOUND"
+      }
+    },
+    null
+  ],
+  "CHANNEL_DISABLED": [
+    {
+      "name": "Exception",
+      "message": "Web chat is off. Turn it on in Business Settings to reply.",
+      "data": {
+        "status": 403,
+        "code": "CHANNEL_DISABLED"
+      }
+    },
+    null
+  ],
+  "WEB_CHAT_UNAVAILABLE": [
+    {
+      "name": "Exception",
+      "message": "Web chat is not available for this business.",
+      "data": {
+        "status": 403,
+        "code": "WEB_CHAT_UNAVAILABLE"
+      }
+    },
+    null
+  ],
+  "CONVERSATION_EXPIRED": [
+    {
+      "name": "Exception",
+      "message": "The visitor can no longer receive messages in this conversation.",
+      "data": {
+        "status": 410,
+        "code": "CONVERSATION_EXPIRED"
+      }
+    },
+    null
+  ],
+  "CONVERSATION_REVOKED": [
+    {
+      "name": "Exception",
+      "message": "The visitor can no longer receive messages in this conversation.",
+      "data": {
+        "status": 410,
+        "code": "CONVERSATION_REVOKED"
+      }
+    },
+    null
+  ],
+  "UNKNOWN_CHANNEL": [
+    {
+      "name": "Exception",
+      "message": "This channel is not supported.",
+      "data": {
+        "status": 422,
+        "code": "UNKNOWN_CHANNEL"
+      }
+    },
+    null
+  ],
+  "CHANNEL_MISMATCH": [
+    {
+      "name": "Exception",
+      "message": "This contact is not on Web chat.",
+      "data": {
+        "status": 409,
+        "code": "CHANNEL_MISMATCH"
+      }
+    },
+    null
+  ],
+  "UNSUPPORTED_CONTENT": [
+    {
+      "name": "Exception",
+      "message": "Web chat does not support this message type. Update the app if you need it.",
+      "data": {
+        "status": 422,
+        "code": "UNSUPPORTED_CONTENT"
+      }
+    },
+    null
+  ],
+  "VALIDATION_FAILED": [
+    {
+      "name": "Exception",
+      "message": "Check the message.",
+      "data": {
+        "status": 422,
+        "code": "VALIDATION_FAILED",
+        "errors": [
+          {
+            "field": "message.message.text",
+            "rule": "maxLength"
+          }
+        ]
+      }
+    },
+    null
+  ],
+  "MESSAGE_ID_CONFLICT": [
+    {
+      "name": "Exception",
+      "message": "This message ID was used for other content.",
+      "data": {
+        "status": 409,
+        "code": "MESSAGE_ID_CONFLICT"
+      }
+    },
+    null
+  ],
+  "FILE_TOO_LARGE": [
+    {
+      "name": "Exception",
+      "message": "The file is larger than 16 MB.",
+      "data": {
+        "status": 413,
+        "code": "FILE_TOO_LARGE"
+      }
+    },
+    null
+  ],
+  "UNSUPPORTED_FILE_TYPE": [
+    {
+      "name": "Exception",
+      "message": "This file type is not supported.",
+      "data": {
+        "status": 415,
+        "code": "UNSUPPORTED_FILE_TYPE"
+      }
+    },
+    null
+  ],
+  "FILE_REJECTED": [
+    {
+      "name": "Exception",
+      "message": "The file could not be verified.",
+      "data": {
+        "status": 422,
+        "code": "FILE_REJECTED"
+      }
+    },
+    null
+  ],
+  "UPLOAD_UNAVAILABLE": [
+    {
+      "name": "Exception",
+      "message": "File sharing is temporarily unavailable. You can still send text messages.",
+      "data": {
+        "status": 503,
+        "code": "UPLOAD_UNAVAILABLE"
+      }
+    },
+    null
+  ],
+  "SERVICE_UNAVAILABLE": [
+    {
+      "name": "Exception",
+      "message": "Temporarily unavailable.",
+      "data": {
+        "status": 503,
+        "code": "SERVICE_UNAVAILABLE"
+      }
+    },
+    null
+  ],
+  "existing_error_with_a_number_as_code": [
+    {
+      "name": "Error",
+      "message": "No lead found",
+      "data": {
+        "status": 404,
+        "code": 404
+      }
+    },
+    null
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "read": {
+    "event": "webchat-read",
+    "data": {
+      "leadId": 72,
+      "message_id": "msg_t9001"
+    }
+  },
+  "typing": {
+    "event": "typing",
+    "data": {
+      "leadId": 72,
+      "typing": true
+    }
+  },
+  "typing_stopped": {
+    "event": "typing",
+    "data": {
+      "leadId": 72,
+      "typing": false
+    }
+  }
+}

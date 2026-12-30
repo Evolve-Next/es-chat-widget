@@ -1,0 +1,15 @@
+{
+  "missing_code": {
+    "status": 409,
+    "success": false,
+    "message": "No."
+  },
+  "activation_without_issues": {
+    "status": 422,
+    "success": false,
+    "message": "No.",
+    "payload": {
+      "code": "ACTIVATION_REFUSED"
+    }
+  }
+}

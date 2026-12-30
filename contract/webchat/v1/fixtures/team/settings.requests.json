@@ -1,0 +1,30 @@
+{
+  "one_field": {
+    "appearance": {
+      "primary_color": "#0F766E"
+    }
+  },
+  "reset_to_business_default": {
+    "appearance": {
+      "name": null,
+      "avatar_url": null
+    }
+  },
+  "conversation": {
+    "welcome": {
+      "message": "Hi 👋",
+      "starters": ["Pricing", "Support"]
+    },
+    "unavailable_message": "Back at 9.",
+    "privacy_url": null
+  },
+  "switches": {
+    "features": {
+      "file_uploads": true
+    },
+    "whatsapp": {
+      "enabled": true,
+      "prefill": "Hello"
+    }
+  }
+}
