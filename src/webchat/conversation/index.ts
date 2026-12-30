@@ -160,6 +160,8 @@ interface Session {
   /** Last answer of GET /unread, of this tab or another one. */
   unread: number;
   isLoadingOlder: boolean;
+  /** The API said here that the conversation exists. */
+  isConfirmed: boolean;
 }
 
 const ALL: Capabilities = { canStart: true, canSend: true, canUpload: false, canReact: false, canSubmitCsat: false };
@@ -210,7 +212,17 @@ export const createConversation = (options: ConversationOptions): Conversation =
       tab,
       host: { identity: obtainIdentity, accepted, over, unavailable: () => unavailable(), missing: lookFor, changed },
     });
-    return { scope, outbox, stream, identity: null, live: null, opened: null, unread: 0, isLoadingOlder: false };
+    return {
+      scope,
+      outbox,
+      stream,
+      identity: null,
+      live: null,
+      opened: null,
+      unread: 0,
+      isLoadingOlder: false,
+      isConfirmed: false,
+    };
   }
 
   // Identity, shared by all tabs through storage
@@ -221,10 +233,12 @@ export const createConversation = (options: ConversationOptions): Conversation =
     if (session.identity && stored?.id !== session.identity.id) {
       // A reset takes along what was not sent. After an end, or when the website cleared its storage, we ask the Visitor
       const isReset = store.isBeingRevoked(session.identity.id);
+      const reason = store.endOf(session.identity.id);
+      const isNews = reason !== null && wasShown();
       const { drafts, missing } = session.outbox.takeDrafts();
       // Its read state may be back: we wrote it after it was removed, and before we heard of the end
       store.forgetSeen(session.identity.id);
-      if (drafts.length && !isReset) giveBack("revoked", drafts);
+      if ((drafts.length || isNews) && !isReset) giveBack(reason ?? "revoked", drafts);
       if (!isReset) lookFor(missing);
       replaceSession();
       adoptOrphans();
@@ -305,13 +319,25 @@ export const createConversation = (options: ConversationOptions): Conversation =
     changed();
   }
 
+  /**
+   * The Visitor had the conversation in front of them, so its end is news. Not if the API says at the first question
+   * after opening that it is over: then nothing of it was on the screen.
+   */
+  function wasShown(): boolean {
+    const { stream, outbox, isConfirmed } = session;
+    return stream.loaded || (isOpen && isConfirmed) || outbox.sends.some((send) => send.accepted);
+  }
+
   /** The API ended the conversation. What was not sent goes back to the Visitor. */
   function endSession(reason: "expired" | "revoked"): void {
-    const { outbox, stream, identity } = session;
-    const wasShown = stream.loaded;
+    const { outbox, identity } = session;
+    const isNews = wasShown();
     const { drafts } = outbox.takeDrafts();
-    if (identity) store.forget(identity.id);
-    if (drafts.length || wasShown) giveBack(reason, drafts);
+    if (identity) {
+      store.end(identity.id, reason);
+      life.after(OWNER_MS, () => store.forgetEnd(identity.id));
+    }
+    if (drafts.length || isNews) giveBack(reason, drafts);
     replaceSession();
     adoptOrphans();
   }
@@ -456,6 +482,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       host: {
         changed: (changes) => applied(changes ?? []),
         resumed(answer) {
+          session.isConfirmed = true;
           capabilities = { ...capabilities, canSend: answer.canSend, canUpload: answer.canUpload };
           if (!identity.accepted) store.saveIdentity({ ...identity, accepted: true });
           checkIdentity();
@@ -534,6 +561,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
   function accepted(send: Outgoing): void {
     const { identity, stream, outbox } = session;
     if (!identity) return;
+    session.isConfirmed = true;
     if (!identity.accepted) store.saveIdentity({ ...identity, accepted: true });
     // A reaction is no message of its own: it shows up on the one it belongs to
     outbox.settle((other) => other === send && (send.submission.type === "reaction" || stream.has(send.id)));

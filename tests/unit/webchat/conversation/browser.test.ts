@@ -116,6 +116,13 @@ describe("in a browser", () => {
     expect(source).toHaveBeenCalledOnce();
   });
 
+  it("a wait that was over long ago ends at once: browsers would make days of it", () => {
+    const timer = vi.spyOn(globalThis, "setTimeout").mockReturnValue(0 as never);
+    browserPorts(options).clock.after(30_000 - Date.now(), () => {});
+    expect(timer).toHaveBeenCalledWith(expect.any(Function), 0);
+    timer.mockRestore();
+  });
+
   it("goes on without a lock where the browser refuses one", async () => {
     const locks = { request: async () => Promise.reject(new DOMException("no", "SecurityError")) };
     const view = Object.create(window, { navigator: { value: { locks, onLine: true } } }) as typeof window;

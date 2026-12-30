@@ -36,6 +36,9 @@ export interface PendingSend {
   leaseUntil: number;
 }
 
+/** How the API ended a conversation. */
+export type End = "expired" | "revoked";
+
 /** What the tabs share about unread messages. */
 export interface Seen {
   unread: number;
@@ -176,6 +179,20 @@ export class Store {
     this._write(`seen:${conversation}`, { ...this.seen(conversation), ...change });
   }
 
+  /** `forget`, and for a moment the reason: the other tabs that show the conversation have to tell their Visitor. */
+  end(conversation: string, reason: End): void {
+    this._write(`end:${conversation}`, reason);
+    this.forget(conversation);
+  }
+
+  endOf(conversation: string): End | null {
+    return this._read<End>(`end:${conversation}`);
+  }
+
+  forgetEnd(conversation: string): void {
+    this._remove(`end:${conversation}`);
+  }
+
   forgetSeen(conversation: string): void {
     this._remove(`seen:${conversation}`);
   }
@@ -242,6 +259,7 @@ export class Store {
   tidy(now: number): void {
     const known = this._conversations();
     for (const name of this._keys("seen:")) if (!known.has(name.split(":")[1]!)) this._remove(name);
+    for (const name of this._keys("end:")) this._remove(name);
     for (const name of this._keys("out:")) {
       const conversation = name.split(":")[1]!;
       const isWaiting = known.has(conversation) && conversation !== FIRST;

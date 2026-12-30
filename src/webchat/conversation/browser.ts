@@ -79,7 +79,8 @@ export const browserPorts = (options: {
     clock: {
       now: () => Date.now(),
       after(ms, run) {
-        const timer = setTimeout(run, ms);
+        // `setTimeout` keeps 32 bits: a wait that was over long ago would become one of days
+        const timer = setTimeout(run, Math.max(ms, 0));
         return () => clearTimeout(timer);
       },
     },
