@@ -211,6 +211,22 @@ describe("received files", () => {
     expect(container.querySelector(".panel")!.hasAttribute("inert")).toBe(false);
   });
 
+  it("a large photo that did not load can be tried again", async () => {
+    inView();
+    const media = sampleMedia({
+      small: { state: "ready", url: "blob:small", inline: "image", size: 1 },
+      large: { state: "failed" },
+    });
+    const item = received({ type: "image", media: file({ id: "large", previewId: "small" }) });
+    const { button, find } = await mount(active([item]), media);
+    button("View photo")!.click();
+    expect(find(".viewer")!.textContent).toContain("This attachment could not be loaded. Please try again.");
+    button("Try again")!.click();
+    expect(media.calls).toEqual(["retry file large"]);
+    media.setFile("large", { state: "ready", url: "blob:large", inline: "image", size: 1 });
+    expect(find(".viewer img")!.getAttribute("src")).toBe("blob:large");
+  });
+
   it("offers a picture that is none, and one without a small image, in another way", async () => {
     inView();
     const media = sampleMedia({
@@ -777,6 +793,15 @@ describe("what the Visitor can send", () => {
     expect(find(".unsent p")!.textContent).toBe("2 files were not sent.");
     button("OK")!.click();
     expect(find(".unsent")).toBeNull();
+  });
+
+  it("a file that has to wait says until when", async () => {
+    const pausedUntil = new Date().setHours(23, 59, 0, 0);
+    const media = sampleMedia({}, { uploads: { items: [sampleUpload()], pausedUntil } });
+    const { find } = await mount(active([sampleItem("visitor", "Hello")]), media);
+    expect(find(".upload .status")!.textContent).toBe("Waiting until 11:59 PM");
+    media.setUploads({ pausedUntil: null });
+    expect(find(".upload .status")!.textContent).toBe("Waiting");
   });
 
   it("an upload that failed is said by its name, once", async () => {

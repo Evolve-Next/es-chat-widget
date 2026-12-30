@@ -133,6 +133,18 @@ test("sounds: play, pause, seek by keyboard, and never two at once", async ({ pa
   finish();
 });
 
+test("a sound starts where the Visitor put the slider before it was loaded", async ({ page }) => {
+  const { api, received, finish } = await start(page);
+  api.say(api.lead, giveSound(api));
+  const slider = received.getByRole("slider", { name: "Position: Audio" });
+  await slider.fill("4");
+  await received.getByRole("button", { name: "Play: Audio" }).click();
+  // Sooner than it would get there from the start
+  await expect(received.locator(".time")).toHaveText(/^0:0[45] \/ 0:06$/, { timeout: 2500 });
+  await expect(slider).toHaveAttribute("aria-valuetext", /^0:0[45] of 0:06$/, { timeout: 500 });
+  finish();
+});
+
 test("a document: name, type, size and caption, saved under its name", async ({ page }) => {
   const { api, received, finish } = await start(page);
   api.say(api.lead, giveDocument(api, { caption: "Project brief", size: 245_760 }));
@@ -255,6 +267,27 @@ test.describe("sending files", () => {
     await expect(sent.locator(".picture img")).toBeVisible();
     await uploads.getByRole("button", { name: "Remove: secret.pdf" }).click();
     await expect(uploads).toHaveCount(0);
+    finish();
+  });
+
+  test("the same file can be picked again after it was put aside", async ({ page }) => {
+    const { input, tray } = await start(page);
+    await input.setInputFiles(pdf("brief.pdf"));
+    await tray.getByRole("button", { name: "Cancel" }).click();
+    // A browser says nothing when somebody picks what the field holds already
+    expect(await input.evaluate((field: HTMLInputElement) => field.files!.length)).toBe(0);
+  });
+
+  test("a Visitor who reads further up sees the file go", async ({ page }) => {
+    const { api, network, host, received, input, tray, uploads, finish } = await start(page);
+    for (let index = 0; index < 20; index++) api.say(api.lead, `Message ${index}`);
+    await expect(received).toHaveCount(20);
+    await host.locator(".conversation").evaluate((view) => (view.scrollTop = 0));
+    network.storage = new Promise(() => {});
+    await input.setInputFiles(pdf("brief.pdf"));
+    await expect(received.last()).not.toBeInViewport();
+    await tray.getByRole("button", { name: "Send 1 file" }).click();
+    await expect(uploads).toBeInViewport({ ratio: 1 });
     finish();
   });
 
