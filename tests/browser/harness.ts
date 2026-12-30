@@ -55,6 +55,13 @@ export interface Visit {
 export const embedCode = (cdn = CDN.easysocial) =>
   `<script src="${cdn}/webchat/v1/chat.js" data-widget-key="wc_test" async></script>`;
 
+/**
+ * For tests that need Web chat to start while the page still waits for its own scripts. WebKit holds an `async` script
+ * back until those have run, so there only a blocking tag starts that early.
+ */
+export const earlyEmbed = (browserName: string) =>
+  browserName === "webkit" ? embedCode().replace(" async", "") : embedCode();
+
 /** Opens the customer's page. Everything it asks for is answered here; a request nobody expects is recorded and fails. */
 export const visit = async (page: Page, options: PageOptions = {}): Promise<Visit> => {
   const { settings = "default", cdn = CDN.easysocial, html = {}, embeds = 1 } = options;

@@ -153,5 +153,23 @@
         "message": "Unauthorized"
       }
     }
+  },
+  "heic_upload_served_as_jpeg": {
+    "request": {
+      "method": "GET",
+      "path": "/internal/agent/leads/72/files/media_52fe?business_id=41",
+      "headers": {
+        "x-internal-token": "<internal-token>"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "image/jpeg",
+        "Content-Length": "184320",
+        "Cache-Control": "private, no-store"
+      },
+      "body": null
+    }
   }
 }

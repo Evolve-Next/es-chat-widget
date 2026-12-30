@@ -1,0 +1,77 @@
+{
+  "message_over_the_socket": {
+    "event": "message.send",
+    "data": {
+      "text": "Hi"
+    }
+  },
+  "no_event": {
+    "data": {
+      "typing": true
+    }
+  },
+  "no_data": {
+    "event": "typing.changed"
+  },
+  "delivered_without_message": {
+    "event": "message.delivered",
+    "data": {}
+  },
+  "delivered_with_database_id": {
+    "event": "message.delivered",
+    "data": {
+      "through_message_id": 8131
+    }
+  },
+  "read_without_message": {
+    "event": "message.read",
+    "data": {}
+  },
+  "read_with_database_id": {
+    "event": "message.read",
+    "data": {
+      "through_message_id": 8131
+    }
+  },
+  "typing_without_state": {
+    "event": "typing.changed",
+    "data": {}
+  },
+  "typing_as_text": {
+    "event": "typing.changed",
+    "data": {
+      "typing": "yes"
+    }
+  },
+  "heartbeat_without_visible": {
+    "event": "presence.heartbeat",
+    "data": {
+      "chat_open": true
+    }
+  },
+  "heartbeat_without_chat_open": {
+    "event": "presence.heartbeat",
+    "data": {
+      "visible": true
+    }
+  },
+  "heartbeat_with_text": {
+    "event": "presence.heartbeat",
+    "data": {
+      "chat_open": "yes",
+      "visible": true
+    }
+  },
+  "heartbeat_with_number": {
+    "event": "presence.heartbeat",
+    "data": {
+      "chat_open": true,
+      "visible": 1
+    }
+  },
+  "event_as_text": "typing.changed",
+  "data_as_text": {
+    "event": "typing.changed",
+    "data": "yes"
+  }
+}

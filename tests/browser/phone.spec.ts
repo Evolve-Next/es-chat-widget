@@ -15,6 +15,8 @@ test("fills the screen and keeps focus inside", async ({ page }) => {
   // Not the message field: it would bring up the keyboard over the welcome and the starters
   await expect(dialog).toBeFocused();
 
+  await field.tap();
+  await expect(field).toBeFocused();
   await field.fill("Hi");
   await send.focus();
   await page.keyboard.press("Tab");
@@ -60,7 +62,8 @@ test("shrinks to the space that the on-screen keyboard leaves", async ({ page })
     page.evaluate((next) => (window as unknown as { setView(view: object): void }).setView(next), view);
   const { launcher, dialog, field, close } = chat(page);
   await launcher.tap();
-  await field.tap();
+  // Not a tap: Playwright aims taps by the visual viewport, which this test fakes
+  await field.focus();
   await setView({ height: 440, offsetTop: 60 });
   await expectBox(dialog, { x: 0, y: 60, width: 390, height: 440 });
   for (const part of [field, close]) {

@@ -1,0 +1,1167 @@
+{
+  "web_chat_available_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": "beta",
+        "reason": "SUSPENDED_GLOBALLY",
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "superbot_available_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": "beta",
+        "reason": "NOT_CONFIGURED"
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "uploads_available_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": "beta",
+        "reason": "SUSPENDED_GLOBALLY"
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "file_delivery_available_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": "beta",
+        "reason": "SUSPENDED_GLOBALLY"
+      },
+      "suspended_formats": []
+    }
+  },
+  "web_chat_off_without_reason": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": false,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "superbot_off_without_reason": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": false,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "uploads_off_without_reason": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": false,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "file_delivery_off_without_reason": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": false,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "web_chat_off_with_unknown_reason": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": false,
+        "reason": "BECAUSE",
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "superbot_off_with_unknown_reason": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": false,
+        "reason": "BECAUSE"
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "uploads_off_with_unknown_reason": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": false,
+        "reason": "BECAUSE"
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "file_delivery_off_with_unknown_reason": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": false,
+        "reason": "BECAUSE"
+      },
+      "suspended_formats": []
+    }
+  },
+  "web_chat_on_with_reason": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": "NOT_RELEASED",
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "superbot_on_with_reason": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": "NOT_CONFIGURED"
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "uploads_on_with_reason": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": "STORAGE_FULL"
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "file_delivery_on_with_reason": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": "SUSPENDED_GLOBALLY"
+      },
+      "suspended_formats": []
+    }
+  },
+  "web_chat_without_available": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "superbot_without_available": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "uploads_without_available": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "file_delivery_without_available": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "web_chat_without_reason_field": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "superbot_without_reason_field": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "uploads_without_reason_field": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "file_delivery_without_reason_field": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true
+      },
+      "suspended_formats": []
+    }
+  },
+  "no_contract_version": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "no_web_chat": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "no_superbot": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "no_uploads": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "no_file_delivery": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "no_suspended_formats": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      }
+    }
+  },
+  "enabled_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": "yes"
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "contract_version_2": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "2.0.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "suspended_format_twice": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": ["image/heic", "image/heic"]
+    }
+  },
+  "suspended_format_as_number": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": [1]
+    }
+  },
+  "no_status": {
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "no_success": {
+    "status": 200,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "no_message": {
+    "status": 200,
+    "success": true,
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "no_payload": {
+    "status": 200,
+    "success": true,
+    "message": "success"
+  },
+  "other_status": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "success_false": {
+    "status": 200,
+    "success": false,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "message_as_number": {
+    "status": 200,
+    "success": true,
+    "message": 1,
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "payload_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": "none"
+  },
+  "body_as_text": "none",
+  "web_chat_as_boolean": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": true,
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "superbot_as_boolean": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": true,
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "uploads_as_boolean": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": true,
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  },
+  "file_delivery_as_boolean": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": true,
+      "suspended_formats": []
+    }
+  },
+  "suspended_formats_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": "1.1.0",
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": "image/heic"
+    }
+  },
+  "contract_version_as_number": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "contract_version": 1.1,
+      "web_chat": {
+        "available": true,
+        "reason": null,
+        "enabled": true
+      },
+      "superbot": {
+        "available": true,
+        "reason": null
+      },
+      "uploads": {
+        "available": true,
+        "reason": null
+      },
+      "file_delivery": {
+        "available": true,
+        "reason": null
+      },
+      "suspended_formats": []
+    }
+  }
+}
