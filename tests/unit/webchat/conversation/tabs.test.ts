@@ -89,6 +89,21 @@ describe("first messages at the same moment", () => {
 });
 
 describe("a tab beside the one that writes", () => {
+  it("a text of a tab that crashed, in a conversation that expired: one of the others offers it", async () => {
+    world = new World({ storageLag: 20 });
+    const tabs = [...(await two()), open()];
+    await world.advance(1000);
+    const [one, other, third] = tabs as [Tab, Tab, Tab];
+    world.isUp = false;
+    third.chat.send("Left behind");
+    await world.advance(100);
+    third.close(true);
+    world.isUp = true;
+    world.api.end(world.api.lead, "CONVERSATION_EXPIRED");
+    await world.advance(120_000);
+    expect([one, other].flatMap(({ state }) => state.ended?.drafts ?? [])).toEqual(["Left behind"]);
+  });
+
   it("a tab that slept does not send its first text into the next conversation, when another tab had sent it", async () => {
     // Another business was here: until the API answers for its secret, the first text waits
     const guest = await talking();
@@ -256,6 +271,33 @@ describe("a tab beside the one that writes", () => {
 });
 
 describe("a reset in one tab", () => {
+  it("wins over a first answer that the other tab hears before it hears of the reset", async () => {
+    world = new World({ storageLag: 30 });
+    const [one, other] = [open(), open()];
+    one.chat.send("Hello");
+    await world.advance(100);
+    while (!world.api.leads.length) await world.advance(1);
+    // The answer is on its way to the one tab, and the reset in the other one
+    other.chat.reset();
+    await world.advance(5000);
+    // The one that had it on the screen may say that it ended
+    for (const { state } of [one, other]) {
+      expect(state).toMatchObject({ phase: "welcome", items: [] });
+      expect(state.ended?.drafts ?? []).toEqual([]);
+    }
+    expect([...world.storage]).toEqual([]);
+    expect(world.api.lead.over).toBe("CONVERSATION_REVOKED");
+  });
+
+  it("leaves nothing behind when its changes reach the other tab one after the other", async () => {
+    world = new World({ storageLag: 5 });
+    const [one, other] = await two();
+    one.chat.reset();
+    await world.advance(5000);
+    expect(other.state).toMatchObject({ phase: "welcome", items: [], ended: null });
+    expect([...world.storage]).toEqual([]);
+  });
+
   it("clears the others, with what they had not sent", async () => {
     const [one, other] = await two();
     world.isUp = false;

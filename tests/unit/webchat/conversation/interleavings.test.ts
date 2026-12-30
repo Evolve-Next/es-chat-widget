@@ -33,7 +33,13 @@ const run = async (seed: number, isHostile = false) => {
   const random = seeded(seed);
   const chance = (probability: number) => random() < probability;
   const pick = <T>(values: readonly T[]): T => values[Math.floor(random() * values.length)]!;
-  const world = new World({ random, latency: () => 1 + Math.floor(random() * 200), locks: chance(0.8) });
+  const storageLag = chance(0.5) ? Math.floor(random() * 40) : 0;
+  const world = new World({
+    random,
+    latency: () => 1 + Math.floor(random() * 200),
+    locks: chance(0.8),
+    storageLag,
+  });
   const problems: string[] = [];
   const trace: string[] = [];
   const log = (what: string) => trace.push(`${world.clock.time - 1_798_540_200_000}: ${what}`);
@@ -46,6 +52,7 @@ const run = async (seed: number, isHostile = false) => {
   let wasFull = false;
   let clearedAt = -Infinity;
   let crashedAt = -Infinity;
+  let resetAt = -Infinity;
   const resets: { at: number; lead: FakeLead }[] = [];
   let endings = 0;
 
@@ -66,7 +73,7 @@ const run = async (seed: number, isHostile = false) => {
       if (leads.size > 1) say("two conversations are mixed");
       for (const { at, lead } of resets) {
         // The others hear of it a moment later
-        if (leads.has(lead) && world.clock.time > at + 1) say("a conversation shows after its reset");
+        if (leads.has(lead) && world.clock.time > at + storageLag + 20) say("a conversation shows after its reset");
       }
       const [lead] = leads;
       const accepted = state.items.filter(({ status, id }) => id && !(status === "sent" && isLocal(tab, id)));
@@ -125,7 +132,7 @@ const run = async (seed: number, isHostile = false) => {
       if (text.tab === tab && world.clock.time - text.at < 250) text.isExcused = true;
     // Then the page was the only place that had them
     if (!wasFull && world.clock.time - clearedAt > NOTICED_MS) return;
-    for (const text of written.values()) if (text.tab === tab) text.isExcused = true;
+    for (const text of written.values()) if (text.tab === tab || text.at < clearedAt) text.isExcused = true;
     for (const { content, status } of tab.state.items) {
       const text = written.get((content as { text: string }).text);
       if (text && (status === "sending" || status === "failed")) text.isExcused = true;
@@ -153,7 +160,11 @@ const run = async (seed: number, isHostile = false) => {
         const tab = pick(awake());
         const text = `text ${++count}`;
         const isTaken = tab.chat.send(text) !== null || tab.state.ended?.drafts.includes(text);
-        if (isTaken) written.set(text, { at: world.clock.time, tab, isExcused: false });
+        if (isTaken) {
+          // Not yet heard of a reset in the other tab: that takes this text along
+          const isTooLate = world.clock.time - resetAt <= storageLag + 20;
+          written.set(text, { at: world.clock.time, tab, isExcused: isTooLate });
+        }
       },
     ],
     [6, "say", () => void (current() && world.api.say(current()!, `reply ${++count}`))],
@@ -236,6 +247,7 @@ const run = async (seed: number, isHostile = false) => {
         const lead = isHostile ? leadOf(tab) : current();
         for (const text of written.values()) text.isExcused = true;
         tab.chat.reset();
+        resetAt = world.clock.time;
         if (lead) resets.push({ at: world.clock.time, lead });
         endings++;
       },
@@ -350,6 +362,8 @@ const run = async (seed: number, isHostile = false) => {
   for (const lead of world.api.leads) {
     // Who took a text over could not tell the others, and then the storage was cleared: both asked their Visitor
     if (wasFull && clearedAt > 0) continue;
+    // Without locks two tabs can offer the text of a third one, if they do so within the lag of the storage
+    if (!world.locks && storageLag) continue;
     const twice = textsOf(lead).find((text, index, all) => all.indexOf(text) !== index);
     if (twice) problems.push(`"${twice}" is stored twice`);
   }
