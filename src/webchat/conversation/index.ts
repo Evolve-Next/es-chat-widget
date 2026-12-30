@@ -215,7 +215,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
 
   /** Notices what other tabs did to the conversation: started, reset, or found it to be over. */
   function checkIdentity(): void {
-    const stored = store.identity();
+    const stored = store.identity(session.identity?.id);
     if (session.identity && stored?.id !== session.identity.id) {
       // A reset takes along what was not sent. After an end, or when the website cleared its storage, we ask the Visitor
       const isReset = store.isBeingRevoked(session.identity.id);
@@ -368,7 +368,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
   function reset(): void {
     checkIdentity();
     ended = null;
-    store.reset();
+    store.reset(session.identity?.id);
     replaceSession();
     void revoke();
   }
@@ -709,13 +709,14 @@ export const createConversation = (options: ConversationOptions): Conversation =
     ports.storage?.onChange((key) => {
       const { identity } = session;
       checkIdentity();
-      if (key?.startsWith(OUTBOX_PREFIX)) missing.delete(key.split(":").pop()!);
       if (session.identity && session.identity.id === identity?.id) {
         const seen = store.seen(session.identity.id);
         session.unread = seen.unread;
         if (seen.read && session.stream.view(seen.read)) session.live?.tellPositions();
       }
       session.outbox.look();
+      // Last, as only by now we noticed that it is gone
+      if (key?.startsWith(OUTBOX_PREFIX)) missing.delete(key.split(":").pop()!);
       watch();
       changed();
     }),
@@ -801,6 +802,8 @@ export const createConversation = (options: ConversationOptions): Conversation =
     },
     discard: (key) => session.outbox.discard(key),
     confirmNewChat() {
+      // Nothing is sent any more: the texts stay where the Visitor can copy them
+      if (stopped) return;
       const drafts = ended?.drafts ?? [];
       ended = null;
       for (const draft of drafts) send(draft);
