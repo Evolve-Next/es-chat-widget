@@ -1,0 +1,94 @@
+/**
+ * The ONLY place that knows the Web chat wire format: paths, headers, the response envelope and field names.
+ *
+ * PROVISIONAL. The v1 contract (API-1, Evolve-Next/easysocial-api#2847) is not published yet. This is typed from the
+ * examples in the approved HTTP decision (easysocial-api#2817, comment 8180749487). Pinning the contract must change
+ * nothing outside this folder.
+ */
+import type { WebChatSettings } from "../settings";
+import { DEFAULT_SETTINGS } from "../settings";
+
+/** `payload` of GET /settings. Every field is optional here: the API may add, omit or null any of them. */
+export interface WireSettings {
+  enabled?: boolean;
+  appearance?: {
+    name?: string | null;
+    avatar_url?: string | null;
+    primary_color?: string | null;
+    /** Not in the decision's example; the settings decision (#2820, item 9) asks for it. Name to be confirmed. */
+    business_bubble_color?: string | null;
+    position?: string | null;
+  } | null;
+  welcome?: { message?: string | null; starters?: string[] | null } | null;
+  features?: { file_uploads?: boolean; voice_notes?: boolean; location?: boolean } | null;
+  whatsapp?: { enabled?: boolean; url?: string | null } | null;
+  branding?: { name?: string | null } | null;
+  privacy_url?: string | null;
+  unavailable_message?: string | null;
+}
+
+/** What an API response means to the caller, without its status codes or envelope. */
+export type WireResult =
+  { ok: true; payload: unknown } | { ok: false; retryable: boolean; retryAfterMs: number; reason: string };
+
+export const settingsRequest = (apiBase: string, widgetKey: string) => ({
+  url: `${apiBase.replace(/\/+$/, "")}/api/v1/webchat/settings`,
+  headers: { "X-Widget-Key": widgetKey },
+});
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Reads the EasySocial JSON envelope. `body` is the parsed JSON, or null when it was not JSON. */
+export const readResponse = (status: number, body: unknown): WireResult => {
+  const envelope = isObject(body) ? body : {};
+  const payload = envelope.payload;
+  if (status >= 200 && status < 300) {
+    if (envelope.success === true && isObject(payload)) return { ok: true, payload };
+    return { ok: false, retryable: false, retryAfterMs: 0, reason: "unreadable response" };
+  }
+  const details = isObject(payload) ? payload : {};
+  const seconds = Number(details.retry_after);
+  return {
+    ok: false,
+    retryable: status >= 500 || status === 429 || status === 408,
+    retryAfterMs: seconds > 0 && Number.isFinite(seconds) ? seconds * 1000 : 0,
+    reason: typeof details.code === "string" ? `${status} ${details.code}` : String(status),
+  };
+};
+
+const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+
+/** `value` if it is an absolute https: URL, else null: nothing else ever becomes a link or an image. */
+const httpsUrl = (value: unknown): string | null => {
+  try {
+    const url = new URL(text(value));
+    return url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Turns the wire settings into what the chat shows. Tolerates missing, null and unknown fields.
+ *
+ * @returns null when Web chat must stay hidden: not enabled, or not settings at all
+ */
+export const readSettings = (payload: unknown): WebChatSettings | null => {
+  if (!isObject(payload) || payload.enabled !== true) return null;
+  const wire = payload as WireSettings;
+  const starters = Array.isArray(wire.welcome?.starters) ? wire.welcome.starters : [];
+  return {
+    name: text(wire.appearance?.name) || DEFAULT_SETTINGS.name,
+    avatarUrl: httpsUrl(wire.appearance?.avatar_url),
+    primaryColor: text(wire.appearance?.primary_color) || DEFAULT_SETTINGS.primaryColor,
+    businessBubbleColor: text(wire.appearance?.business_bubble_color) || DEFAULT_SETTINGS.businessBubbleColor,
+    side: wire.appearance?.position === "left" ? "left" : "right",
+    welcomeMessage: text(wire.welcome?.message) || DEFAULT_SETTINGS.welcomeMessage,
+    starters: starters.map(text).filter(Boolean).slice(0, 4),
+    whatsappUrl: wire.whatsapp?.enabled === true ? httpsUrl(wire.whatsapp.url) : null,
+    brandName: text(wire.branding?.name) || null,
+    privacyUrl: httpsUrl(wire.privacy_url),
+    unavailableMessage: text(wire.unavailable_message) || DEFAULT_SETTINGS.unavailableMessage,
+  };
+};

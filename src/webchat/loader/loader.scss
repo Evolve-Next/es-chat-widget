@@ -1,0 +1,146 @@
+// Everything the loader draws, inside the shadow root. Units are px: the page decides what a rem is.
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.frame {
+  --raise: 0px;
+  --edge: 20px;
+  --bottom: calc(var(--edge) + env(safe-area-inset-bottom, 0px) + var(--raise));
+
+  color: #111827;
+  font:
+    400 15px/1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+
+  // The WhatsApp chat box is open in our place
+  &.blocked {
+    visibility: hidden;
+  }
+}
+
+.launcher {
+  position: fixed;
+  bottom: var(--bottom);
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  // Seen in forced colours only, where backgrounds and shadows are gone
+  border: 1px solid transparent;
+  border-radius: 50%;
+  box-shadow:
+    0 6px 20px rgb(0 0 0 / 22%),
+    0 1px 3px rgb(0 0 0 / 18%);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 0.15s,
+    bottom 0.2s;
+
+  &:hover {
+    transform: scale(1.05);
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  &:focus-visible {
+    outline: 3px solid #111827;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px #fff;
+  }
+
+  svg {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+[data-side="right"] {
+  .launcher,
+  .notice {
+    right: calc(var(--edge) + env(safe-area-inset-right, 0px));
+  }
+}
+
+[data-side="left"] {
+  .launcher,
+  .notice {
+    left: calc(var(--edge) + env(safe-area-inset-left, 0px));
+  }
+}
+
+.spinner {
+  display: none;
+  width: 26px;
+  height: 26px;
+  border: 3px solid currentcolor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.loading {
+  svg {
+    display: none;
+  }
+
+  .spinner {
+    display: block;
+  }
+}
+
+.notice {
+  position: fixed;
+  bottom: calc(var(--bottom) + 72px);
+  max-width: 260px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 16%);
+
+  &:empty {
+    padding: 0;
+    border: 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launcher {
+    transition: none;
+
+    &:hover,
+    &:active {
+      transform: none;
+    }
+  }
+
+  .spinner {
+    animation-duration: 3s;
+  }
+}

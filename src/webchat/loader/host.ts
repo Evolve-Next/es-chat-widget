@@ -1,0 +1,67 @@
+/**
+ * The element Web chat lives in. It sits beside `<body>`, not in it, so that a page that swaps, hides, transforms or
+ * filters its body does not take the chat with it. Everything visible is in its shadow root.
+ */
+
+/** One above the WhatsApp widget (2147483000), so that a full-screen chat covers it. */
+const Z_INDEX = "2147483001";
+
+/** Inline and `!important`, which no page stylesheet can beat. `all` leaves out `direction` and `unicode-bidi`. */
+const HOST_STYLE: Record<string, string> = {
+  all: "initial",
+  display: "block",
+  position: "fixed",
+  bottom: "0",
+  left: "0",
+  width: "0",
+  height: "0",
+  "z-index": Z_INDEX,
+  direction: "ltr",
+  "unicode-bidi": "isolate",
+};
+
+export interface Host {
+  element: HTMLElement;
+  addStyles(css: string): void;
+}
+
+export const createHost = (content: HTMLElement, doc: Document = document): Host => {
+  const element = doc.createElement("es-webchat");
+  for (const [name, value] of Object.entries(HOST_STYLE)) element.style.setProperty(name, value, "important");
+  const shadow = element.attachShadow({ mode: "open" });
+  shadow.append(content);
+
+  // Text and clipboard events cross a shadow root. The page has no business with what a Visitor types here.
+  for (const type of ["beforeinput", "input", "cut", "copy", "paste", "focusin", "focusout"]) {
+    shadow.addEventListener(type, (event) => event.stopPropagation());
+  }
+
+  return {
+    element,
+    addStyles(css) {
+      try {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(css);
+        shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, sheet];
+      } catch {
+        const style = doc.createElement("style");
+        style.textContent = css;
+        shadow.append(style);
+      }
+    },
+  };
+};
+
+/**
+ * Keeps the page's keyboard shortcuts quiet while someone types in the chat: takes each key event from inside `element`
+ * before the page sees it and hands it to `onKey`. The key itself still works. Listens on `window` in the capture phase,
+ * so only a listener that the page put on `window`, for capture, before this script ran still gets it.
+ */
+export const guardKeys = (element: HTMLElement, onKey: (event: KeyboardEvent) => void) => {
+  const guard = (event: KeyboardEvent) => {
+    if (!event.composedPath().includes(element)) return;
+    event.stopImmediatePropagation();
+    if (event.type === "keydown") onKey(event);
+  };
+  for (const type of ["keydown", "keypress", "keyup"] as const) window.addEventListener(type, guard, true);
+};
