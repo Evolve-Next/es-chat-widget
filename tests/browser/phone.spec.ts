@@ -35,7 +35,8 @@ test("has touch targets of 44 px and a field that does not make iOS zoom in", as
   await expect(field).toHaveCSS("font-size", "16px");
   for (const target of [send, close, menuButton, ...(await starters.all())]) {
     const { width, height } = (await target.boundingBox())!;
-    expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+    // Rounded: while the chat slides in, 44 can read as 43.999996
+    expect(Math.round(Math.min(width, height) * 100) / 100).toBeGreaterThanOrEqual(44);
   }
 });
 
