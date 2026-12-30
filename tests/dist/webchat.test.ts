@@ -103,7 +103,8 @@ describe.runIf(existsSync(hosting))("Web chat files", () => {
     };
     runInNewContext(loader(), sandbox);
     runInNewContext(loader(), sandbox);
-    expect(messages).toEqual(["[Web chat] Hidden: the script tag has no data-widget-key."]);
-    expect(Object.keys(sandbox.window)).toEqual(["ESWebChat"]);
+    // Each tag speaks for itself, and none claims the page: a later tag with a key must still start
+    expect(messages).toEqual(Array(2).fill("[Web chat] Hidden: the script tag has no data-widget-key."));
+    expect(Object.keys(sandbox.window)).toEqual([]);
   });
 });
