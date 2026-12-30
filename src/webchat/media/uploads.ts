@@ -118,6 +118,8 @@ export class UploadQueue {
   private _reservations = new Set<Reservation>();
   /** Messages with a file that the engine has not got accepted yet. */
   private _sending = new Set<string>();
+  /** Those of them that the API refused because Visitors can send no files any more. */
+  private _turnedOff = new Set<string>();
 
   constructor(options: {
     session: Session;
@@ -216,7 +218,14 @@ export class UploadQueue {
   handOver(): void {
     const { items } = this._chat.getState();
     for (const key of this._sending) {
-      if (!items.some((item) => item.key === key && item.id === null)) this._sending.delete(key);
+      const item = items.find((item) => item.key === key && item.id === null);
+      if (!item) this._sending.delete(key);
+      if (item?.failure !== "UPLOADS_DISABLED") this._turnedOff.delete(key);
+      else if (!this._turnedOff.has(key)) {
+        this._turnedOff.add(key);
+        this._off();
+        this.disable();
+      }
     }
     for (const item of [...this.items]) {
       const { mediaId, file, view } = item;

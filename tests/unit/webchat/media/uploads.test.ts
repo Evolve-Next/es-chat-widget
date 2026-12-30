@@ -707,6 +707,25 @@ describe("the business switches uploads off", () => {
   });
 });
 
+describe("the business switches uploads off after the check of a file", () => {
+  it("the refused message says it to the others too, once", async () => {
+    await me.start();
+    files().scannerWorks = false;
+    add("1.pdf", "2.pdf");
+    await world.advance(5000);
+    world.api.business.takesUploads = false;
+    // Only the first one is ready, and goes to POST /messages
+    me.tab.chat.minimise();
+    files().scannerWorks = true;
+    await world.advance(20_000);
+    expect(me.media.uploads.getState().isAllowed).toBe(false);
+    expect(me.tab.state.items.filter(({ failure }) => failure === "UPLOADS_DISABLED").length).toBeGreaterThan(0);
+    const asked = count("GET /availability");
+    await world.advance(60_000);
+    expect(count("GET /availability") - asked).toBeLessThanOrEqual(1);
+  });
+});
+
 describe("the end of the conversation", () => {
   const phases = [
     ["the grant", 15],
