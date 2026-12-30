@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { ConversationState } from "../../../../src/webchat/conversation";
-import type { FakeLead } from "../../../webchat/fake-api";
+import type { FakeLead, ServerSocket } from "../../../webchat/fake-api";
+import { NO_ROUTE } from "../../../webchat/fake-api";
 import type { Tab } from "../../../webchat/world";
 import { KEY, ORIGIN, seeded, World } from "../../../webchat/world";
 
@@ -56,6 +57,8 @@ const run = async (seed: number, isHostile = false) => {
   let resetAt = -Infinity;
   const resets: { at: number; lead: FakeLead }[] = [];
   let endings = 0;
+  /** Other tabs of this conversation, of which only the sockets matter: they take the places. */
+  const crowd: ServerSocket[] = [];
 
   const watch = (tab: Tab) => {
     const number = tabs.indexOf(tab);
@@ -187,6 +190,42 @@ const run = async (seed: number, isHostile = false) => {
     ],
     [2, "refuse", () => world.api.refuseNext(pick(["POST /messages", "GET /conversation"]), "SERVICE_UNAVAILABLE", 2)],
     [3, "disconnect", () => void (current() && world.api.disconnect(current()!))],
+    [2, "replace", () => void (current() && world.api.replace(current()!))],
+    [
+      1,
+      "crowd",
+      () => {
+        const lead = current();
+        for (let index = 0; lead && index < 5; index++) {
+          const auth = { widget_key: KEY, visitor_secret: lead.secret };
+          const socket = world.api.connect(auth, ORIGIN, { frame() {}, closed() {} });
+          if ("receive" in socket) crowd.push(socket as ServerSocket);
+        }
+      },
+    ],
+    [1, "crowd leaves", () => crowd.splice(0).forEach((socket) => socket.close())],
+    [1, "deaf", () => void (world.api.isDeaf = !world.api.isDeaf)],
+    [3, "type", () => pick(awake()).chat.typing(chance(0.7))],
+    [
+      2,
+      "minimise and open",
+      () => {
+        const tab = pick(awake());
+        for (let index = 0; index < 4; index++) {
+          tab.chat.minimise();
+          tab.chat.open();
+        }
+      },
+    ],
+    [
+      2,
+      "no route",
+      () => {
+        const routes = ["GET /conversation", "GET /messages", "GET /events", "GET /availability", "GET /unread"];
+        const route = pick([...routes, "POST /messages", "POST /conversations", "DELETE /conversation"]);
+        world.api.refuseNext(route, NO_ROUTE, pick([1, 2, 8]));
+      },
+    ],
     [1, "sockets", () => void (world.socketsWork = !world.socketsWork)],
     [1, "outage", () => void (world.isUp = !world.isUp)],
     [1, "cursors", () => world.api.expireCursors(pick(["events", "messages"]))],
@@ -342,10 +381,14 @@ const run = async (seed: number, isHostile = false) => {
 
   // Everything works again, and the Visitor looks at both tabs
   world.heal();
+  world.api.isDeaf = false;
+  for (const socket of crowd) socket.close();
+  await world.advance(1000);
   world.api.business.enabled = true;
   for (const tab of suspended) tab.resume();
   for (const tab of tabs) {
     tab.goOnline();
+    tab.hide();
     tab.show();
     tab.chat.open();
   }
@@ -448,6 +491,17 @@ const run = async (seed: number, isHostile = false) => {
     }
     secretOf.set(id, headers.authorization!);
   }
+  // What the Visitor reads reaches the API, whatever it did not hear before
+  for (const tab of tabs) {
+    const id = tab.state.items.filter(({ sender }) => sender === "business").pop()?.id;
+    if (id) tab.chat.markViewed(id);
+    await world.advance(5000);
+    const receipts = leadOf(tab)?.receipts.visitor;
+    if (id && (receipts?.read !== id || receipts.delivered !== id)) problems.push(`${id} was read, and nobody knows`);
+    if (tab.state.unreadCount) problems.push(`${tab.state.unreadCount} unread after all was read`);
+    if (tab.socketsMost > 1) problems.push(`${tab.socketsMost} sockets at the same time`);
+  }
+  if (world.api.ignored.length) problems.push(`the API ignored ${world.api.ignored.length} events`);
   problems.push(...world.api.violations);
   return { problems: [...new Set(problems)], trace, messages: texts.length };
 };
