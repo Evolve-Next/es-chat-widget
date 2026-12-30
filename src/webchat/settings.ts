@@ -20,10 +20,13 @@ export interface WebChatSettings {
   unavailableMessage: string;
 }
 
+/** The part that the loader needs for its launcher. */
+export type LauncherSettings = Pick<WebChatSettings, "name" | "primaryColor" | "side">;
+
 /** Used for fields the API left out (settings decision #2820, item 4). */
+export const DEFAULT_LAUNCHER = { name: "Chat", primaryColor: "#2563EB" } as const;
 export const DEFAULT_SETTINGS = {
-  name: "Chat",
-  primaryColor: "#2563EB",
+  ...DEFAULT_LAUNCHER,
   businessBubbleColor: "#F1F3F6",
   welcomeMessage: "Hello! How can we help you?",
   unavailableMessage: "We're currently unavailable. Please try again later.",

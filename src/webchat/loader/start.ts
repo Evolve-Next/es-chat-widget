@@ -1,10 +1,10 @@
 import { h, icon } from "../../core/dom";
 import type { WebChatApp, WebChatPanel } from "../app-interface";
 import { paint } from "../colour";
-import { readSettings } from "../contract";
+import { readLauncher } from "../contract";
 import { hasStoredChat } from "../conversation/store";
 import { CHAT_PATH } from "../icons";
-import { DEFAULT_SETTINGS } from "../settings";
+import { DEFAULT_LAUNCHER } from "../settings";
 import { LOADER_TEXT } from "../strings";
 import { followFocus, noteFocus } from "./focus";
 import { createHost, guardKeys } from "./host";
@@ -64,14 +64,14 @@ export const startWebChat = async ({
     log(`Hidden: settings could not be loaded (${error instanceof Error ? error.message : "unknown"}).`);
     return null;
   }
-  const settings = readSettings(payload);
+  const settings = readLauncher(payload);
   if (!settings) {
     log("Hidden: not enabled.");
     return null;
   }
   await whenBodyReady(document);
 
-  const colours = paint(settings.primaryColor, DEFAULT_SETTINGS.primaryColor);
+  const colours = paint(settings.primaryColor, DEFAULT_LAUNCHER.primaryColor);
   // What it says is in the launcher's name
   const badge = h("span", { className: "badge" });
   const launcher = h(

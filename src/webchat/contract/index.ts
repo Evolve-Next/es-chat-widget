@@ -2,14 +2,16 @@
  * Settings and the response envelope of the Web chat API. This folder is the ONLY place that knows the wire format:
  * paths, headers and field names. It follows the pinned contract in `contract/webchat/v1/`.
  */
-import type { WebChatSettings } from "../settings";
-import { DEFAULT_SETTINGS } from "../settings";
+import type { LauncherSettings, WebChatSettings } from "../settings";
+import { DEFAULT_LAUNCHER, DEFAULT_SETTINGS } from "../settings";
 
 /**
  * `payload` of `VisitorSettingsResponse`. The contract requires most fields. All are optional here, so that a wrong
  * answer costs one field and not the chat.
  */
 export interface WireSettings {
+  /** Read by `readScope` in `visitor.ts`. */
+  scope?: string;
   enabled?: boolean;
   appearance?: {
     name?: string | null;
@@ -74,23 +76,36 @@ const httpsUrl = (value: unknown): string | null => {
 };
 
 /**
- * Turns the wire settings into what the chat shows. Tolerates missing, null and unknown fields. Cuts no text: the API
- * keeps the lengths of `limits.json`, which count characters and not the UTF-16 units of a JavaScript string.
+ * What the loader shows. It does not read the rest, which every page view would have to load the code for.
  *
  * @returns null when Web chat must stay hidden: not enabled, or not settings at all
  */
-export const readSettings = (payload: unknown): WebChatSettings | null => {
+export const readLauncher = (payload: unknown): LauncherSettings | null => {
   if (!isObject(payload) || payload.enabled !== true) return null;
+  const { appearance } = payload as WireSettings;
+  return {
+    name: text(appearance?.name) || DEFAULT_LAUNCHER.name,
+    primaryColor: text(appearance?.primary_color) || DEFAULT_LAUNCHER.primaryColor,
+    side: appearance?.position === "left" ? "left" : "right",
+  };
+};
+
+/**
+ * Turns the wire settings into what the chat shows. Tolerates missing, null and unknown fields. Cuts no text: the API
+ * keeps the lengths of `limits.json`, which count characters and not the UTF-16 units of a JavaScript string.
+ *
+ * @returns null when Web chat must stay hidden, as for the loader
+ */
+export const readSettings = (payload: unknown): WebChatSettings | null => {
+  const launcher = readLauncher(payload);
+  if (!launcher) return null;
   const wire = payload as WireSettings;
   const starters = Array.isArray(wire.welcome?.starters) ? wire.welcome.starters : [];
-  const primaryColor = text(wire.appearance?.primary_color) || DEFAULT_SETTINGS.primaryColor;
   return {
-    name: text(wire.appearance?.name) || DEFAULT_SETTINGS.name,
+    ...launcher,
     avatarUrl: httpsUrl(wire.appearance?.avatar_url),
-    primaryColor,
-    visitorBubbleColor: text(wire.appearance?.visitor_bubble_color) || primaryColor,
+    visitorBubbleColor: text(wire.appearance?.visitor_bubble_color) || launcher.primaryColor,
     businessBubbleColor: text(wire.appearance?.business_bubble_color) || DEFAULT_SETTINGS.businessBubbleColor,
-    side: wire.appearance?.position === "left" ? "left" : "right",
     welcomeMessage: text(wire.welcome?.message) || DEFAULT_SETTINGS.welcomeMessage,
     starters: starters.map(text).filter(Boolean).slice(0, 4),
     whatsappUrl: wire.whatsapp?.enabled === true ? httpsUrl(wire.whatsapp.url) : null,
