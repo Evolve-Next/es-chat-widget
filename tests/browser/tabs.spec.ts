@@ -66,10 +66,12 @@ test("socket, then HTTP, then the socket again: every message once, on both side
   network.socketsWork = false;
   network.breakSockets();
   await say("Without a socket");
+  await expect.poll(() => api.lead.messages.length).toBe(3);
   api.say(api.lead, "Asked for");
   await expect(received).toHaveCount(2, { timeout: 15_000 });
   network.lose("response", "POST /messages");
   await say("Answer lost");
+  await expect.poll(() => api.lead.messages.length).toBe(5);
   network.socketsWork = true;
   await expect.poll(() => api.lead.sockets.size, { timeout: 20_000 }).toBe(1);
   api.say(api.lead, "Live again");
@@ -97,7 +99,8 @@ test("reading in one tab clears the badge in the other", async ({ context }) => 
   api.say(api.lead, "News");
   // A tab that comes into view asks at once
   for (const { page } of [one, two]) await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  for (const { badge } of [one, two]) await expect(badge).toHaveText("1");
+  // At most every five seconds
+  for (const { badge } of [one, two]) await expect(badge).toHaveText("1", { timeout: 10_000 });
   await two.launcher.click();
   await expect(two.received).toHaveText("News");
   await expect(one.badge).toBeHidden();

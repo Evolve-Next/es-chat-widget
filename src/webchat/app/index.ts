@@ -1,6 +1,7 @@
 /** Web chat app: built to webchat/v1/app.js, an ES module that the loader imports when the Visitor opens the chat. */
 import type { WebChatApp, WebChatFrame } from "../app-interface";
 import { readSettings } from "../contract";
+import { readScope } from "../contract/visitor";
 import { createConversation } from "../conversation";
 import { browserPorts } from "../conversation/browser";
 import { findLoaderScript, readEmbed } from "../loader/embed";
@@ -21,6 +22,11 @@ export const mountV1: WebChatApp["mountV1"] = (frame) => {
   if (!settings) throw new Error("Web chat is not enabled");
   const embed = embedOf(frame);
   const sound = createSound();
-  const conversation = createConversation({ ...embed, ports: browserPorts(embed), onAlert: sound.play });
+  const conversation = createConversation({
+    ...embed,
+    scope: readScope(frame.settings),
+    ports: browserPorts(embed),
+    onAlert: sound.play,
+  });
   return mountPanel(frame, settings, conversation, sound);
 };

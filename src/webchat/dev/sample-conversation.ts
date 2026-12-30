@@ -80,6 +80,8 @@ export const sampleConversation = (start: Partial<ConversationState> = {}): Samp
     reset: () => set({ phase: "welcome", items: [] }),
     checkAvailability: () => set({}),
     markViewed: () => {},
+    secret: () => null,
+    reportFailure: () => {},
     typing: () => {},
     loadOlder: () => {},
     open: () => {},

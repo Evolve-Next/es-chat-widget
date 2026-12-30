@@ -290,6 +290,8 @@ time,
   align-items: flex-start;
   gap: 12px;
   padding: 16px;
+  // Whole pixels, or what the Visitor reads creeps away while things change above it: browsers scroll by whole ones
+  line-height: 22px;
   overflow-y: auto;
   overscroll-behavior: contain;
   // scroller.ts does it, the same in every browser
@@ -350,6 +352,7 @@ time,
   padding: 0 4px;
   color: $muted;
   font-size: 12px;
+  line-height: 18px;
 
   .visitor > & {
     justify-content: flex-end;

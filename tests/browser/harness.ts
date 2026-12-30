@@ -4,6 +4,7 @@ import type { FrameLocator, Locator, Page, Route } from "@playwright/test";
 import { expect } from "@playwright/test";
 
 import { fixtures as whatsappFixtures } from "../../src/dev/fixtures.ts";
+import { contrast } from "../../src/webchat/colour.ts";
 import type { WireFixtureName } from "../../src/webchat/contract/fixtures.ts";
 import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
 import type { WireSettings } from "../../src/webchat/contract/index.ts";
@@ -183,10 +184,27 @@ export const findings = async (page: Page) => {
   const { violations, incomplete } = await new AxeBuilder({ page }).include("es-webchat").analyze();
   // The open menu covers a part of the conversation, which is checked while the menu is closed
   const isMenuOpen = await chat(page).menu.isVisible();
-  const undecided = incomplete.map(({ id, nodes }) => ({
-    id,
-    nodes: nodes.filter((node) => !(isMenuOpen && node.any[0]?.data?.messageKey === "bgOverlap")),
-  }));
+  // The card of a question is opaque, but axe gives up when the messages behind it differ from one line to the next.
+  // Then the contrast is worked out here
+  const questionColours = await page.evaluate(() => {
+    const card = document.querySelector("es-webchat")!.shadowRoot!.querySelector("[role=alertdialog]");
+    const text = card?.querySelector("p");
+    return card && text && [getComputedStyle(text).color, getComputedStyle(card).backgroundColor];
+  });
+  const hex = (rgb: string) =>
+    `#${rgb
+      .match(/^rgb\((\d+), (\d+), (\d+)\)$/)!
+      .slice(1)
+      .map((part) => Number(part).toString(16).padStart(2, "0"))
+      .join("")}`;
+  const isDecided = (node: (typeof incomplete)[number]["nodes"][number]) => {
+    const reason = node.any[0]?.data?.messageKey;
+    if (reason === "bgOverlap") return isMenuOpen;
+    if (reason !== "elmPartiallyObscuring" || !node.html.includes('id="confirm-text"') || !questionColours)
+      return false;
+    return contrast(hex(questionColours[0]!), hex(questionColours[1]!)) >= 4.5;
+  };
+  const undecided = incomplete.map(({ id, nodes }) => ({ id, nodes: nodes.filter((node) => !isDecided(node)) }));
   return [...violations, ...undecided]
     .filter(({ nodes }) => nodes.length > 0)
     .map(({ id, nodes }) => [id, nodes.map((node) => node.html)] as const);
