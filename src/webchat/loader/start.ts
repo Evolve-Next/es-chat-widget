@@ -21,11 +21,14 @@ export interface StartOptions {
 
 const log = (message: string) => console.info(`[Web chat] ${message}`);
 
-/** Waits for the whole body: React refuses a page with a foreign element between its own, but not after them. */
+/**
+ * Waits until the page is parsed, not for its deferred scripts: React refuses a page with a foreign element between its
+ * own, but not after them.
+ */
 const whenBodyReady = (doc: Document) =>
   doc.readyState !== "loading"
     ? Promise.resolve()
-    : new Promise<void>((resolve) => doc.addEventListener("DOMContentLoaded", () => resolve(), { once: true }));
+    : new Promise<void>((resolve) => doc.addEventListener("readystatechange", () => resolve(), { once: true }));
 
 /** Whether the Visitor is still where they opened the chat, and not in another field of the page or the chat. */
 const hasFreeFocus = (host: HTMLElement, launcher: HTMLElement) => {
