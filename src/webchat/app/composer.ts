@@ -1,13 +1,13 @@
 import { h, icon } from "../../core/dom";
 import { TEXT_LIMIT } from "../contract";
-import type { ConversationState } from "../conversation";
 import { SEND_PATH } from "../icons";
 import { APP_TEXT } from "../strings";
 
 export interface Composer {
   element: HTMLElement;
   focus(): void;
-  update(state: ConversationState): void;
+  /** @param limitedUntil milliseconds since 1970, if that is what to tell the Visitor now */
+  update(isVerifying: boolean, limitedUntil: number | null): void;
   /** Puts a text that was not sent back into the field, before what is there. */
   restore(text: string): void;
   /** @returns true when the composer used the key */
@@ -30,6 +30,8 @@ export const isComposing = (event: KeyboardEvent) => event.isComposing || event.
 const MAX_HEIGHT = 132;
 /** The counter shows from here on. */
 const NEAR_LIMIT = TEXT_LIMIT - 200;
+/** The check often takes less than a second. The link to Cloudflare has to be there long enough to be read and used. */
+const NOTICE_MS = 5000;
 const TURNSTILE_PRIVACY = "https://www.cloudflare.com/turnstile-privacy-policy/";
 
 /** The message field and its send button, and above them why a message has to wait. */
@@ -84,10 +86,15 @@ export const createComposer = ({ send, typing, say }: ComposerOptions): Composer
 
   let limitedUntil: number | null = null;
   let isVerifying = false;
+  let noticeUntil = 0;
+  let hasNotice = false;
   let countdown: ReturnType<typeof setInterval> | undefined;
   const drawHint = () => {
     const wait = limitedUntil ? Math.ceil((limitedUntil - Date.now()) / 1000) : 0;
-    if (isVerifying) {
+    const hadNotice = hasNotice;
+    hasNotice = isVerifying || Date.now() < noticeUntil || (hadNotice && hint.matches(":focus-within"));
+    if (hasNotice) {
+      if (hadNotice) return;
       hint.replaceChildren(
         `${APP_TEXT.verifying} `,
         h("a", {
@@ -100,6 +107,9 @@ export const createComposer = ({ send, typing, say }: ComposerOptions): Composer
     }
     hint.hidden = !hint.textContent;
   };
+
+  // Somebody was on the link when its time was over
+  hint.addEventListener("focusout", () => setTimeout(drawHint));
 
   field.addEventListener("input", () => {
     draw();
@@ -115,16 +125,22 @@ export const createComposer = ({ send, typing, say }: ComposerOptions): Composer
   return {
     element: form,
     focus: () => field.focus(),
-    update(state) {
-      if (state.isVerifying === isVerifying && state.limitedUntil === limitedUntil) return;
-      if (state.isVerifying && !isVerifying) say(APP_TEXT.verifying);
-      const isNewLimit = state.limitedUntil !== null && state.limitedUntil !== limitedUntil;
-      ({ isVerifying, limitedUntil } = state);
+    update(nextVerifying, nextLimit) {
+      if (nextVerifying === isVerifying && nextLimit === limitedUntil) return;
+      if (nextVerifying && !isVerifying) {
+        say(APP_TEXT.verifying);
+        noticeUntil = Date.now() + NOTICE_MS;
+        // Timers can be a moment early
+        setTimeout(drawHint, NOTICE_MS + 50);
+      }
+      const isNewLimit = nextLimit !== null && nextLimit !== limitedUntil;
+      isVerifying = nextVerifying;
+      limitedUntil = nextLimit;
       clearInterval(countdown);
       if (limitedUntil) countdown = setInterval(drawHint, 1000);
       drawHint();
       // Once, not every second
-      if (isNewLimit && !isVerifying) say(hint.textContent);
+      if (isNewLimit && !hasNotice) say(hint.textContent);
     },
     restore(text) {
       field.value = [text, field.value].filter((part) => part.trim()).join("\n");

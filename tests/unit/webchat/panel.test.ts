@@ -337,14 +337,85 @@ describe("the last chat has ended", () => {
     const { conversation, find, all, said } = await show({ ended });
     conversation.set({ phase: "outdated" });
     await settle();
-    expect(find(".ended .draft")!.textContent).toBe("Is it on its way?");
-    expect(find(".ended")!.textContent).toContain("Copy it before you refresh the page.");
-    expect(all(".ended button")).toEqual([]);
-    expect(find(".outdated")).not.toBeNull();
-    expect(said().join(" ")).toContain("Copy it before");
-    conversation.set({ ended: { ...ended, drafts: [] } });
-    await settle();
+    expect(find(".outdated .draft")!.textContent).toBe("Is it on its way?");
+    expect(find(".outdated")!.textContent).toContain("Copy it before you refresh the page.");
+    expect(all(".outdated button")).toEqual([]);
     expect(find(".ended")).toBeNull();
+    expect(said().join(" ")).toContain("Copy it before");
+    conversation.set({ isOnline: false });
+    await settle();
+    expect(find(".outdated .draft")).not.toBeNull();
+    conversation.set({ isOnline: true, ended: { ...ended, drafts: [] } });
+    await settle();
+    expect(find(".outdated")!.textContent).not.toContain("Copy it");
+  });
+
+  it("the question is read out, with what to do about the text", async () => {
+    const { conversation, said } = await show({});
+    conversation.set({ ended });
+    await settle();
+    expect(said()).toEqual([
+      "Your previous chat has ended. Your message is not sent yet. Sending it starts a new chat.",
+    ]);
+  });
+
+  it("a text that is still asked about goes into the field when the Visitor resets the next chat", async () => {
+    const { all, find } = await show({ phase: "active", items: talk, ended });
+    all(".menu-item")[0]!.click();
+    all(".confirm .primary")[0]!.click();
+    await settle();
+    expect(find<HTMLTextAreaElement>("textarea")!.value).toBe("Is it on its way?");
+  });
+});
+
+describe("one status at a time, the most important one", () => {
+  const all = {
+    isOnline: false,
+    ended: { reason: "expired" as const, drafts: [] },
+    isAvailable: false,
+    limitedUntil: Date.now() + 60_000,
+    connection: "reconnecting" as const,
+  };
+  const over: [string, Partial<ConversationState>][] = [
+    ["offline", { isOnline: true }],
+    ["ended", { ended: null }],
+    ["unavailable", { isAvailable: true }],
+    ["limited", { limitedUntil: null }],
+    ["reconnecting", { connection: "live" }],
+  ];
+
+  it("each shows once those above it are over", async () => {
+    const { conversation, find, said } = await show({
+      phase: "active",
+      items: [sampleItem("visitor", "Hello")],
+      ...all,
+    });
+    const shown = () => {
+      const strip = find(".strip")!;
+      const hint = find(".hint")!;
+      return [
+        !strip.hidden && (strip.textContent!.startsWith("You are offline") ? "offline" : "reconnecting"),
+        find(".ended") && "ended",
+        find(".unavailable") && "unavailable",
+        !hint.hidden && "limited",
+      ].filter(Boolean);
+    };
+    for (const [name, isOver] of over) {
+      expect(shown()).toEqual([name]);
+      conversation.set(isOver);
+      await settle();
+    }
+    expect(shown()).toEqual([]);
+    expect(said().at(-1)).toBe("Connected again");
+  });
+
+  it("an update that is required comes before the rest, but not before offline", async () => {
+    const { conversation, find } = await show({ phase: "outdated", ...all });
+    expect(find(".outdated")).toBeNull();
+    conversation.set({ isOnline: true });
+    await settle();
+    expect(find(".outdated")).not.toBeNull();
+    expect(find(".ended, .unavailable")).toBeNull();
   });
 });
 

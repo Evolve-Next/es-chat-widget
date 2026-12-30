@@ -142,7 +142,7 @@ const STATES: Record<string, State> = {
       network.api.refuseNext("GET /availability", "WIDGET_UPDATE_REQUIRED");
       await say(parts, "Is my order on its way?");
       await expect(parts.host.locator(".outdated")).toBeVisible();
-      await expect(parts.host.locator(".ended")).toContainText("Copy it before you refresh the page.");
+      await expect(parts.host.locator(".outdated")).toContainText("Copy it before you refresh the page.");
     },
   },
   "memory only": {
@@ -498,4 +498,91 @@ test("switched off while the chat is open: everything goes, and the page stays",
   expect(console.filter((line) => line.startsWith("[Web chat] Hidden"))).toHaveLength(1);
   await page.getByRole("button", { name: "Add to cart" }).click();
   expect(errors).toEqual([]);
+});
+
+test("an update that is required does not take away the text the question is about", async ({ page }) => {
+  const { network } = await visit(page);
+  const { api } = network;
+  const { field, host, close, launcher } = await startChat(page, network);
+  api.lead.lastMessageAt -= 31 * DAY;
+  await field.fill("A long question about my order");
+  await field.press("Enter");
+  await expect(host.locator(".draft")).toBeVisible();
+  await close.click();
+  api.refuseNext("GET /availability", "WIDGET_UPDATE_REQUIRED");
+  await launcher.click();
+  await expect(host.locator(".outdated")).toBeVisible();
+  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+  const isKept =
+    stored.includes("A long question") ||
+    (await field.inputValue()).includes("A long question") ||
+    (await host.locator(".conversation").innerText()).includes("A long question");
+  expect(isKept).toBe(true);
+});
+
+test("the question about an unsent text is right after another tab started the new chat", async ({ context }) => {
+  const one = await context.newPage();
+  const { network } = await visit(one);
+  const { api } = network;
+  const first = await startChat(one, network);
+  const two = await context.newPage();
+  await visit(two, { network });
+  const second = chat(two);
+  await second.launcher.click();
+  await expect(second.message).toHaveCount(1);
+  api.lead.lastMessageAt -= 31 * DAY;
+  await first.field.fill("From one");
+  await first.field.press("Enter");
+  await expect(first.host.locator(".draft")).toHaveText("From one");
+  const start = second.host.getByRole("button", { name: "Start new chat" });
+  if (await start.isVisible()) await start.click();
+  await second.field.fill("From two");
+  await second.field.press("Enter");
+  if (await second.host.getByRole("button", { name: "Send in a new chat" }).isVisible())
+    await second.host.getByRole("button", { name: "Send in a new chat" }).click();
+  await expect.poll(() => api.leads.length).toBe(2);
+  await expect(first.message.filter({ hasText: "From two" })).toBeVisible();
+  const says = (await first.host.locator(".ended").innerText()).replace(/\s+/g, " ");
+  // The button names the place too, so it is not "Send in a new chat" any more
+  await first.host.getByRole("button", { name: "Send in this chat" }).click();
+  await expect.poll(() => api.leads[1]!.messages.length).toBe(2);
+  // It went to the chat that runs, so nothing may have promised another one
+  expect(api.leads).toHaveLength(2);
+  expect(says).not.toContain("starts a new chat");
+  expect(says).toContain("Sending it adds it to this chat.");
+  expect(says).not.toContain("Send in a new chat");
+});
+
+test("several states at once: only the most important one shows", async ({ page }) => {
+  const { network } = await visit(page);
+  const { api } = network;
+  const { field, unavailable, strip, host } = await startChat(page, network);
+  const limit = host.locator(".hint").first();
+  api.refuseNext("POST /messages", "MESSAGE_RATE_LIMITED");
+  await field.fill("One too many");
+  await field.press("Enter");
+  await expect(limit).toBeVisible();
+  api.business.isAvailable = false;
+  api.signal(api.lead, {
+    event: "availability.changed",
+    data: {
+      available: false,
+      can_start: false,
+      can_send: false,
+      can_upload: false,
+      can_react: false,
+      can_submit_csat: false,
+      retry_after: null,
+    },
+  });
+  await expect(unavailable).toBeVisible();
+  await expect(limit).toBeHidden();
+  await page.context().setOffline(true);
+  await expect(strip).toContainText("You are offline.");
+  await expect(unavailable).toBeHidden();
+  await expect(limit).toBeHidden();
+  await page.context().setOffline(false);
+  await expect(unavailable).toBeVisible();
+  await expect(strip).toBeHidden();
+  expect(api.violations).toEqual([]);
 });

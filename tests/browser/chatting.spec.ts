@@ -103,6 +103,16 @@ test("each message type of the contract is readable, and the unknown one says wh
   expect(before).toBe(types.length + 1);
 });
 
+test("no empty band under the last message", async ({ page }) => {
+  const { network } = await visit(page);
+  const { host } = await startChat(page, network);
+  const below = await host.locator(".log").evaluate((log) => {
+    const last = log.querySelector(".message:last-child")!;
+    return log.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
+  });
+  expect(below).toBeLessThanOrEqual(12);
+});
+
 test("long history: older pages without a jump, at the end only if the Visitor is there", async ({ page }) => {
   const { network } = await visit(page);
   const { api } = network;

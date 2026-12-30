@@ -3,12 +3,13 @@ import type { Conversation, ConversationState } from "../conversation";
 import type { WebChatSettings } from "../settings";
 import { APP_TEXT } from "../strings";
 import { formatted } from "./format";
+import type { Status } from "./status";
 
 export interface Notices {
   /** Below the messages: what the Visitor has to know, or to decide. */
   element: HTMLElement;
   /** @returns whether something new is there that the Visitor should see now */
-  update(state: ConversationState): boolean;
+  update(state: ConversationState, status: Status | null): boolean;
 }
 
 export interface NoticesOptions {
@@ -37,6 +38,7 @@ export const createNotices = (options: NoticesOptions): Notices => {
     let slot = slots.get(name);
     if (!slot) {
       slots.set(name, (slot = h("div")));
+      slot.hidden = true;
       element.append(slot);
     }
     if (content === (shown.get(name) ?? null)) return false;
@@ -71,48 +73,49 @@ export const createNotices = (options: NoticesOptions): Notices => {
     return again;
   };
 
-  type Ended = NonNullable<ConversationState["ended"]>;
-  /**
-   * What the Visitor can do about the end: start the next chat, go on in one that another tab has started, or only take
-   * the text along, as an outdated version sends nothing.
-   */
-  type Way = "new" | "here" | "copy";
-  const ASK = { new: APP_TEXT.endedAsk, here: APP_TEXT.endedAskHere, copy: APP_TEXT.endedCopy };
-  const SEND = { new: APP_TEXT.endedSend, here: APP_TEXT.endedSendHere };
-  const DONE = { new: APP_TEXT.newChat, here: APP_TEXT.endedSeen };
+  const quote = (drafts: string[]) =>
+    drafts.map((text) => h("p", { className: "draft", attrs: { dir: "auto", lang: "" } }, formatted(text)));
 
-  const endedQuestion = ({ reason, drafts }: Ended, way: Way) => {
-    const actions = () => {
-      if (way === "copy") return null;
-      const go = button("button primary", (drafts.length ? SEND : DONE)[way], () => conversation.confirmNewChat());
-      return h("div", { className: "actions" }, drafts.length ? [keep, go] : [go]);
-    };
+  /** @param isNextHere another tab has started the next chat already, and this one shows it */
+  const endedQuestion = ({ reason, drafts }: NonNullable<ConversationState["ended"]>, isNextHere: boolean) => {
+    const goOn = (text: string) => button("button primary", text, () => conversation.confirmNewChat());
+    if (!drafts.length) {
+      const seen = goOn(isNextHere ? APP_TEXT.endedSeen : APP_TEXT.newChat);
+      return [paragraph(APP_TEXT.ended[reason]), h("div", { className: "actions" }, [seen])];
+    }
     const keep = button("button", APP_TEXT.endedKeep, () => {
       options.restore(drafts.join("\n"));
       conversation.declineNewChat();
     });
+    const send = goOn(isNextHere ? APP_TEXT.endedSendHere : APP_TEXT.endedSend);
     return [
       paragraph(APP_TEXT.ended[reason]),
-      ...drafts.map((text) => h("p", { className: "draft", attrs: { dir: "auto", lang: "" } }, formatted(text))),
-      drafts.length ? paragraph(ASK[way]) : null,
-      actions(),
+      ...quote(drafts),
+      paragraph(isNextHere ? APP_TEXT.endedAskHere : APP_TEXT.endedAsk),
+      h("div", { className: "actions" }, [keep, send]),
     ];
   };
 
   return {
     element,
-    update(state) {
-      const { ended, phase, isAvailable } = state;
-      const isOutdated = phase === "outdated";
-      const way = isOutdated ? "copy" : phase === "welcome" ? "new" : "here";
-      // With nothing to take along, an outdated version has more urgent news
-      const question = isOutdated && !ended?.drafts.length ? null : ended;
-      let isNew = put("ended card", question && way + JSON.stringify(question), () => endedQuestion(question!, way));
-      if (isNew) say(`${APP_TEXT.ended[question!.reason]} ${question!.drafts.length ? ASK[way] : ""}`);
+    update(state, status) {
+      const { phase, ended } = state;
+      const drafts = ended?.drafts ?? [];
+      // A text that nobody sent stays on the screen, whatever else is wrong
+      const isOutdated = status === "outdated" || (phase === "outdated" && drafts.length > 0);
+      const question = phase !== "outdated" && (status === "ended" || drafts.length) ? ended : null;
+      const isNextHere = phase !== "welcome";
+      let isNew = put("ended card", question && JSON.stringify([question, isNextHere]), () =>
+        endedQuestion(question!, isNextHere),
+      );
+      if (isNew) {
+        const ask = isNextHere ? APP_TEXT.endedAskHere : APP_TEXT.endedAsk;
+        say(`${APP_TEXT.ended[question!.reason]} ${drafts.length ? ask : ""}`);
+      }
 
       const wasAsked = checked !== null;
       checked?.();
-      const isUnavailable = !isAvailable && !isOutdated;
+      const isUnavailable = status === "unavailable";
       const appeared = put("unavailable card", isUnavailable ? "yes" : null, () => [
         h("p", { attrs: options.business }, formatted(settings.unavailableMessage)),
         tryAgain(),
@@ -121,9 +124,16 @@ export const createNotices = (options: NoticesOptions): Notices => {
       if (appeared || (isUnavailable && wasAsked)) say(settings.unavailableMessage);
       isNew ||= appeared;
 
-      if (put("outdated card", isOutdated ? "yes" : null, () => [paragraph(APP_TEXT.outdated), options.whatsapp()])) {
+      const copy = drafts.length ? APP_TEXT.endedCopy : null;
+      const update = () => [
+        paragraph(APP_TEXT.outdated),
+        ...quote(drafts),
+        copy ? paragraph(copy) : null,
+        options.whatsapp(),
+      ];
+      if (put("outdated card", isOutdated ? JSON.stringify(drafts) : null, update)) {
         isNew = true;
-        say(APP_TEXT.outdated);
+        say(`${APP_TEXT.outdated} ${copy ?? ""}`);
       }
 
       // Before there is anything to lose there is nothing to warn about
@@ -134,6 +144,7 @@ export const createNotices = (options: NoticesOptions): Notices => {
       ] as const) {
         if (put(name, isTrue ? "yes" : null, () => [paragraph(text)])) say(text);
       }
+      element.hidden = !shown.size;
       return isNew;
     },
   };

@@ -18,6 +18,8 @@ import { createNews } from "./news";
 import { createNotices } from "./notices";
 import { createScroller } from "./scroller";
 import type { Sound } from "./sound";
+import type { Status } from "./status";
+import { statusOf } from "./status";
 import { followVisualViewport, PHONE_QUERY } from "./viewport";
 
 const newTabLink = (className: string, label: string, href: string, children: Node[] = []) =>
@@ -181,6 +183,9 @@ export const mountPanel = (
   const confirm = createConfirm({
     behind: () => present([header, strip, view, jump, composer.element, attribution]),
     onConfirm() {
+      // A text of the chat before this one, which is still asked about, was not meant
+      const { ended } = conversation.getState();
+      if (ended) composer.restore(ended.drafts.join("\n"));
       conversation.reset();
       focusHome();
     },
@@ -249,7 +254,7 @@ export const mountPanel = (
 
   /** The welcome is the first message: it shows when nothing older is missing above it. */
   let isIntroShown = false;
-  const drawConversation = (state: ConversationState) => {
+  const drawConversation = (state: ConversationState, status: Status | null) => {
     const { phase, items, hasOlder, isLoadingOlder } = state;
     if (phase !== "loading") isIntroShown = !hasOlder;
     welcome.hidden = !isIntroShown;
@@ -262,16 +267,24 @@ export const mountPanel = (
     older.textContent = isLoadingOlder ? APP_TEXT.loadingOlder : APP_TEXT.older;
     list.update(items, phase !== "outdated");
     typing.hidden = !state.businessTyping;
-    return { mustSee: notices.update(state) };
+    return { mustSee: notices.update(state, status) };
   };
 
   let stripText = "";
-  const drawStrip = ({ isOnline, connection }: ConversationState) => {
-    const text = !isOnline ? APP_TEXT.offline : connection === "reconnecting" ? APP_TEXT.reconnecting : "";
-    if (text === stripText) return;
-    announcer.say(text || APP_TEXT.connected);
-    stripText = strip.textContent = text;
-    strip.hidden = !text;
+  /** The Visitor was told, and hears when it is over. */
+  let isCutOff = false;
+  const drawStrip = ({ isOnline, connection }: ConversationState, status: Status | null) => {
+    const text = status === "offline" || status === "reconnecting" ? APP_TEXT[status] : "";
+    if (text !== stripText) {
+      stripText = strip.textContent = text;
+      strip.hidden = !text;
+      if (text) announcer.say(text);
+    }
+    if (text) isCutOff = true;
+    else if (isCutOff && isOnline && connection !== "connecting" && connection !== "reconnecting") {
+      isCutOff = false;
+      announcer.say(APP_TEXT.connected);
+    }
   };
 
   let isDrawing = false;
@@ -288,10 +301,11 @@ export const mountPanel = (
     if (!isOpen) return;
 
     const focus = activeElement();
-    scroller.update(state, () => drawConversation(state));
+    const status = statusOf(state);
+    scroller.update(state, () => drawConversation(state, status));
     drawJump();
-    composer.update(state);
-    drawStrip(state);
+    composer.update(state.isVerifying, status === "limited" ? state.limitedUntil : null);
+    drawStrip(state, status);
     newChatItem.hidden = state.phase === "welcome" && !state.items.length;
     soundItem.hidden = state.phase === "welcome";
     if (!menu.hasItems()) menu.element.remove();
