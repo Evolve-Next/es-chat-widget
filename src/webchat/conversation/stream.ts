@@ -140,6 +140,12 @@ export class Stream {
     return read === -1 && this.older ? Math.max(loaded, this._unreadInAll) : loaded;
   }
 
+  /** Business messages that were read here, as far as the API does not know. */
+  get readUntold(): number {
+    const told = this.indexOf(this.receipts.visitor.read);
+    return this.messages.slice(told + 1, this._readIndex + 1).filter(({ sender }) => sender === "business").length;
+  }
+
   set unreadInAll(count: number) {
     this._unreadInAll = count;
   }

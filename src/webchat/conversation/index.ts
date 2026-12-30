@@ -594,9 +594,16 @@ export const createConversation = (options: ConversationOptions): Conversation =
     const { identity } = session;
     session.unread = unread;
     if (!identity) return;
+    const { stream } = session;
     const seen = store.seen(identity.id);
-    const read = session.stream.viewed ?? seen.read;
-    if (seen.unread !== unread || seen.read !== read) store.saveSeen(identity.id, { unread, read });
+    const news: Partial<Seen> = {
+      unread,
+      read: stream.viewed ?? seen.read,
+      last: stream.messages[stream.messages.length - 1]?.id ?? null,
+      untold: stream.readUntold,
+    };
+    const isNews = (Object.keys(news) as (keyof Seen)[]).some((key) => news[key] !== seen[key]);
+    if (isNews) store.saveSeen(identity.id, news);
   }
 
   function alertOnce(messageId: string): void {
@@ -638,13 +645,14 @@ export const createConversation = (options: ConversationOptions): Conversation =
   async function askUnread(identity: Identity, scope: Scope): Promise<void> {
     const answer = await scope.settle(api.unread(identity.secret));
     if (answer.ok && !isOpen) {
-      const { lastMessageId } = answer.value;
-      // With all messages here, we know better: the API may not have heard yet what the Visitor read
-      const isComplete = lastMessageId !== null && session.stream.lastFor("visitor") === lastMessageId;
-      const unreadCount = isComplete ? session.stream.unread : answer.value.unreadCount;
+      const { lastMessageId, unreadCount: inAll } = answer.value;
+      const seen = store.seen(identity.id);
+      // The API may not have heard yet what the Visitor read here. Without a new message, this browser knows better.
+      // With one, there is at least that
+      const unreadCount = Math.min(inAll, lastMessageId === seen.last ? seen.unread : Math.max(inAll - seen.untold, 1));
       const grew = unreadCount > session.unread;
       session.unread = unreadCount;
-      store.saveSeen(identity.id, { unread: unreadCount });
+      store.saveSeen(identity.id, { unread: unreadCount, last: lastMessageId, untold: inAll - unreadCount });
       if (grew && lastMessageId) alertOnce(lastMessageId);
       changed();
     }

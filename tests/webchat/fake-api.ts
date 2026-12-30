@@ -125,6 +125,8 @@ export class FakeApi {
   missing = new Set<string>();
   /** Socket events beyond the limit: the API says nothing about them. */
   ignored: Json[] = [];
+  /** Ignores every event, as beyond the limit. */
+  isDeaf = false;
   proofs = new Set<string>();
   usedProofs = new Set<string>();
 
@@ -215,6 +217,7 @@ export class FakeApi {
         const isWrong = problem("SocketVisitorEvent", frame);
         if (isWrong) return void this.violations.push(isWrong);
         if (!lead.sockets.has(client)) return;
+        if (this.isDeaf) return;
         const now = this.#now();
         while (heard[0]! <= now - EVENTS_MS) heard.shift();
         if (heard.push(now) > MAX_EVENTS) return void this.ignored.push(frame as Json);
@@ -267,6 +270,11 @@ export class FakeApi {
       lead.sockets.delete(client);
       client.closed(false);
     }
+  }
+
+  /** The places of all tabs go to newer ones. */
+  replace(lead: FakeLead): void {
+    for (const client of [...lead.sockets]) this.#close(lead, client);
   }
 
   /** The API ends one connection itself. */

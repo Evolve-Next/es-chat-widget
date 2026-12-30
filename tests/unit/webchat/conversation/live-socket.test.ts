@@ -1,6 +1,7 @@
 // @vitest-environment node
 /** The real Socket.IO client against a real Socket.IO server, for what the simulated socket cannot prove. */
 import { createServer } from "node:http";
+import type { ServerOptions } from "socket.io";
 import { Server } from "socket.io";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -23,9 +24,9 @@ afterEach(async () => {
   await stop();
 });
 
-const serve = async (transports: Transport[], refuse?: string) => {
+const serve = async (transports: Transport[], refuse?: string, options: Partial<ServerOptions> = {}) => {
   const http = createServer();
-  const io = new Server(http, { path: "/socket.io", transports, cors: { origin: "*" } });
+  const io = new Server(http, { path: "/socket.io", transports, cors: { origin: "*" }, ...options });
   const auths: unknown[] = [];
   const received: unknown[] = [];
   const used: string[] = [];
@@ -46,7 +47,7 @@ const serve = async (transports: Transport[], refuse?: string) => {
     http.listen(PORT, "127.0.0.1", resolve);
   });
   stop = () => io.close();
-  return { url: `http://127.0.0.1:${PORT}`, auths, received, used, namespace };
+  return { url: `http://127.0.0.1:${PORT}`, auths, received, used, namespace, io };
 };
 
 const connect = (url: string) => {
@@ -55,7 +56,7 @@ const connect = (url: string) => {
     connected: () => events.push(["connected"]),
     frame: (frame) => events.push(["frame", frame]),
     refused: (failure) => events.push(["refused", failure]),
-    lost: () => events.push(["lost"]),
+    lost: (isReplaced) => events.push(["lost", isReplaced]),
   });
   sockets.push(socket);
   return { socket, events };
@@ -81,7 +82,48 @@ describe("the Visitor socket", () => {
       .toEqual([["message.read", examples("socket.visitor_events").message_read]]);
 
     server.namespace.disconnectSockets(true);
-    await expect.poll(() => events.at(-1)).toEqual(["lost"]);
+    await expect.poll(() => events.at(-1)).toEqual(["lost", true]);
+  });
+
+  describe("says how it ended", () => {
+    type Running = Awaited<ReturnType<typeof serve>>;
+    interface Engine {
+      clients: Record<string, { sendPacket(): void }>;
+    }
+    const quick = { pingInterval: 150, pingTimeout: 150 };
+    it.each<[string, Partial<ServerOptions>, (server: Running) => void, boolean]>([
+      ["the place went to another tab", {}, ({ namespace }) => namespace.disconnectSockets(), true],
+      ["a deployment closed the transport", {}, ({ io }) => io.engine.close(), false],
+      [
+        "the network is gone without a word: ping timeout",
+        quick,
+        // The API's pings no longer get through
+        ({ io }) => {
+          for (const client of Object.values((io.engine as unknown as Engine).clients)) {
+            client.sendPacket = () => {};
+          }
+        },
+        false,
+      ],
+    ])("%s", async (_, options, end, isReplaced) => {
+      const server = await serve(["websocket"], undefined, options);
+      const { events } = connect(server.url);
+      await expect.poll(() => events.length).toBeGreaterThan(1);
+      end(server);
+      await expect.poll(() => events.at(-1), { timeout: 3000 }).toEqual(["lost", isReplaced]);
+      expect(events.filter(([name]) => name === "lost")).toHaveLength(1);
+    });
+
+    it("access ended: conversation.revoked comes before the end", async () => {
+      const server = await serve(["websocket"]);
+      const { events } = connect(server.url);
+      await expect.poll(() => events.length).toBeGreaterThan(1);
+      const revoked = { event: "conversation.revoked", data: { code: "CONVERSATION_REVOKED" } };
+      server.namespace.emit(revoked.event, revoked);
+      server.namespace.disconnectSockets();
+      await expect.poll(() => events.at(-1)).toEqual(["lost", true]);
+      expect(events.at(-2)).toEqual(["frame", revoked]);
+    });
   });
 
   it.each([

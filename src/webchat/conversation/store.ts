@@ -49,6 +49,10 @@ export interface Seen {
   unread: number;
   /** The Visitor's read position, which the API may not know yet. */
   read: string | null;
+  /** The last message that `unread` counts. */
+  last: string | null;
+  /** How many the Visitor read here that the API may still call unread. */
+  untold: number;
   /** When a tab last asked for the unread count. */
   polledAt: number;
   /** The last message that a tab drew attention to. */
@@ -65,7 +69,16 @@ export const OUTBOX_PREFIX = `${STORAGE_PREFIX}out:`;
 export const FIRST = "first";
 
 const EXPIRED_MS = 30 * 86_400_000;
-const NOTHING_SEEN: Seen = { unread: 0, read: null, polledAt: 0, alerted: null, watcher: null, watchedUntil: 0 };
+const NOTHING_SEEN: Seen = {
+  unread: 0,
+  read: null,
+  last: null,
+  untold: 0,
+  polledAt: 0,
+  alerted: null,
+  watcher: null,
+  watchedUntil: 0,
+};
 
 /** Whether this browser holds anything of Web chat: a conversation, or a reset that is not finished. */
 export const hasStoredChat = (keys: string[]): boolean => keys.some((key) => key.startsWith(STORAGE_PREFIX));

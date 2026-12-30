@@ -195,9 +195,11 @@ export class Tab {
   visible = true;
   online = true;
   /** Frames that this tab sent on its sockets. */
-  frames: (VisitorFrame & { at: number })[] = [];
+  frames: (VisitorFrame & { at: number; socket: number })[] = [];
   socketsOpened = 0;
   socketsOpen = 0;
+  /** The most that were open at the same time. */
+  socketsMost = 0;
   landing: VisitorContext;
   current: VisitorContext = { page_url: "https://example.com/products/chair", page_title: "Office Chair" };
   challenges: string[] = [];
@@ -428,8 +430,8 @@ export class Tab {
     const page = this.#page;
     let server: ServerSocket | null = null;
     let isClosed = false;
-    this.socketsOpened++;
-    this.socketsOpen++;
+    const number = ++this.socketsOpened;
+    this.socketsMost = Math.max(this.socketsMost, ++this.socketsOpen);
     /** Frames of one connection arrive in order. */
     let arrives = 0;
     const deliver = (run: () => void) => {
@@ -472,7 +474,7 @@ export class Tab {
     });
     return {
       send: (frame: VisitorFrame) => {
-        this.frames.push({ ...frame, at: world.clock.time });
+        this.frames.push({ ...frame, at: world.clock.time, socket: number });
         const to = server;
         tell(() => void world.clock.after(HANDLING_MS, () => to?.receive(frame)));
       },
