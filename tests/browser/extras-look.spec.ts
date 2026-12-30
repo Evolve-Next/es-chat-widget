@@ -225,8 +225,11 @@ test("five files with captions leave a part of the messages in sight, and the bu
   expect(await height(".conversation")).toBeGreaterThan(100);
   await expect(host.getByRole("button", { name: "Send 5 files" })).toBeInViewport({ ratio: 1 });
   // The last one can be reached
-  await host.getByRole("textbox", { name: "Caption for e.pdf" }).focus();
-  await expect(host.getByRole("textbox", { name: "Caption for e.pdf" })).toBeInViewport({ ratio: 1 });
+  const last = host.getByRole("textbox", { name: "Caption for e.pdf" });
+  await last.focus();
+  // WebKit scrolls only as far as the cursor by itself
+  await last.evaluate((field) => field.scrollIntoView({ block: "nearest" }));
+  await expect(last).toBeInViewport({ ratio: 1 });
 });
 
 /** As many characters as the contract allows, without a place to break the line. */
