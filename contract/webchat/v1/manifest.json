@@ -1,19 +1,19 @@
 {
   "contract": "web-chat",
-  "version": "1.5.0",
+  "version": "1.7.0",
   "schema_dialect": "https://json-schema.org/draft/2020-12/schema",
   "files": [
     {
       "path": "limits.json",
-      "sha256": "f55cfce57c44a2bc92e52165d6d12524ea1ae0cc3e73b5c411de3e87981f89f2"
+      "sha256": "90d8f27e93d6d799737bb7204fa5ff939c41f38fc22d48a70d4bfec0d3debf12"
     },
     {
       "path": "openapi.json",
-      "sha256": "9f954c1b129850ed3f121c088e5773bc5e8cccb2aa59ed30f38ec054564c5368"
+      "sha256": "eb990c7a4e207116a3d286f57385cfdf7e2cea7ad9031b3a77bef8a2e2fa0587"
     },
     {
       "path": "schemas.json",
-      "sha256": "56d9ff886df233d706f5af32d9f4f8b5e1c4ca74b0f863f42d486e8826767f1d"
+      "sha256": "06a40b711c8d4001446cd650a5a30da97d817d5a18d25139d4143fa60e2b1930"
     }
   ],
   "fixtures": [
@@ -158,8 +158,8 @@
       "schema": "schemas.json#/$defs/InboxServerEvent",
       "direction": "api_to_team",
       "valid": true,
-      "cases": 10,
-      "sha256": "62aa731b08447cb197f3773f8486312a7bd6080236b78aa923fad1d62db0a0a3"
+      "cases": 11,
+      "sha256": "acd56454ff79851a7f5a44e09f2bcefec86372c28012b543dce99a233880812f"
     },
     {
       "path": "fixtures/invalid/agents.turn.json",
@@ -232,6 +232,14 @@
       "valid": false,
       "cases": 1,
       "sha256": "7becf90a20105e63d23e6e820c93d5c8e59d57df2aadaa387a920b7e2bf0aeb1"
+    },
+    {
+      "path": "fixtures/invalid/team.segment_conditions.json",
+      "schema": "schemas.json#/$defs/SegmentPlatformCondition",
+      "direction": "team_to_api",
+      "valid": false,
+      "cases": 3,
+      "sha256": "051f00fd8cb11f0ecaf181c86e1e5431bea4697f7d914fe857a9eb0750f3ecac"
     },
     {
       "path": "fixtures/invalid/team.settings.json",
@@ -343,8 +351,8 @@
       "schema": "schemas.json#/$defs/BuilderCapabilityResponse",
       "direction": "api_to_team",
       "valid": true,
-      "cases": 1,
-      "sha256": "04cfd028011da0ec05e138cc1f408e2f405a2d7e063f8b9dea174c0fe87b34f0"
+      "cases": 2,
+      "sha256": "2121eaaff27e9a03f54b974cfa07d96927b7f937a510c813da97f94a828be2eb"
     },
     {
       "path": "fixtures/team/capability.compatibility.json",
@@ -352,7 +360,7 @@
       "direction": "api_to_team",
       "valid": true,
       "cases": 11,
-      "sha256": "a3a1d5d7b0ac420915277579923866145719bf117695d904f5f7a65beaa1149d"
+      "sha256": "10bbb9aab3c216c0f988e010b00bb7c1741813493bde3b7881962e9f635fbb2d"
     },
     {
       "path": "fixtures/team/capability.json",
@@ -360,7 +368,7 @@
       "direction": "api_to_team",
       "valid": true,
       "cases": 19,
-      "sha256": "bdfbc9ff266a525255268c258cb22c6a12802597126039a34664ea981e0bbf97"
+      "sha256": "e292b4ddc3173633c6f8edd892430bdb4adc062b11a2ec279c1ce2e0d1b9b983"
     },
     {
       "path": "fixtures/team/chatbot_mode.requests.json",
@@ -383,8 +391,8 @@
       "schema": "schemas.json#/$defs/ChatflowIssuesResponse",
       "direction": "api_to_team",
       "valid": true,
-      "cases": 3,
-      "sha256": "b8d2b80a00d689390f51529d49a234140fa612907efd3598320e1c742f55e674"
+      "cases": 4,
+      "sha256": "9d2bcd0ad1307ef2ff0d361c4953b181681a0d3b6354417603ab97c9fc46f9fa"
     },
     {
       "path": "fixtures/team/domain.previews.json",
@@ -423,8 +431,8 @@
       "schema": "schemas.json#/$defs/TeamError",
       "direction": "api_to_team",
       "valid": true,
-      "cases": 26,
-      "sha256": "a6a76fcd74cccfa4a6e658edd00ff51ee2e845ee261db69245a8003de91725c5"
+      "cases": 27,
+      "sha256": "aab1e20f3d72c2527a345a44e34324c4abf881581e2f7df551dbea0ebcc36620"
     },
     {
       "path": "fixtures/team/excluded_counts.json",
@@ -497,6 +505,14 @@
       "valid": true,
       "cases": 5,
       "sha256": "3a412b79d5660b9150721099af96e82e6f07be2d0278dfef6d49acd249f5fccc"
+    },
+    {
+      "path": "fixtures/team/segment.conditions.json",
+      "schema": "schemas.json#/$defs/SegmentPlatformCondition",
+      "direction": "team_to_api",
+      "valid": true,
+      "cases": 3,
+      "sha256": "8f9042e2289625c3bf5ebf969782c5e178bb01f3d128b342eb4e2e0067107025"
     },
     {
       "path": "fixtures/team/settings.json",
