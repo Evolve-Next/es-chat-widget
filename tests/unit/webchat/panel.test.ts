@@ -235,7 +235,7 @@ describe("messages", () => {
       { type: "video", media: { ...media, available: false } },
       "This attachment is no longer available",
     ],
-    ["a voice note", { type: "audio", media: { ...media, voice: true } }, "Voice message0:00"],
+    ["a voice note", { type: "audio", media: { ...media, voice: true } }, "Voice message"],
     ["a document", { type: "document", media: { ...media, filename: "brief.pdf" } }, "Document: brief.pdfPDF"],
     [
       "a location",
