@@ -16,6 +16,7 @@ import {
   pdf,
   photo,
   PLACE,
+  PROMPTS,
   upload,
 } from "./samples.ts";
 
@@ -567,6 +568,43 @@ test("a recording that goes down with its chat: the Visitor is told, as for file
   await expect(host.locator(".recorder")).toBeHidden();
   await page.waitForTimeout(300);
   await expect(host).toContainText(/(recording|voice (message|note)).*not sent/i, { timeout: 2000 });
+});
+
+test("a message behind a photo or a list is not seen until that is closed", async ({ page }) => {
+  const { api, received, host, viewer, finish } = await start(page);
+  const chooser = host.locator(".chooser");
+  const isRead = (id: string) => api.lead.receipts.visitor.read === id;
+  api.say(api.lead, givePhoto(api));
+  const list = api.say(api.lead, PROMPTS.list);
+  await expect.poll(() => isRead(list.id)).toBe(true);
+  for (const [name, front] of [
+    [/^View photo/, viewer],
+    ["Departments", chooser],
+  ] as const) {
+    await received.getByRole("button", { name }).click();
+    await expect(front).toBeVisible();
+    const hidden = api.say(api.lead, "Are you still there?");
+    await expect(received.last()).toHaveText("Are you still there?");
+    await page.waitForTimeout(500);
+    expect(isRead(hidden.id)).toBe(false);
+    await page.keyboard.press("Escape");
+    await expect(front).toBeHidden();
+    await expect.poll(() => isRead(hidden.id)).toBe(true);
+  }
+  finish();
+});
+
+test("a video that this browser cannot play can still be saved", async ({ page }) => {
+  const { api, received, finish } = await start(page);
+  api.say(api.lead, { type: "video", video: give(api, "video/webm", "no video", { filename: "clip.webm" }) });
+  await received.getByRole("button", { name: "Play: Video" }).click();
+  const save = received.getByRole("button", { name: "Download clip.webm" });
+  await expect(save).toBeVisible();
+  await expect(received.locator("video")).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await save.click();
+  expect((await download).suggestedFilename()).toBe("clip.webm");
+  finish();
 });
 
 test("news can be heard while a photo covers the chat", async ({ page }) => {

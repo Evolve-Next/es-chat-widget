@@ -126,6 +126,46 @@ for (const [name, key] of [
   });
 }
 
+for (const [name, prompt, opener] of [
+  ["list", PROMPTS.list, "Departments"],
+  ["calendar", PROMPTS.date, "Choose a date"],
+] as const) {
+  test(`${name}: Tab goes around inside, in both directions`, async ({ page }) => {
+    const { api, received, chooser, finish } = await start(page);
+    api.say(api.lead, prompt);
+    await received.getByRole("button", { name: opener }).click();
+    await expect(chooser).toBeVisible();
+    for (const key of ["Tab", "Shift+Tab"]) {
+      const first = await focused(page);
+      const seen: (string | null)[] = [];
+      do {
+        await page.keyboard.press(key);
+        seen.push(await focused(page));
+        expect(
+          await chooser.evaluate((element) => element.contains((element.getRootNode() as ShadowRoot).activeElement)),
+        ).toBe(true);
+      } while (seen.at(-1) !== first && seen.length < 10);
+      expect(seen.at(-1)).toBe(first);
+      expect(seen).toContain("Close");
+    }
+    finish();
+  });
+}
+
+test("right to left: the arrow keys follow the emoji on the screen", async ({ page }) => {
+  const { network } = await visit(page, { settings: "arabic", html: { attributes: 'dir="rtl"' } });
+  const { host } = await startChat(page, network);
+  network.api.say(network.api.lead, "Hi!");
+  await host.getByRole("button", { name: "React" }).click();
+  const at = async () => (await host.locator(".emoji:focus").boundingBox())!.x;
+  const first = await at();
+  await page.keyboard.press("ArrowLeft");
+  await expect(host.getByRole("button", { name: "Heart" })).toBeFocused();
+  expect(await at()).toBeLessThan(first);
+  await page.keyboard.press("ArrowRight");
+  await expect(host.getByRole("button", { name: "Thumbs up" })).toBeFocused();
+});
+
 test("two tabs choose: the first answer wins, the other one hears that it was too late", async ({ context }) => {
   const network = newNetwork();
   const { api } = network;

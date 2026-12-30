@@ -1,6 +1,8 @@
 /** Files, voice notes, choices, dates, locations and reactions on the screen, with everything behind them standing still. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import contractLimits from "../../../contract/webchat/v1/limits.json";
+import schemas from "../../../contract/webchat/v1/schemas.json";
 import { mountPanel } from "../../../src/webchat/app/panel";
 import { readSettings } from "../../../src/webchat/contract";
 import type { Features } from "../../../src/webchat/contract/features";
@@ -124,6 +126,68 @@ const inView = () =>
   );
 
 describe("received files", () => {
+  /** The sounds and videos that play now, as far as the chat asked for it. */
+  const playback = () => {
+    const playing = new Set<HTMLMediaElement>();
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async function (this: HTMLMediaElement) {
+      playing.add(this);
+    });
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function (this: HTMLMediaElement) {
+      playing.delete(this);
+    });
+    return playing;
+  };
+  const sound = () => received({ type: "audio", media: file({ id: "sound", voice: true, durationSeconds: 7 }) });
+  const clip = () => received({ type: "video", media: file({ id: "clip" }) });
+  const ready = (inline: "audio" | "video" | "image") =>
+    ({ state: "ready", url: `blob:${inline}`, inline, size: 1 }) as const;
+
+  it.each(["its message is gone", "the chat is removed"])("a sound stops when %s", async (when) => {
+    const playing = playback();
+    const conversation = active([sound()]);
+    const { button, panel } = await mount(conversation, sampleMedia({ sound: ready("audio") }));
+    button("Play: Voice message")!.click();
+    expect(playing.size).toBe(1);
+    if (when === "the chat is removed") panel.unmount!();
+    else conversation.set({ items: [] });
+    await settle();
+    expect(playing.size).toBe(0);
+  });
+
+  it.each([
+    ["sound", sound, "Play: Voice message", "audio"],
+    ["clip", clip, "Play: Video", "video"],
+  ] as const)("a %s that is still loading when the chat is minimised does not start", async (id, item, name, kind) => {
+    const playing = playback();
+    const media = sampleMedia();
+    const { button, panel, find } = await mount(active([item()]), media);
+    button(name)!.click();
+    panel.hide();
+    media.setFile(id, ready(kind));
+    expect(playing.size).toBe(0);
+    // Nor when somebody opens the chat again
+    panel.open(false);
+    await settle();
+    expect(playing.size).toBe(0);
+    if (id === "clip") expect(find("video")).not.toBeNull();
+    else {
+      button(name)!.click();
+      expect(playing.size).toBe(1);
+    }
+  });
+
+  it("a photo on the whole screen closes when its message is gone", async () => {
+    inView();
+    const conversation = active([received({ type: "image", media: file({ id: "photo" }) })]);
+    const { button, find, container } = await mount(conversation, sampleMedia({ photo: ready("image") }));
+    button("View photo")!.click();
+    expect(find(".viewer img")).not.toBeNull();
+    conversation.set({ items: [] });
+    await settle();
+    expect(find(".viewer")).toBeNull();
+    expect(container.querySelector(".panel")!.hasAttribute("inert")).toBe(false);
+  });
+
   it("asks for the small image only, and for the picture itself when it is opened", async () => {
     inView();
     const media = sampleMedia({
@@ -317,6 +381,28 @@ describe("choices", () => {
     expect(said()).toContain("Acme Support: Spring offer\nWhich one?\nPro");
   });
 
+  it("a choice that failed is said, once", async () => {
+    const item = received(ask({ kind: "button", options: options("Pro", "Basic") }));
+    const conversation = active([item]);
+    const { said, find } = await mount(conversation);
+    const choice = {
+      type: "interactive",
+      reply_to: item.id!,
+      interactive: { type: "button_reply", button_reply: { id: "pro" } },
+    };
+    const content = { type: "outgoing", submission: choice } as unknown as Content;
+    const answer = sampleItem("visitor", content, { status: "sending", replyTo: item.id });
+    conversation.set({ items: [item, answer] });
+    await settle();
+    for (let time = 0; time < 2; time++) {
+      conversation.set({ items: [item, { ...answer, status: "failed", failure: "NETWORK", canRetry: true }] });
+      await settle();
+    }
+    const text = "Your choice was not sent. Please choose again.";
+    expect(find(".choice-notice")!.textContent).toBe(text);
+    expect(said().filter((line) => line === text)).toHaveLength(1);
+  });
+
   it("a list opens over the chat, and closes when another tab has answered", async () => {
     const question: Question = {
       kind: "list",
@@ -492,6 +578,127 @@ describe("what the Visitor can send", () => {
     expect(all("#attach [role=menuitem]").map((item) => item.textContent)).toEqual(["Location"]);
   });
 
+  const photo = (name: string) => new File(["x"], name, { type: "image/jpeg" });
+  /** The `blob:` addresses that keep a file in memory. */
+  const addresses = () => {
+    const open = new Set<string>();
+    let made = 0;
+    vi.spyOn(URL, "createObjectURL").mockImplementation(() => {
+      const url = `blob:${++made}`;
+      open.add(url);
+      return url;
+    });
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation((url) => {
+      expect(open.delete(url), `${url} is revoked once`).toBe(true);
+    });
+    return open;
+  };
+
+  it("files picked for one chat never go to the next one", async () => {
+    const conversation = active([sampleItem("visitor", "Hello")]);
+    const { container, find, media } = await mount(conversation);
+    const add = vi.spyOn(media.uploads, "add");
+    choose(container, [pdf("passport.pdf")]);
+    expect(find(".tray")).not.toBeNull();
+    // Another tab has started a new chat: this one follows, and is active at once
+    conversation.secret = () => "another-secret";
+    conversation.set({ items: [sampleItem("visitor", "Hi")] });
+    await settle();
+    expect(find(".tray")).toBeNull();
+    expect(find(".problem")!.textContent).toBe("Your files were not sent.");
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it("focus stays in the sheet when a file is removed, and goes home with the last one", async () => {
+    const { container, button, active: focus, find } = await mount(active([sampleItem("visitor", "Hello")]));
+    choose(container, ["a.pdf", "b.pdf", "c.pdf"].map(pdf));
+    const remove = (name: string) => {
+      button(`Remove ${name}`)!.focus();
+      button(`Remove ${name}`)!.click();
+      return focus()?.getAttribute("aria-label");
+    };
+    expect(remove("b.pdf")).toBe("Remove c.pdf");
+    expect(remove("c.pdf")).toBe("Remove a.pdf");
+    expect(remove("a.pdf")).toBe("Message");
+    expect(find(".tray")).toBeNull();
+  });
+
+  it("a picture leaves the memory: removed, not sent, sent, and when the chat is removed", async () => {
+    const open = addresses();
+    const { container, button, media, panel } = await mount(active([sampleItem("visitor", "Hello")]));
+    choose(container, [photo("a.jpg"), photo("b.jpg")]);
+    expect(open.size).toBe(2);
+    button("Remove a.jpg")!.click();
+    expect(open.size).toBe(1);
+    button("Cancel")!.click();
+    expect(open.size).toBe(0);
+
+    choose(container, [photo("c.jpg"), photo("d.jpg")]);
+    button("Send 2 files")!.click();
+    // The rows of the uploads show them
+    expect(open.size).toBe(2);
+    media.setUploads({ items: media.uploads.getState().items.slice(1) });
+    expect(open.size).toBe(1);
+    panel.unmount!();
+    expect(open.size).toBe(0);
+  });
+
+  it("a caption is counted in characters, as the API does, and never cut", async () => {
+    const { container, find, button, media, said } = await mount(active([sampleItem("visitor", "Hello")]));
+    const add = vi.spyOn(media.uploads, "add");
+    choose(container, [pdf("a.pdf")]);
+    const caption = find(".picked textarea") as HTMLTextAreaElement;
+    const write = (text: string) => {
+      caption.value = text;
+      caption.dispatchEvent(new Event("input"));
+    };
+    write("🙂".repeat(contractLimits.caption + 1));
+    expect(find(".picked .hint")!.textContent).toBe("1,025 / 1,024 · 1 character too long");
+    button("Send 1 file")!.click();
+    expect(add).not.toHaveBeenCalled();
+    expect(said()).toContain("1 character too long");
+    const longest = "🙂".repeat(contractLimits.caption);
+    write(longest);
+    expect(find(".picked .hint")!.textContent).toBe("1,024 / 1,024");
+    button("Send 1 file")!.click();
+    expect(add.mock.calls[0]![0][0]!.caption).toBe(longest);
+  });
+
+  it.each(["name", "address"] as const)(
+    "the %s of a place has the limit of the contract, in characters",
+    async (which) => {
+      const limit = schemas.$defs.Location.properties[which].maxLength;
+      const conversation = active([sampleItem("visitor", "Hello")]);
+      const send = vi.spyOn(conversation, "send").mockReturnValue("key");
+      const {
+        button,
+        find,
+        all,
+        said,
+        active: focus,
+      } = await mount(conversation, sampleMedia(), {
+        geolocation: {
+          getCurrentPosition: (done) => done({ coords: { latitude: 1, longitude: 2 } } as GeolocationPosition),
+        },
+      });
+      button("Attach")!.click();
+      button("Location")!.click();
+      const field = all(".location-sheet textarea")[which === "name" ? 0 : 1] as HTMLTextAreaElement;
+      field.value = "🙂".repeat(limit + 1);
+      button("Send location")!.click();
+      expect(send).not.toHaveBeenCalled();
+      expect(said()).toContain("1 character too long");
+      expect(focus()).toBe(field);
+      expect(find(".sheet-problem")).toBeNull();
+      field.value = "🙂".repeat(limit);
+      button("Send location")!.click();
+      expect(send).toHaveBeenCalledWith({
+        type: "location",
+        location: { latitude: 1, longitude: 2, [which]: "🙂".repeat(limit) },
+      });
+    },
+  );
+
   describe("the note above the message field", () => {
     const refuses = {
       getCurrentPosition: (_: PositionCallback, no?: PositionErrorCallback | null) =>
@@ -570,6 +777,72 @@ describe("what the Visitor can send", () => {
     expect(find(".unsent p")!.textContent).toBe("2 files were not sent.");
     button("OK")!.click();
     expect(find(".unsent")).toBeNull();
+  });
+
+  it("an upload that failed is said by its name, once", async () => {
+    const upload = sampleUpload({ name: "brief.pdf", state: "uploading" });
+    const media = sampleMedia({}, { uploads: { items: [upload] } });
+    const { said } = await mount(active([sampleItem("visitor", "Hello")]), media);
+    for (let time = 0; time < 2; time++) {
+      media.setUploads({ items: [{ ...upload, state: "failed", failure: "NETWORK", canRetry: true }] });
+    }
+    const text = "brief.pdf: The file was not sent. Check your connection and try again.";
+    expect(said().filter((line) => line === text)).toHaveLength(1);
+  });
+
+  it("a microphone that stopped: the reason is shown and said", async () => {
+    const media = sampleMedia();
+    const { find, said } = await mount(active([sampleItem("visitor", "Hello")]), media);
+    media.setVoice({ phase: "recording", startedAt: Date.now(), endsAt: Date.now() + 300_000 });
+    media.setVoice({ phase: "preview", url: "blob:voice", durationMs: 7200, stoppedBy: "microphone" });
+    const reason = "The recording ended because the microphone stopped.";
+    expect(find(".recorder .sheet-line")!.textContent).toBe(reason);
+    expect(said().some((line) => line!.includes("after 0:07") && line!.includes(reason))).toBe(true);
+  });
+
+  it.each(["minimised", "removed"])("a recording to listen to is silent once the chat is %s", async (how) => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    const media = sampleMedia();
+    const { button, panel } = await mount(active([sampleItem("visitor", "Hello")]), media);
+    media.setVoice({ phase: "preview", url: "blob:voice", durationMs: 7200, stoppedBy: "visitor" });
+    button("Play: Voice message")!.click();
+    pause.mockClear();
+    if (how === "removed") panel.unmount!();
+    else panel.hide();
+    expect(pause).toHaveBeenCalled();
+  });
+
+  it("the time of a recording stops counting when the chat is removed", async () => {
+    const media = sampleMedia();
+    const { find, panel } = await mount(active([sampleItem("visitor", "Hello")]), media);
+    media.setVoice({ phase: "recording", startedAt: Date.now() - 1000, endsAt: Date.now() + 299_000 });
+    const time = find(".recorder .time")!;
+    expect(time.textContent).toBe("0:01 / 5:00");
+    panel.unmount!();
+    time.textContent = "stopped";
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(time.textContent).toBe("stopped");
+  });
+
+  it.each([
+    ["the chat ends during a recording", "recording", false],
+    ["the chat ends before it was sent", "preview", false],
+    ["the Visitor discards it", "preview", true],
+  ] as const)("%s", async (_, phase, isDiscarded) => {
+    const media = sampleMedia();
+    const { find, button, said } = await mount(active([sampleItem("visitor", "Hello")]), media);
+    media.setVoice(
+      phase === "recording"
+        ? { phase, startedAt: Date.now(), endsAt: Date.now() + 300_000 }
+        : { phase, url: "blob:voice", durationMs: 7200, stoppedBy: "visitor" },
+    );
+    if (isDiscarded) button("Discard")!.click();
+    else media.setVoice({ phase: "idle" });
+    const lost = "Your recording was not sent.";
+    expect(find(".problem")?.textContent ?? "").toBe(isDiscarded ? "" : lost);
+    expect(said().includes(lost)).toBe(!isDiscarded);
+    expect(said()).not.toContain("Recording discarded");
   });
 
   it("a voice note: record, stop, listen, and discard or send", async () => {

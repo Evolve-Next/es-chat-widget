@@ -216,11 +216,25 @@ for (const height of [340, 280]) {
   });
 }
 
+test("five files with captions leave a part of the messages in sight, and the buttons too", async ({ page }) => {
+  const { host, input } = await begin(page);
+  await input.setInputFiles(["a", "b", "c", "d", "e"].map((name) => pdf(`${name}.pdf`)));
+  await expect(host.locator(".picked li")).toHaveCount(5);
+  const height = async (selector: string) => (await host.locator(selector).boundingBox())!.height;
+  expect(await height(".sheet-place")).toBeLessThanOrEqual((await height(".panel")) * 0.66);
+  expect(await height(".conversation")).toBeGreaterThan(100);
+  await expect(host.getByRole("button", { name: "Send 5 files" })).toBeInViewport({ ratio: 1 });
+  // The last one can be reached
+  await host.getByRole("textbox", { name: "Caption for e.pdf" }).focus();
+  await expect(host.getByRole("textbox", { name: "Caption for e.pdf" })).toBeInViewport({ ratio: 1 });
+});
+
 /** As many characters as the contract allows, without a place to break the line. */
 const long = (count: number) => "Wohnungsbesichtigungstermine".repeat(40).slice(0, count);
 const LONG: Record<string, State> = {
   messages: async ({ received }, { api }) => {
-    const titles = (count: number) => Array.from({ length: count }, (_, at) => ({ id: `opt_long${at}`, title: long(20) }));
+    const titles = (count: number) =>
+      Array.from({ length: count }, (_, at) => ({ id: `opt_long${at}`, title: long(20) }));
     const ask = (type: string, action: unknown) => ({
       type: "interactive",
       interactive: { type, header: { text: long(60) }, body: { text: long(200) }, action, footer: { text: long(60) } },
@@ -233,7 +247,11 @@ const LONG: Record<string, State> = {
     await expect(received).toHaveCount(5);
   },
   "an open list": async ({ received, host }, { api }) => {
-    const rows = Array.from({ length: 5 }, (_, at) => ({ id: `opt_long${at}`, title: long(24), description: long(72) }));
+    const rows = Array.from({ length: 5 }, (_, at) => ({
+      id: `opt_long${at}`,
+      title: long(24),
+      description: long(72),
+    }));
     api.say(api.lead, {
       ...PROMPTS.list,
       interactive: {

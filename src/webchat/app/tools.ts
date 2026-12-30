@@ -166,9 +166,10 @@ export const createTools = (options: ToolsOptions): Tools => {
       } else if (!menu.element.isConnected) microphone.before(menu.element);
       microphone.hidden = !(canUpload && features.voice);
       if (!tray.isOpen) return;
-      if (canUpload && conversation.secret() === owner) return;
+      const isSameChat = isActive && conversation.secret() === owner;
+      if (canUpload && isSameChat) return;
       tray.close();
-      tell(isActive ? uploadProblem("UPLOADS_DISABLED") : APP_TEXT.filesNotSent);
+      tell(isSameChat ? uploadProblem("UPLOADS_DISABLED") : APP_TEXT.filesNotSent);
     },
     clicked(event) {
       if (!event.composedPath().includes(menu.element)) menu.close();
