@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { createConversation } from "../../../../src/webchat/conversation";
+import type { Ports } from "../../../../src/webchat/conversation/ports";
 import type { ApiAnswer, ApiRequest } from "../../../webchat/fake-api";
 import { examples, FakeApi, without } from "../../../webchat/fake-api";
 import type { Tab } from "../../../webchat/world";
-import { World } from "../../../webchat/world";
+import { FakeClock, KEY, ORIGIN, World } from "../../../webchat/world";
 
 type Json = Record<string, unknown>;
 
@@ -741,5 +743,81 @@ describe("messages of every kind", () => {
     await react("");
     expect(tab.state.items[1]!.reactions).toEqual({ business: "🙏" });
     expect(tab.state.unreadCount).toBe(1);
+  });
+});
+
+describe("a connection that breaks", () => {
+  it("a socket attempt without any outcome does not stop live delivery for good (L19, L20)", async () => {
+    const clock = new FakeClock();
+    const api = new FakeApi({ now: clock.now, keys: [KEY], origins: [ORIGIN] });
+    let attempts = 0;
+    const ports: Ports = {
+      clock,
+      random: () => 0,
+      randomBytes: (count) => new Uint8Array(count).fill(7),
+      storage: null,
+      exclusive: null,
+      page: {
+        state: () => ({ visible: true, online: true }),
+        onChange: () => () => {},
+        onLeave: () => () => {},
+        firstContact: () => ({}),
+        current: () => ({}),
+      },
+      fetch: async (input, init) => {
+        const url = new URL(String(input));
+        const headers = Object.fromEntries(
+          Object.entries(init!.headers as Record<string, string>).map(([name, value]) => [name.toLowerCase(), value]),
+        );
+        const { status, body } = api.handle({
+          method: init!.method!,
+          path: url.pathname + url.search,
+          headers,
+          origin: ORIGIN,
+          ...(init!.body ? { body: JSON.parse(init!.body as string) as unknown } : {}),
+        });
+        return new Response(JSON.stringify(body), { status });
+      },
+      // What the Socket.IO adapter does when the transport dies before the namespace answers: see live-socket.test.ts
+      openSocket: () => (attempts++, { send() {}, close() {} }),
+      challenge: async () => "",
+    };
+    const chat = createConversation({ apiBase: "https://api.easysocial.in", widgetKey: KEY, ports });
+    chat.open();
+    chat.send("Hello");
+    await clock.advance(5000);
+    api.say(api.lead, "Can you hear me?");
+    await clock.advance(300_000);
+    expect({ attempts: attempts > 1, texts: chat.getState().items.length }).toEqual({ attempts: true, texts: 2 });
+  });
+
+  it("looking away and back does not cut short the wait that the API asked for (H23)", async () => {
+    const tab = await talking();
+    world.api.refuseNext("GET /events", "SERVICE_UNAVAILABLE_with_retry_after", 50);
+    world.socketsWork = false;
+    world.api.disconnect(world.api.lead);
+    await world.advance(20_000);
+    const before = world.api.count("GET /events");
+    const opened = tab.socketsOpened;
+    for (let index = 0; index < 10; index++) {
+      tab.hide();
+      await world.advance(100);
+      tab.show();
+      await world.advance(100);
+    }
+    expect({ events: world.api.count("GET /events") - before, sockets: tab.socketsOpened - opened }).toEqual({
+      events: expect.toSatisfy((count: number) => count <= 1) as number,
+      sockets: expect.toSatisfy((count: number) => count <= 1) as number,
+    });
+  });
+
+  it("a connection that breaks right after each ready is not opened every second (L19)", async () => {
+    const tab = await talking();
+    const opened = tab.socketsOpened;
+    for (let index = 0; index < 600; index++) {
+      if (world.api.lead.sockets.size) world.api.disconnect(world.api.lead);
+      await world.advance(500);
+    }
+    expect(tab.socketsOpened - opened).toBeLessThan(60);
   });
 });
