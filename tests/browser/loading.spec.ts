@@ -4,9 +4,10 @@ import { expect, test } from "@playwright/test";
 import errors from "../../contract/webchat/v1/fixtures/visitor/errors.json" with { type: "json" };
 import oldApi from "../../contract/webchat/v1/fixtures/visitor/old_api.json" with { type: "json" };
 import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
-import { API, CDN, chat, earlyEmbed, embedCode, html, openDocument, SITE, visit } from "./harness.ts";
+import { API, CDN, chat, earlyEmbed, embedCode, html, openDocument, SITE, startChat, visit } from "./harness.ts";
 
 const SETTINGS = `${API}/api/v1/webchat/settings`;
+const AVAILABILITY = `${API}/api/v1/webchat/availability`;
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "X-Widget-Key" };
 const reply = (answer: { status: number }) => (route: Route) =>
   route.fulfill({ status: answer.status, headers: cors, json: answer });
@@ -20,7 +21,8 @@ for (const [name, cdn] of Object.entries(CDN)) {
 
     await launcher.click();
     await expect(dialog).toBeVisible();
-    expect(requests).toHaveLength(3);
+    // Then the chat asks if the business takes messages (#2817, item 11)
+    await expect.poll(() => requests.slice(3)).toEqual([AVAILABILITY]);
     expect(requests[2]).toMatch(new RegExp(`^${cdn}/webchat/v1/app\\.js\\?v=[0-9a-f]{10}$`));
     expect(errors).toEqual([]);
   });
@@ -41,14 +43,30 @@ test("two script tags give one chat", async ({ page }) => {
 });
 
 test.describe("nothing is kept before the first message", () => {
-  test("opening, looking around and closing writes nothing and asks for nothing more", async ({ page, context }) => {
-    // Any use of these at all is recorded, not only what is left behind
+  test("opening, looking around, typing a draft and closing writes nothing and asks for nothing more", async ({
+    page,
+    context,
+  }) => {
+    // Any use of these at all is recorded, not only what is left behind. Of localStorage: anything but reading
     await page.addInitScript(() => {
       const touched: string[] = ((window as unknown as { touched: string[] }).touched = []);
-      for (const name of ["localStorage", "sessionStorage", "indexedDB", "caches", "cookieStore"] as const) {
+      for (const name of ["sessionStorage", "indexedDB", "caches", "cookieStore"] as const) {
         const real = (window as unknown as Record<string, unknown>)[name];
         Object.defineProperty(window, name, { configurable: true, get: () => (touched.push(name), real) });
       }
+      const storage = window.localStorage;
+      const reads = ["getItem", "key", "length"];
+      const watched = new Proxy(storage, {
+        get(target, name) {
+          if (!reads.includes(String(name)) && typeof name !== "symbol") touched.push(`localStorage.${name}`);
+          const value = Reflect.get(target, name, target) as unknown;
+          return typeof value === "function" ? (value.bind(target) as unknown) : value;
+        },
+        set: (_, name) => (touched.push(`localStorage.${String(name)} =`), true),
+        defineProperty: (_, name) => (touched.push(`localStorage.${String(name)} =`), true),
+        deleteProperty: (_, name) => (touched.push(`delete localStorage.${String(name)}`), true),
+      });
+      Object.defineProperty(window, "localStorage", { configurable: true, get: () => watched });
       const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
       Object.defineProperty(document, "cookie", {
         get: () => (touched.push("cookie"), cookie.get!.call(document) as string),
@@ -56,30 +74,60 @@ test.describe("nothing is kept before the first message", () => {
       });
       for (const name of ["pushState", "replaceState"] as const) history[name] = () => void touched.push(name);
       navigator.sendBeacon = () => (touched.push("beacon"), true);
+      const Socket = window.WebSocket;
+      window.WebSocket = class extends Socket {
+        constructor(...args: ConstructorParameters<typeof Socket>) {
+          touched.push("WebSocket");
+          super(...args);
+        }
+      };
     });
-    const { requests, errors } = await visit(page);
+    const { requests, errors, network } = await visit(page);
     const { launcher, dialog, starters, menuButton, menu, field, close } = chat(page);
+    await expect(launcher).toBeVisible();
+    await page.waitForTimeout(300);
+    // A page that nobody chats on: the settings and nothing else
+    expect(requests).toEqual([`${CDN.easysocial}/webchat/v1/chat.js`, SETTINGS]);
+
     await launcher.click();
     await expect(starters).toHaveCount(4);
     await menuButton.click();
     await expect(menu).toBeVisible();
     await field.fill("a draft that is not sent");
+    await field.press("End");
+    await field.pressSequentially(" yet");
     await close.click();
     await expect(dialog).toBeHidden();
     await launcher.click();
     await expect(dialog).toBeVisible();
+    await expect(field).toHaveValue("a draft that is not sent yet");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(500);
 
-    expect(await page.evaluate(() => (window as unknown as { touched: string[] }).touched)).toEqual([]);
+    const touched = () => page.evaluate(() => (window as unknown as { touched: string[] }).touched);
+    expect(await touched()).toEqual([]);
     expect(await context.cookies()).toEqual([]);
     expect((await context.storageState({ indexedDB: true })).origins).toEqual([]);
+    // Whether the business takes messages is asked on each opening (#2817, item 11), and says nothing about the Visitor
     expect(requests.map((url) => url.replace(/\?.*/, ""))).toEqual([
       `${CDN.easysocial}/webchat/v1/chat.js`,
       SETTINGS,
       `${CDN.easysocial}/webchat/v1/app.js`,
+      AVAILABILITY,
+      AVAILABILITY,
     ]);
+    for (const { headers, body } of network.api.requests) {
+      expect(Object.keys(headers)).toEqual(["x-widget-key"]);
+      expect(body).toBeUndefined();
+    }
     expect(errors).toEqual([]);
+
+    // Control: the first message does write, so the check above would have noticed
+    await launcher.click();
+    await field.press("Enter");
+    await expect(chat(page).sent).toContainText("Sent");
+    expect(await touched()).toContain("localStorage.setItem");
+    expect(network.api.violations).toEqual([]);
   });
 
   test("the business picture is the one other request, and waits until the chat is opened", async ({ page }) => {
@@ -87,8 +135,46 @@ test.describe("nothing is kept before the first message", () => {
     await expect(chat(page).launcher).toBeVisible();
     expect(requests).toHaveLength(2);
     await chat(page).launcher.click();
-    await expect.poll(() => requests.slice(3)).toEqual(["https://cdn.example.com/support.png"]);
+    const others = () => requests.slice(3).filter((url) => url !== AVAILABILITY);
+    await expect.poll(others).toEqual(["https://cdn.example.com/support.png"]);
+    await expect.poll(() => requests.length).toBe(5);
   });
+});
+
+test("a Visitor who comes back: the business picture still waits for the opening", async ({ page }) => {
+  const { network, requests } = await visit(page, { settings: "decision_example" });
+  await startChat(page, network);
+  requests.length = 0;
+  await page.reload();
+  await expect.poll(() => requests.some((url) => url.includes("/app.js"))).toBe(true);
+  await page.waitForTimeout(700);
+  expect(requests.filter((url) => url.includes("cdn.example.com"))).toEqual([]);
+  // What one page costs: the loader, the settings, the app, and at most one look for unread messages
+  const paths = requests.map((url) => new URL(url).pathname);
+  expect(paths.filter((path) => !path.endsWith("/unread")).sort()).toEqual([
+    "/api/v1/webchat/settings",
+    "/webchat/v1/app.js",
+    "/webchat/v1/chat.js",
+  ]);
+  expect(paths.length).toBeLessThanOrEqual(4);
+  await chat(page).launcher.click();
+  await expect.poll(() => requests.some((url) => url.includes("cdn.example.com"))).toBe(true);
+});
+
+test("after a finished reset the next page costs no more than for a stranger", async ({ page }) => {
+  const { network, requests } = await visit(page);
+  const { api } = network;
+  const { menuButton, menu, host, launcher } = await startChat(page, network);
+  await menuButton.click();
+  await menu.getByRole("menuitem", { name: "Start new chat" }).click();
+  await host.getByRole("button", { name: "Start new chat" }).click();
+  await expect.poll(() => api.lead.over).toBe("CONVERSATION_REVOKED");
+  await page.waitForTimeout(500);
+  requests.length = 0;
+  await page.reload();
+  await expect(launcher).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(requests).toHaveLength(2);
 });
 
 test("works where storage is blocked", async ({ page }) => {

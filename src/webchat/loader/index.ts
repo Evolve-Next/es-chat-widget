@@ -25,9 +25,11 @@ try {
     } else {
       // Only now: a tag without a key must not stop a later one that has it
       window.ESWebChat = { version: __ES_CHAT_VERSION__ };
+      const apiBase = embed.apiBase ?? import.meta.env.VITE_API_BASE;
       startWebChat({
         widgetKey: embed.widgetKey,
-        source: httpSettingsSource(embed.apiBase ?? import.meta.env.VITE_API_BASE),
+        apiBase,
+        source: httpSettingsSource(apiBase),
         // Browsers may remember a failed module address, so each new attempt asks for a new one
         loadApp: (attempt) =>
           import(/* @vite-ignore */ embed.appUrl + (attempt ? `&retry=${attempt}` : "")) as Promise<WebChatApp>,

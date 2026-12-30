@@ -3,7 +3,8 @@ import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
 import { fixtures } from "./src/dev/fixtures.ts";
-import { answerSettings } from "./src/webchat/contract/fixtures.ts";
+import { answerSettings, wireFixtures } from "./src/webchat/contract/fixtures.ts";
+import type { FakeApi } from "./tests/webchat/fake-api.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
 
@@ -30,7 +31,7 @@ const mockWidgetApi = (): Plugin => ({
   },
 });
 
-/** Dev-only stand-in for Web chat's `GET /api/v1/webchat/settings`. Fixture names are the widget keys (webchat.html). */
+/** Dev-only stand-in for the Web chat API, without its socket. Fixture names are the widget keys (webchat.html). */
 const mockWebchatApi = (): Plugin => ({
   name: "es-chat:mock-webchat-api",
   configureServer(server) {
@@ -46,11 +47,42 @@ const mockWebchatApi = (): Plugin => ({
         next();
       }
     });
-    server.middlewares.use("/api/v1/webchat/settings", (req, res) => {
-      const answer = answerSettings(String(req.headers["x-widget-key"]));
+    /** The API in memory that the tests use. It answers every message, so that there is something to look at. */
+    let api: Promise<FakeApi> | undefined;
+    const answered = new Set<string>();
+    server.middlewares.use("/api/v1/webchat", async (req, res) => {
+      const { method = "GET", headers } = req;
+      let answer: { status: number; body?: unknown };
+      if (req.url === "/settings") {
+        const body = answerSettings(String(headers["x-widget-key"]));
+        answer = { status: body.status, body };
+      } else {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(chunk as Buffer);
+        const text = Buffer.concat(chunks).toString();
+        api ??= import("./tests/webchat/fake-api.ts").then(
+          ({ FakeApi }) => new FakeApi({ now: Date.now, keys: Object.keys(wireFixtures), origins: ["dev"] }),
+        );
+        const fake = await api;
+        const names = ["authorization", "x-widget-key", "content-type"].filter((name) => headers[name]);
+        answer = fake.handle({
+          method,
+          path: req.originalUrl ?? "",
+          headers: Object.fromEntries(names.map((name) => [name, String(headers[name])])),
+          origin: "dev",
+          ...(text ? { body: JSON.parse(text) as unknown } : {}),
+        });
+        for (const lead of fake.leads) {
+          const last = lead.messages.at(-1);
+          if (last?.sender !== "visitor" || answered.has(last.id)) continue;
+          answered.add(last.id);
+          setTimeout(() => fake.say(lead, "Thanks! This is the dev server, so nobody else reads this."), 3000);
+        }
+        for (const violation of fake.violations.splice(0)) server.config.logger.error(violation);
+      }
       res.setHeader("Content-Type", "application/json");
       res.statusCode = answer.status;
-      res.end(JSON.stringify(answer));
+      res.end(JSON.stringify(answer.body));
     });
   },
 });

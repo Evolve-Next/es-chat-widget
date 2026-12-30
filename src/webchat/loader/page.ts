@@ -32,13 +32,14 @@ const SETTLED_MS = 1000;
  *
  * @param onAttach - Called each time the element is put on the page
  * @param onGiveUp - Called when the page has won
+ * @returns a function that takes the element away for good
  */
 export const keepOnPage = (
   element: HTMLElement,
   onAttach: () => void,
   onGiveUp: () => void,
   doc: Document = document,
-) => {
+): (() => void) => {
   let removals = 0;
   let redraws = 0;
   let settling: ReturnType<typeof setTimeout> | undefined;
@@ -57,7 +58,7 @@ export const keepOnPage = (
     onAttach();
   };
 
-  const stop = watchPage((changes) => {
+  const stopWatching = watchPage((changes) => {
     if (element.isConnected || !doc.body) return;
     clearTimeout(settling);
     const removed = changes.flatMap((change) => [...change.removedNodes]);
@@ -65,8 +66,16 @@ export const keepOnPage = (
     redraws += hasPaused ? 1 : NO_PAUSE_COST;
     if (removals <= REMOVAL_LIMIT && redraws < REDRAW_LIMIT) return attach();
     stop();
-    turn.port1.close();
     onGiveUp();
   }, doc);
+  const stop = () => {
+    stopWatching();
+    clearTimeout(settling);
+    turn.port1.close();
+  };
   attach();
+  return () => {
+    stop();
+    element.remove();
+  };
 };

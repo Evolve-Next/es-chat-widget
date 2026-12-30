@@ -1,15 +1,18 @@
 import { readFileSync } from "node:fs";
-import type { Locator, Page, Route } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import type { FrameLocator, Locator, Page, Route } from "@playwright/test";
 import { expect } from "@playwright/test";
 
 import { fixtures as whatsappFixtures } from "../../src/dev/fixtures.ts";
+import { contrast } from "../../src/webchat/colour.ts";
 import type { WireFixtureName } from "../../src/webchat/contract/fixtures.ts";
 import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
 import type { WireSettings } from "../../src/webchat/contract/index.ts";
+import { API, Network, WIDGET_KEY } from "./network.ts";
 
 export const SITE = "https://shop.example.com/";
 export const CDN = { easysocial: "https://cdn.easysocial.in", msgmaker: "https://cdn.msgmaker.in" };
-export const API = "https://api.easysocial.in";
+export { API };
 const SETTINGS_URL = `${API}/api/v1/webchat/settings`;
 
 const hosting = new URL("../../hosting/", import.meta.url);
@@ -29,6 +32,11 @@ export interface PageOptions {
   /** Which settings the API returns, a sample or your own, or how it answers instead. */
   settings?: WireFixtureName | WireSettings;
   api?: (route: Route, call: number) => Promise<unknown>;
+  /** Another widget key than the usual one, and the `scope` that the settings give it. */
+  widgetKey?: string;
+  scope?: string;
+  /** The Visitor API behind the page. Its own by default; pages that are tabs of one browser share one. */
+  network?: Network;
   cdn?: string;
   /** Put the WhatsApp widget on the page too, in this corner. */
   whatsapp?: "left" | "right";
@@ -50,10 +58,13 @@ export interface Visit {
   /** Uncaught errors and unhandled rejections on the page. */
   errors: string[];
   console: string[];
+  network: Network;
 }
 
-export const embedCode = (cdn = CDN.easysocial) =>
-  `<script src="${cdn}/webchat/v1/chat.js" data-widget-key="wc_test" async></script>`;
+export const newNetwork = () => new Network(new URL(SITE).origin);
+
+export const embedCode = (cdn = CDN.easysocial, widgetKey = WIDGET_KEY) =>
+  `<script src="${cdn}/webchat/v1/chat.js" data-widget-key="${widgetKey}" async></script>`;
 
 /**
  * For tests that need Web chat to start while the page still waits for its own scripts. WebKit holds an `async` script
@@ -64,20 +75,21 @@ export const earlyEmbed = (browserName: string) =>
 
 /** Opens the customer's page. Everything it asks for is answered here; a request nobody expects is recorded and fails. */
 export const visit = async (page: Page, options: PageOptions = {}): Promise<Visit> => {
-  const { settings = "default", cdn = CDN.easysocial, html = {}, embeds = 1 } = options;
-  const visited: Visit = { requests: [], errors: [], console: [] };
+  const { settings = "default", cdn = CDN.easysocial, html = {}, embeds = 1, network = newNetwork() } = options;
+  const visited: Visit = { requests: [], errors: [], console: [], network };
   page.on("pageerror", (error) => visited.errors.push(String(error)));
   page.on("console", (message) => visited.console.push(message.text()));
 
   const whatsappTag = options.whatsapp
     ? `<script src="${cdn}/es.chat.min.js?t=${options.whatsapp === "left" ? "left" : "default"}"${options.whatsappNudge ? ' data-nudge="0" data-nudge-text="Hey there! Need assistance?"' : ""}></script>`
     : "";
-  const tags = [whatsappTag, embedCode(cdn).repeat(embeds)];
+  const tags = [whatsappTag, embedCode(cdn, options.widgetKey).repeat(embeds)];
   if (options.whatsappFirst === false) tags.reverse();
   const document = `<!doctype html><html lang="en" ${html.attributes ?? ""}><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>Acme Store</title><link rel="icon" href="data:,">
     <style>${BASE_CSS}${html.css ?? ""}</style>${html.head ?? ""}</head><body>${html.body ?? ARTICLE}${tags.join("\n")}</body></html>`;
 
+  await network.routeSockets(page, new URL(SITE).origin);
   let apiCalls = 0;
   let appCalls = 0;
   await page.route("**/*", async (route) => {
@@ -93,7 +105,7 @@ export const visit = async (page: Page, options: PageOptions = {}): Promise<Visi
       "access-control-allow-origin": "*",
       "access-control-allow-headers": "X-Widget-Key",
     };
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    if (request.method() === "OPTIONS") return network.answer(route);
     visited.requests.push(url.href);
 
     if (Object.values(CDN).includes(url.origin)) {
@@ -110,6 +122,7 @@ export const visit = async (page: Page, options: PageOptions = {}): Promise<Visi
       if (options.api) return options.api(route, ++apiCalls);
       const answer =
         typeof settings === "string" ? answerSettings(settings) : { ...answerSettings("default"), payload: settings };
+      if (options.scope) answer.payload = { ...answer.payload, scope: options.scope };
       return route.fulfill({ status: answer.status, headers: cors, json: answer });
     }
     if (url.origin === API && url.pathname === "/api/v1/whatsapp-widget/data") {
@@ -123,7 +136,7 @@ export const visit = async (page: Page, options: PageOptions = {}): Promise<Visi
         body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#0ea5e9"/><text x="40" y="54" font-size="42" text-anchor="middle" fill="#fff" font-family="sans-serif">A</text></svg>`,
       });
     }
-    return route.abort();
+    return network.answer(route);
   });
 
   await page.goto(SITE);
@@ -143,7 +156,7 @@ export const openDocument = async (page: Page, document: string) => {
 };
 
 /** Finds parts of the chat by role, as a person or a screen reader would. */
-export const chat = (page: Page) => {
+export const chat = (page: Page | FrameLocator) => {
   const host = page.locator("es-webchat");
   return {
     host,
@@ -157,10 +170,62 @@ export const chat = (page: Page) => {
     starters: host.getByRole("group", { name: "Suggested messages" }).getByRole("button"),
     unavailable: host.locator(".unavailable"),
     notice: host.getByRole("status"),
+    message: host.locator(".message"),
+    received: host.locator(".message.business .bubble"),
+    sent: host.locator(".message.visitor"),
+    badge: host.locator(".badge"),
+    strip: host.locator(".strip"),
+    jump: host.getByRole("button", { name: /new messages?$/ }),
+    /** Everything the chat has said by itself, for a screen reader. */
+    announcer: host.locator("[aria-live=polite]:not([role])"),
   };
 };
 
 export type Chat = ReturnType<typeof chat>;
+
+/** What axe finds, and what it could not decide: a text whose contrast it cannot work out counts as unreadable. */
+export const findings = async (page: Page) => {
+  const { violations, incomplete } = await new AxeBuilder({ page }).include("es-webchat").analyze();
+  // The open menu covers a part of the conversation, which is checked while the menu is closed
+  const isMenuOpen = await chat(page).menu.isVisible();
+  // The card of a question is opaque, but axe gives up when the messages behind it differ from one line to the next.
+  // Then the contrast is worked out here
+  const questionColours = await page.evaluate(() => {
+    const card = document.querySelector("es-webchat")!.shadowRoot!.querySelector("[role=alertdialog]");
+    const text = card?.querySelector("p");
+    return card && text && [getComputedStyle(text).color, getComputedStyle(card).backgroundColor];
+  });
+  const hex = (rgb: string) =>
+    `#${rgb
+      .match(/^rgb\((\d+), (\d+), (\d+)\)$/)!
+      .slice(1)
+      .map((part) => Number(part).toString(16).padStart(2, "0"))
+      .join("")}`;
+  const isDecided = (node: (typeof incomplete)[number]["nodes"][number]) => {
+    const reason = node.any[0]?.data?.messageKey;
+    if (reason === "bgOverlap") return isMenuOpen;
+    if (reason !== "elmPartiallyObscuring" || !node.html.includes('id="confirm-text"') || !questionColours)
+      return false;
+    return contrast(hex(questionColours[0]!), hex(questionColours[1]!)) >= 4.5;
+  };
+  const undecided = incomplete.map(({ id, nodes }) => ({ id, nodes: nodes.filter((node) => !isDecided(node)) }));
+  return [...violations, ...undecided]
+    .filter(({ nodes }) => nodes.length > 0)
+    .map(({ id, nodes }) => [id, nodes.map((node) => node.html)] as const);
+};
+
+/** Opens the chat on a page that `visit` opened, and has "Hello" sent and accepted. */
+export const startChat = async (page: Page, { api }: Network) => {
+  const parts = chat(page);
+  await parts.launcher.click();
+  await parts.field.fill("Hello");
+  await parts.send.click();
+  await expect(parts.sent).toContainText("Sent");
+  // Live, and complete, from here on: the events are asked for after the history
+  await expect.poll(() => api.lead.sockets.size).toBe(1);
+  await expect.poll(() => api.count("GET /events")).toBeGreaterThan(0);
+  return parts;
+};
 
 /** Waits until `part` is at rest at exactly this place: the chat slides in when it opens. */
 export const expectBox = (part: Locator, box: { x: number; y: number; width: number; height: number }) =>

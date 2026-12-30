@@ -2,21 +2,25 @@ import { h, icon } from "../../core/dom";
 import { WHATSAPP_PATH } from "../../core/icons";
 import type { WebChatFrame, WebChatPanel } from "../app-interface";
 import { paint } from "../colour";
-import { CHAT_PATH, CLOSE_PATH } from "../icons";
+import type { ChatItem, Conversation, ConversationState } from "../conversation";
+import { CHAT_PATH, CLOSE_PATH, DOWN_PATH } from "../icons";
 import type { WebChatSettings } from "../settings";
 import { DEFAULT_SETTINGS } from "../settings";
 import { APP_TEXT } from "../strings";
+import { createAnnouncer } from "./announcer";
 import styles from "./app.scss?inline";
 import { createComposer, isComposing } from "./composer";
+import { createConfirm } from "./confirm";
 import { formatted } from "./format";
 import { createMenu } from "./menu";
+import { createMessageList } from "./messages";
+import { createNews } from "./news";
+import { createNotices } from "./notices";
+import { createScroller } from "./scroller";
+import type { Sound } from "./sound";
+import type { Status } from "./status";
+import { statusOf } from "./status";
 import { followVisualViewport, PHONE_QUERY } from "./viewport";
-
-/** What the chat can do with a text. The seam that ticket W2 fills with the conversation API. */
-export interface ChatActions {
-  /** Sends a text the Visitor typed, or the label of a starter they chose. */
-  sendText(text: string): Promise<"accepted" | "refused">;
-}
 
 const newTabLink = (className: string, label: string, href: string, children: Node[] = []) =>
   h("a", { className, attrs: { href, target: "_blank", rel: "noopener noreferrer" } }, [
@@ -25,8 +29,15 @@ const newTabLink = (className: string, label: string, href: string, children: No
     h("span", { className: "sr-only", text: ` (${APP_TEXT.newTab})` }),
   ]);
 
-/** Draws the chat into the loader's frame, hidden until `open`. */
-export const mountPanel = (frame: WebChatFrame, settings: WebChatSettings, actions: ChatActions): WebChatPanel => {
+/** Draws the conversation into the loader's frame, hidden until `open`. */
+export const mountPanel = (
+  frame: WebChatFrame,
+  settings: WebChatSettings,
+  conversation: Conversation,
+  sound: Sound,
+): WebChatPanel => {
+  let isOpen = false;
+  const announcer = createAnnouncer();
   // Business text is in the language of the page, as far as anyone knows; ours is English
   const business = { lang: document.documentElement.lang, dir: "auto" };
   const whatsappLink = (className: string) =>
@@ -39,16 +50,32 @@ export const mountPanel = (frame: WebChatFrame, settings: WebChatSettings, actio
 
   // Header
   const avatar = h("div", { className: "avatar" }, [icon(CHAT_PATH, "0 0 24 24", "currentColor")]);
-  if (settings.avatarUrl) {
+  /** Not before the chat is opened: for a Visitor who comes back, the app is loaded on every page. */
+  const showPicture = () => {
+    if (!settings.avatarUrl || avatar.querySelector("img")) return;
     const image = h("img", { attrs: { src: settings.avatarUrl, alt: "", referrerpolicy: "no-referrer" } });
     image.addEventListener("error", () => image.remove(), { once: true });
     avatar.append(image);
-  }
-  const menuItems = present([
-    whatsappLink("menu-item"),
-    settings.privacyUrl ? newTabLink("menu-item", APP_TEXT.privacy, settings.privacyUrl) : null,
+  };
+  const newChatItem = h("button", { className: "menu-item", attrs: { type: "button" }, text: APP_TEXT.newChat });
+  newChatItem.addEventListener("click", () => confirm.open());
+  const soundItem = h("button", { className: "menu-item", attrs: { type: "button", role: "menuitemcheckbox" } }, [
+    h("span", { text: APP_TEXT.sound }),
+    h("span", { className: "switch" }),
   ]);
-  const menu = menuItems.length ? createMenu(menuItems) : null;
+  const drawSound = () => soundItem.setAttribute("aria-checked", String(!sound.isMuted()));
+  soundItem.addEventListener("click", () => {
+    sound.setMuted(!sound.isMuted());
+    drawSound();
+  });
+  const menu = createMenu(
+    present([
+      newChatItem,
+      soundItem,
+      whatsappLink("menu-item"),
+      settings.privacyUrl ? newTabLink("menu-item", APP_TEXT.privacy, settings.privacyUrl) : null,
+    ]),
+  );
   const closeButton = h(
     "button",
     { className: "icon-button", attrs: { type: "button", "aria-label": APP_TEXT.close } },
@@ -56,21 +83,24 @@ export const mountPanel = (frame: WebChatFrame, settings: WebChatSettings, actio
   );
   closeButton.addEventListener("click", () => frame.requestClose());
   // No <header>: outside an article or section that is a landmark of the whole page
-  const header = h(
-    "div",
-    { className: "header" },
-    present([
-      avatar,
-      h("h2", { className: "name", attrs: { id: "name", ...business }, text: settings.name }),
-      menu?.element ?? null,
-      closeButton,
-    ]),
-  );
+  const header = h("div", { className: "header" }, [
+    avatar,
+    h("h2", { className: "name", attrs: { id: "name", ...business }, text: settings.name }),
+    closeButton,
+  ]);
+  const strip = h("p", { className: "strip" });
 
   // Conversation
+  const welcome = h("div", { className: "bubble", attrs: { id: "welcome", ...business } }, [
+    ...formatted(settings.welcomeMessage),
+  ]);
+  const privacy = settings.privacyUrl ? newTabLink("privacy", APP_TEXT.privacy, settings.privacyUrl) : null;
   const starters = settings.starters.map((label) => {
     const button = h("button", { className: "starter", attrs: { type: "button", ...business }, text: label });
-    button.addEventListener("click", () => void submit(label));
+    button.addEventListener("click", () => {
+      // A second tap while the first message is on its way would start with two
+      if (button.getAttribute("aria-disabled") !== "true") send(label);
+    });
     return button;
   });
   const starterGroup = h(
@@ -78,51 +108,94 @@ export const mountPanel = (frame: WebChatFrame, settings: WebChatSettings, actio
     { className: "starters", attrs: { role: "group", "aria-label": APP_TEXT.starters } },
     starters,
   );
-  starterGroup.hidden = starters.length === 0;
-  // Additions are read out: messages (W2), and the notice that the chat is unavailable
-  const log = h("div", { className: "log", attrs: { role: "log", "aria-label": APP_TEXT.messages } });
-  const conversation = h(
+  const loading = h("p", { className: "loading-chat", text: APP_TEXT.loadingChat });
+  const older = h("button", { className: "text-button older", attrs: { type: "button" } });
+  older.addEventListener("click", () => conversation.loadOlder());
+  const list = createMessageList({
+    businessName: settings.name,
+    whatsapp: () => whatsappLink("text-button"),
+    retry: (key) => conversation.retry(key),
+    edit({ key, content }: ChatItem) {
+      if (content.type === "text") composer.restore(content.text);
+      conversation.discard(key);
+      composer.focus();
+    },
+  });
+  const typing = h("p", { className: "typing", attrs: { dir: "ltr" } }, [
+    h("bdi", { text: settings.name }),
+    document.createTextNode(APP_TEXT.typing),
+  ]);
+  const notices = createNotices({
+    settings,
+    business,
+    conversation,
+    whatsapp: () => whatsappLink("whatsapp-button"),
+    restore: (text) => composer.restore(text),
+    say: announcer.say,
+  });
+  // What is new is read out by the announcer
+  const log = h(
+    "div",
+    { className: "log", attrs: { role: "log", "aria-live": "off", "aria-label": APP_TEXT.messages } },
+    [list.element, typing, notices.element],
+  );
+  const view = h(
     "div",
     { className: "conversation", attrs: { tabindex: "0", role: "group", "aria-label": APP_TEXT.conversation } },
-    present([
-      h("div", { className: "bubble", attrs: { id: "welcome", ...business } }, formatted(settings.welcomeMessage)),
-      settings.privacyUrl ? newTabLink("privacy", APP_TEXT.privacy, settings.privacyUrl) : null,
-      starterGroup,
-      log,
-    ]),
+    present([older, loading, welcome, privacy, starterGroup, log]),
   );
+  const jumpText = h("span");
+  const jump = h("button", { className: "jump", attrs: { type: "button" } }, [
+    jumpText,
+    icon(DOWN_PATH, "0 0 24 24", "currentColor"),
+  ]);
+  jump.addEventListener("click", () => {
+    scroller.toNews();
+    // The button goes away
+    view.focus({ preventScroll: true });
+  });
 
-  let unavailable: HTMLElement | null = null;
-  const setUnavailable = (isUnavailable: boolean) => {
-    unavailable?.remove();
-    unavailable = null;
-    if (!isUnavailable) return;
-    unavailable = h(
-      "div",
-      { className: "unavailable" },
-      present([h("p", { attrs: business }, formatted(settings.unavailableMessage)), whatsappLink("whatsapp-button")]),
-    );
-    log.append(unavailable);
-    conversation.scrollTop = conversation.scrollHeight;
-  };
-
-  let submitting = false;
-  /** @returns whether the text was accepted. If not, the chat says that it is unavailable. */
-  const submit = async (text: string): Promise<boolean> => {
-    if (submitting) return false;
-    submitting = true;
-    const result = await actions.sendText(text).catch(() => "refused" as const);
-    submitting = false;
-    const accepted = result === "accepted";
-    setUnavailable(!accepted);
-    if (accepted && !starterGroup.hidden) {
-      const hadFocus = starterGroup.contains((starterGroup.getRootNode() as ShadowRoot).activeElement);
-      starterGroup.hidden = true;
-      if (hadFocus) composer.focus();
+  /** @returns whether the conversation took the text. If not, the Visitor hears why. */
+  const send = (text: string): boolean => {
+    const { phase, isAvailable, ended, limitedUntil } = conversation.getState();
+    if (phase === "outdated") announcer.say(APP_TEXT.outdated);
+    else if (!ended && !isAvailable) {
+      announcer.say(settings.unavailableMessage);
+      conversation.checkAvailability();
+    } else if (limitedUntil) {
+      announcer.say(APP_TEXT.limited(Math.max(Math.ceil((limitedUntil - Date.now()) / 1000), 1)));
+    } else {
+      sound.allow();
+      // The next chat runs already, and the notice about the last one asks nothing
+      if (phase !== "welcome" && ended && !ended.drafts.length) conversation.confirmNewChat();
+      // While the end of the last chat is not settled, the text joins the ones that the question is about
+      return conversation.send(text) !== null || conversation.getState().ended !== null;
     }
-    return accepted;
+    return false;
   };
-  const composer = createComposer(submit);
+  const composer = createComposer({ send, typing: (active) => conversation.typing(active), say: announcer.say });
+
+  const attribution = settings.brandName
+    ? h("p", { className: "attribution", attrs: { dir: "ltr" } }, [
+        document.createTextNode(`${APP_TEXT.poweredBy} `),
+        h("bdi", { text: settings.brandName }),
+      ])
+    : null;
+
+  const confirm = createConfirm({
+    behind: () => present([header, strip, view, jump, composer.element, attribution]),
+    onConfirm() {
+      // A text of the chat before this one, which is still asked about, was not meant
+      const { ended } = conversation.getState();
+      if (ended) composer.restore(ended.drafts.join("\n"));
+      conversation.reset();
+      focusHome();
+    },
+    onCancel() {
+      menu.button.focus();
+      scroller.uncovered();
+    },
+  });
 
   const panel = h(
     "div",
@@ -130,34 +203,27 @@ export const mountPanel = (frame: WebChatFrame, settings: WebChatSettings, actio
       className: "panel",
       attrs: { role: "dialog", "aria-labelledby": "name", "aria-describedby": "welcome", tabindex: "-1" },
     },
-    present([
-      header,
-      conversation,
-      composer.element,
-      settings.brandName
-        ? h("p", { className: "attribution", attrs: { dir: "ltr" } }, [
-            document.createTextNode(`${APP_TEXT.poweredBy} `),
-            h("bdi", { text: settings.brandName }),
-          ])
-        : null,
-    ]),
+    present([header, strip, view, jump, composer.element, attribution, confirm.element, announcer.element]),
   );
   panel.hidden = true;
 
   const primary = paint(settings.primaryColor, DEFAULT_SETTINGS.primaryColor);
   const bubble = paint(settings.businessBubbleColor, DEFAULT_SETTINGS.businessBubbleColor);
+  const own = paint(settings.visitorBubbleColor, DEFAULT_SETTINGS.primaryColor);
   for (const [name, value] of Object.entries({
     "--primary": primary.background,
     "--on-primary": primary.text,
     "--accent": primary.onWhite,
     "--bubble": bubble.background,
     "--on-bubble": bubble.text,
+    "--own": own.background,
+    "--on-own": own.text,
   })) {
     panel.style.setProperty(name, value);
   }
 
   panel.addEventListener("click", (event) => {
-    if (menu && !event.composedPath().includes(menu.element)) menu.close();
+    if (!event.composedPath().includes(menu.element)) menu.close();
   });
 
   frame.addStyles(styles);
@@ -170,13 +236,134 @@ export const mountPanel = (frame: WebChatFrame, settings: WebChatSettings, actio
   setModal();
   followVisualViewport(panel, phone);
 
+  const activeElement = () => (panel.getRootNode() as ShadowRoot).activeElement;
+  /** Where focus goes when what had it is gone. On a phone the message field would bring up the keyboard. */
+  const focusHome = () => {
+    if (phone.matches || window.matchMedia("(pointer: coarse)").matches) view.focus({ preventScroll: true });
+    else composer.focus();
+  };
+
+  const scroller = createScroller({
+    view,
+    list,
+    conversation,
+    isInSight: () => isOpen && !confirm.isOpen,
+    onMove: () => drawJump(),
+  });
+  const drawJump = () => {
+    jump.hidden = !scroller.hasNewsBelow();
+    jumpText.textContent = APP_TEXT.newMessages(conversation.getState().unreadCount);
+  };
+
+  const news = createNews({ businessName: settings.name, list, say: announcer.say });
+
+  /** While older messages load: the first message so far. */
+  let firstBefore: string | null = null;
+  let hasOlderFailed = false;
+  const drawOlder = ({ items, hasOlder, isLoadingOlder }: ConversationState) => {
+    const first = items[0]?.key ?? null;
+    if (isLoadingOlder && !firstBefore) {
+      hasOlderFailed = false;
+      announcer.say(APP_TEXT.loadingOlder);
+      firstBefore = first;
+    } else if (!isLoadingOlder && firstBefore) {
+      hasOlderFailed = hasOlder && first === firstBefore;
+      // Without any, another conversation is here by now
+      if (first) announcer.say(hasOlderFailed ? APP_TEXT.olderFailed : APP_TEXT.olderLoaded);
+      firstBefore = null;
+    }
+    older.hidden = !hasOlder;
+    older.textContent = isLoadingOlder ? APP_TEXT.loadingOlder : hasOlderFailed ? APP_TEXT.olderFailed : APP_TEXT.older;
+  };
+
+  /** The welcome is the first message: it shows when nothing older is missing above it. */
+  let isIntroShown = false;
+  const drawConversation = (state: ConversationState, status: Status | null) => {
+    const { phase, items, hasOlder } = state;
+    if (phase !== "loading") isIntroShown = !hasOlder;
+    welcome.hidden = !isIntroShown;
+    if (privacy) privacy.hidden = !isIntroShown;
+    starterGroup.hidden = phase !== "welcome" || !starters.length;
+    const isStarting = items.some(({ status }) => status === "sending");
+    for (const button of starters) button.setAttribute("aria-disabled", String(isStarting));
+    loading.hidden = phase !== "loading" || items.length > 0;
+    drawOlder(state);
+    list.update(items, phase !== "outdated");
+    typing.hidden = !state.businessTyping;
+    return { mustSee: notices.update(state, status) };
+  };
+
+  let stripText = "";
+  /** The Visitor was told, and hears when it is over. */
+  let isCutOff = false;
+  const drawStrip = ({ isOnline, connection }: ConversationState, status: Status | null) => {
+    const text = status === "offline" || status === "reconnecting" ? APP_TEXT[status] : "";
+    if (text !== stripText) {
+      stripText = strip.textContent = text;
+      strip.hidden = !text;
+      if (text) announcer.say(text);
+    }
+    if (text) isCutOff = true;
+    else if (isCutOff && isOnline && connection !== "connecting" && connection !== "reconnecting") {
+      isCutOff = false;
+      announcer.say(APP_TEXT.connected);
+    }
+  };
+
+  /** The first loader cannot take the chat away. It moves focus to its launcher, also from a field of the page. */
+  const closeOnly = () => {
+    if (!isOpen) return;
+    const isElsewhere = !activeElement();
+    const field = document.activeElement;
+    frame.requestClose();
+    if (isElsewhere && field instanceof HTMLElement) field.focus({ preventScroll: true });
+  };
+
+  let isDrawing = false;
+  const draw = () => {
+    isDrawing = false;
+    const state = conversation.getState();
+    if (state.phase === "hidden") {
+      conversation.destroy();
+      if (frame.remove) frame.remove();
+      else closeOnly();
+      return;
+    }
+    frame.setUnread?.(state.unreadCount);
+    if (!isOpen) return;
+
+    const focus = activeElement();
+    const status = statusOf(state);
+    scroller.update(state, () => drawConversation(state, status));
+    drawJump();
+    composer.update(state.isVerifying, status === "limited" ? state.limitedUntil : null);
+    drawStrip(state, status);
+    newChatItem.hidden = state.phase === "welcome" && !state.items.length;
+    soundItem.hidden = state.phase === "welcome";
+    if (!menu.hasItems()) menu.element.remove();
+    else if (!menu.element.isConnected) closeButton.before(menu.element);
+    news.update(state);
+    // The last older messages are here: they are what the Visitor went for
+    if (focus === older && older.hidden) view.focus({ preventScroll: true });
+    else if (focus && panel.contains(focus) && focus.closest("[hidden]")) focusHome();
+    else if (focus && !focus.isConnected) focusHome();
+  };
+  // Several changes often come at once
+  conversation.subscribe(() => {
+    if (!isDrawing) queueMicrotask(draw);
+    isDrawing = true;
+  });
+  drawSound();
+  strip.hidden = jump.hidden = true;
+  draw();
+
   /** Keeps Tab inside the chat while it covers the whole screen. */
   const keepFocus = (event: KeyboardEvent) => {
     const stops = [...panel.querySelectorAll<HTMLElement>("a[href], button, textarea, [tabindex='0']")].filter(
       (element) => element.tabIndex >= 0 && !element.matches(":disabled") && element.getClientRects().length > 0,
     );
     // Not the event's target: the menu may just have closed and moved focus to its button
-    const target = (panel.getRootNode() as ShadowRoot).activeElement;
+    const target = activeElement();
     const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
     if (target !== edge && target !== panel) return;
     if (target === panel && !event.shiftKey) return;
@@ -187,17 +374,32 @@ export const mountPanel = (frame: WebChatFrame, settings: WebChatSettings, actio
   return {
     open(takeFocus) {
       panel.hidden = false;
+      isOpen = true;
+      showPicture();
+      scroller.opened();
+      // Another tab may have switched it
+      drawSound();
+      if (conversation.getState().phase !== "welcome") sound.allow();
+      conversation.open();
+      draw();
       if (!takeFocus) return;
       // On a phone the message field would bring up the keyboard, over the welcome and the starters
       if (phone.matches || window.matchMedia("(pointer: coarse)").matches) panel.focus();
       else composer.focus();
     },
     hide() {
-      menu?.close();
+      menu.close();
+      confirm.close();
+      isOpen = false;
+      // Loading older messages ends here, and that is no failure
+      firstBefore = null;
       panel.hidden = true;
+      conversation.minimise();
     },
+    reattached: () => scroller.restore(),
+    unmount: () => conversation.destroy(),
     handleKey(event) {
-      if (menu?.handleKey(event) || composer.handleKey(event)) return;
+      if (confirm.handleKey(event) || menu.handleKey(event) || composer.handleKey(event)) return;
       if (event.key === "Escape" && !isComposing(event)) {
         event.preventDefault();
         frame.requestClose();

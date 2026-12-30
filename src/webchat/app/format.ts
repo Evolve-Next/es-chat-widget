@@ -8,11 +8,12 @@ const SAFE_PROTOCOLS = ["http:", "https:", "mailto:", "tel:"];
 const isWord = (char: string | undefined) => char !== undefined && /[\p{L}\p{N}]/u.test(char);
 const isSpace = (char: string | undefined) => char === undefined || /\s/.test(char);
 
-const link = (address: string): Node | null => {
+/** A link in a new tab; null when `address` is none that is safe to open. */
+export const link = (address: string, text = address): Node | null => {
   try {
     const url = new URL(address);
     if (!SAFE_PROTOCOLS.includes(url.protocol)) return null;
-    return h("a", { attrs: { href: url.href, target: "_blank", rel: "noopener noreferrer" }, text: address });
+    return h("a", { attrs: { href: url.href, target: "_blank", rel: "noopener noreferrer" }, text });
   } catch {
     return null;
   }

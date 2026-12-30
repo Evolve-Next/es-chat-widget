@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
-import { chat, earlyEmbed, embedCode, HOSTILE_CSS, html, openDocument, SITE, visit } from "./harness.ts";
+import { chat, earlyEmbed, embedCode, HOSTILE_CSS, html, openDocument, SITE, startChat, visit } from "./harness.ts";
 
 const expectWorkingChat = async (page: Page) => {
   const { host, launcher, dialog } = chat(page);
@@ -426,6 +426,50 @@ test("gives way to a page that keeps removing it", async ({ page }) => {
   await expect.poll(() => console).toContain("[Web chat] Hidden: the page keeps removing the chat.");
   await expect(chat(page).host).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("a page that took the chat out for good: no presence, no polling behind its back", async ({ page }) => {
+  await page.clock.install();
+  const { network } = await visit(page);
+  const { api } = network;
+  await startChat(page, network);
+  for (let index = 0; index < 8; index++) {
+    await page.evaluate(() => document.querySelector("es-webchat")?.remove());
+    await page.waitForTimeout(50);
+  }
+  await expect(page.locator("es-webchat")).toHaveCount(0);
+  await page.waitForTimeout(300);
+  const beats = api.lead.heartbeats.length;
+  const requests = api.requests.length;
+  await page.clock.runFor(95_000);
+  await page.waitForTimeout(300);
+  expect({ sockets: api.lead.sockets.size, beats: api.lead.heartbeats.length - beats }).toEqual({
+    sockets: 0,
+    beats: 0,
+  });
+  expect(api.requests).toHaveLength(requests);
+});
+
+test("a page that takes the chat out for good while app.js loads: it does not start", async ({ page }) => {
+  const { network } = await visit(page);
+  const { launcher } = chat(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/webchat\/v1\/app\.js/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await launcher.click();
+  for (let index = 0; index < 8; index++) {
+    await page.evaluate(() => document.querySelector("es-webchat")?.remove());
+    await page.waitForTimeout(50);
+  }
+  await expect(page.locator("es-webchat")).toHaveCount(0);
+  const loaded = page.waitForResponse(/\/webchat\/v1\/app\.js/);
+  release();
+  await loaded;
+  await page.waitForTimeout(500);
+  expect(network.api.requests).toEqual([]);
 });
 
 test("gives way to a page that removes only the chat, however slowly", async ({ page }) => {

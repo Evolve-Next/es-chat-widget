@@ -38,7 +38,8 @@ Dev pages (with `npm run dev` running):
 - `/` playground: switch config source, override any field, toggle nudge, open/close.
 - `/embed.html` loads the **built** `dist/es.chat.min.js` exactly like a customer page, against the dev server's mock
   API (`?fixture=left`, `?min=0`, `?nudge=3`).
-- `/webchat.html` runs Web chat from source with any sample settings (`?settings=full`); `?built=1` uses the built
+- `/webchat.html` runs Web chat from source with any sample settings (`?settings=full`), against the API in memory of the
+  tests, which answers each message; `?built=1` uses the built
   files, `?rtl=1` a right-to-left page, `?whatsapp=1` puts the WhatsApp widget beside it.
 - `/compare.html` puts the pre-Vite widget (`reference/v0`) next to the new build for the same token.
 
@@ -145,13 +146,13 @@ element in JavaScript. Not tried in a real container yet:
 src/webchat/
   contract/           the ONLY place that knows the API's paths, headers, envelope and field names
   loader/             → chat.js: embed tag, settings source and retries, host element, keeping it on the page, launcher, place beside the widget
-  app/                → app.js: panel, menu, composer, text formatting, phone keyboard
+  app/                → app.js: panel, messages, notices, composer, menu, scrolling, sound, phone keyboard
   conversation/       the conversation engine, without a screen: identity, sending, tabs, history, live delivery
   media/              files and voice notes, without a screen: uploads, recorder, files as blob: addresses
   actions/            answers to prompts, reactions, calendar, location and links, without a screen
   app-interface.ts    what the two files know about each other
   settings.ts         settings as the chat uses them, and their defaults
-  dev/                script of /webchat.html (never shipped)
+  dev/                script of /webchat.html, and a conversation that stands still for Storybook and tests (never shipped)
 ```
 
 - **Contract**: `contract/webchat/v1/` is an unedited copy from easysocial-api ([SOURCE.md](../contract/webchat/SOURCE.md)):
@@ -161,10 +162,17 @@ src/webchat/
 - **Order of events**: the loader asks for the settings (404, 403 and other 4xx: hidden at once; network errors, 408, 429
   and 5xx: five quiet retries, then hidden; hidden at once if the server asks to wait longer than five minutes), draws the launcher, and imports `app.js` on the first click. The app gets
   the settings exactly as the API sent them and reads them with its own contract code.
-- **Sending**: `mountPanel` takes `ChatActions`. Until the conversation API is connected every text is refused, and the
-  chat shows the unavailable state and keeps the draft.
+- **A Visitor who comes back**: the loader looks whether `localStorage` has a key of Web chat (`hasStoredChat`). Only then
+  it imports `app.js` at once, so that the launcher shows the unread count. The loader never writes storage.
+- **The screen** (`app/panel.ts`) draws a `ConversationState` and calls the actions of `Conversation`; it keeps no state of
+  the conversation itself. Changes that come together are drawn once. `content.ts` is the only place that turns a message
+  into elements: one entry of `RENDERERS` per type. `scroller.ts` decides what is in view and calls `markViewed`.
+- **Speaking up**: only `announcer.ts` is a live region of the open chat. The message list is not one, or a screen reader
+  would read out the history. `news.ts` says each new message once. While minimised the loader's status line says the count.
+- **Loader and app of two releases** (`app-interface.ts`): what was added after the first release is optional on both sides.
+  `tests/browser/versions.spec.ts` pairs each with the first one.
 - **Conversation engine**: `createConversation` (`conversation/index.ts`) gives a state to read, a subscription and what a
-  Visitor can do. It is not connected to the panel yet. Clock, randomness, storage, locks, page, network, socket and bot
+  Visitor can do. Clock, randomness, storage, locks, page, network, socket and bot
   check come in as `Ports`: `browserPorts` has the real ones. `Outbox` delivers sends, `Stream` keeps the order of
   messages and changes, `Live` keeps an open chat up to date, `Store` is what the tabs share, and a `Scope` ends
   everything that waits when a conversation or an open chat ends. A `message.*` event applies only right behind the one
@@ -189,6 +197,8 @@ src/webchat/
 - **A text that disappears from the storage** was finished by another tab, whose storage event says so, or the website
   cleared the storage: then the Visitor gets it back in `ended`. A tab renews its lease on the texts it sends, and takes
   over those of a tab that is gone.
+- **When a chat has ended** (`notices.ts`): the notice asks to start the next chat. Beside a chat that another tab has
+  started since, it offers to send the text there. An outdated version only shows the text, to copy.
 - **For files and voice notes**: `secret()` is the secret for their requests, and `reportFailure(failure, secret)` takes
   their refusals: one that means the conversation or Web chat is over ends it.
 - **Its tests** (`tests/unit/webchat/conversation/`) run tabs with a simulated clock, storage and network
@@ -197,8 +207,10 @@ src/webchat/
   runs random orders of events: on a quiet website and on one that clears and fills the storage: `WEBCHAT_SEED=<n>` repeats
   one, `WEBCHAT_SEEDS=<count>` runs more. `media/` has the same for files, with
   `tests/webchat/media-world.ts` (microphone, storage, `blob:` addresses) and `fake-files.ts` (the API's side).
-- **Nothing is stored** in the browser, and nothing but the settings, `app.js` and the business's picture is requested,
-  before the first message.
+- **Nothing is stored** in the browser before the first message. Until then a page asks for the settings only, and an open
+  chat for `app.js`, the business's picture, and GET /availability without a secret. `loading.spec.ts` guards it.
+- **Sound**: made with Web Audio, no file. `es-webchat-muted` in `localStorage` says that the Visitor switched it off; it
+  can only be there after a first message, and outlives a reset.
 - **Styles** are `loader.scss` and `app.scss`, inlined as text into the scripts. px only, logical properties for
   right-to-left. `PHONE_QUERY` in `viewport.ts` and `$phone` in `app.scss` must match.
 
@@ -206,5 +218,6 @@ src/webchat/
 
 `npm run build`, `npx playwright install chromium firefox` once, then `npm run test:browser`. `tests/browser/harness.ts`
 answers every request, so pages run as `https://shop.example.com` with the real CDN and API addresses and nothing touches
-the network. CI runs them in Chromium, Firefox and Playwright WebKit (`browser` job in `ci.yml`). Playwright WebKit is not
+the network. `network.ts` puts HTTP, Socket.IO and Turnstile in front of the API in memory; a test can cut the connection,
+lose an answer or share one network among tabs. CI runs them in Chromium, Firefox and Playwright WebKit (`browser` job in `ci.yml`). Playwright WebKit is not
 Safari: check Safari and a real phone keyboard by hand before a release.

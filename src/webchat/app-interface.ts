@@ -1,7 +1,8 @@
 /**
  * What the loader (`chat.js`) and the app (`app.js`) know about each other. Browsers cache both for an hour, so for a
- * while after a release one can meet the other's previous version: keep this small, and only add to it. A change that an
- * older counterpart cannot handle needs a `mountV2` next to `mountV1`.
+ * while after a release one can meet the other's previous version: keep this small, and only add to it. What was added
+ * later is optional, and each side does without it. A change that an older counterpart cannot handle needs a `mountV2`
+ * next to `mountV1`. `tests/browser/versions.spec.ts` pairs each side with the oldest other one.
  */
 export interface WebChatFrame {
   /**
@@ -15,6 +16,15 @@ export interface WebChatFrame {
   settings: unknown;
   /** Asks the loader to close the chat: the loader hides it and returns focus to the launcher. */
   requestClose(): void;
+
+  // Added with the conversation
+
+  /** Which API and which business. Without it the app reads the script tag itself. */
+  embed?: { widgetKey: string; apiBase: string };
+  /** How many messages the Visitor has not seen, for the launcher. */
+  setUnread?(count: number): void;
+  /** Web chat is not for this page any more: takes all of it away. */
+  remove?(): void;
 }
 
 export interface WebChatPanel {
@@ -23,6 +33,13 @@ export interface WebChatPanel {
   hide(): void;
   /** Every key event from inside the chat. The loader stops it from reaching the page, and hands it over here. */
   handleKey(event: KeyboardEvent): void;
+
+  // Added with the conversation
+
+  /** The page took the chat out and it was put back: scroll positions are lost. */
+  reattached?(): void;
+  /** The page has taken the chat out for good: ends every connection. Nothing is called after this. */
+  unmount?(): void;
 }
 
 export interface WebChatApp {

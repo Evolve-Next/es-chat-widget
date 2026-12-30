@@ -5,20 +5,13 @@ import { expect, test } from "@playwright/test";
 import { contrast } from "../../src/webchat/colour.ts";
 import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
 import type { PageOptions } from "./harness.ts";
-import { chat, embedCode, focused, html, SITE, visit } from "./harness.ts";
+import { chat, embedCode, findings, focused, html, newNetwork, SITE, visit } from "./harness.ts";
 
-/** What axe finds, and what it could not decide: a text whose contrast it cannot work out counts as unreadable. */
-const findings = async (page: Page) => {
-  const { violations, incomplete } = await new AxeBuilder({ page }).include("es-webchat").analyze();
-  // The open menu covers a part of the conversation, which is checked while the menu is closed
-  const isMenuOpen = await chat(page).menu.isVisible();
-  const undecided = incomplete.map(({ id, nodes }) => ({
-    id,
-    nodes: nodes.filter((node) => !(isMenuOpen && node.any[0]?.data?.messageKey === "bgOverlap")),
-  }));
-  return [...violations, ...undecided]
-    .filter(({ nodes }) => nodes.length > 0)
-    .map(({ id, nodes }) => [id, nodes.map((node) => node.html)] as const);
+/** The Visitor API of a business that takes no messages now. */
+const unavailableNow = () => {
+  const network = newNetwork();
+  network.api.business.isAvailable = false;
+  return network;
 };
 
 const refuse = async (page: Page) => {
@@ -52,7 +45,7 @@ test.describe("axe finds nothing", () => {
     for (const [look, options] of Object.entries(looks)) {
       test(`${state}, ${look}`, async ({ page }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
-        await visit(page, options);
+        await visit(page, { ...options, ...(state === "unavailable" ? { network: unavailableNow() } : {}) });
         await reach(page);
         expect(await findings(page)).toEqual([]);
       });
@@ -138,7 +131,7 @@ for (const primary_color of ["#2563EB", "#FDE047", "#767676"]) {
 }
 
 test("everything works by keyboard alone", async ({ page }) => {
-  await visit(page);
+  const { network } = await visit(page);
   const { launcher, dialog, field, menuButton, menu, unavailable, starters } = chat(page);
   await expect(launcher).toBeVisible();
   await expect(launcher).toHaveAttribute("aria-expanded", "false");
@@ -185,6 +178,7 @@ test("everything works by keyboard alone", async ({ page }) => {
   await expect(menuButton).toBeFocused();
   await expect(dialog).toBeVisible();
 
+  network.api.business.isAvailable = false;
   await starters.first().focus();
   await page.keyboard.press("Space");
   await expect(unavailable).toBeVisible();
@@ -238,7 +232,7 @@ test("has the names, roles and description a screen reader needs", async ({ page
 });
 
 test("a refused message stays a draft, and the notice offers WhatsApp", async ({ page }) => {
-  await visit(page);
+  await visit(page, { network: unavailableNow() });
   await refuse(page);
   const { field, host } = chat(page);
   await expect(field).toHaveValue("Do you ship to Goa?");
@@ -312,8 +306,8 @@ test("does not take focus from a field the Visitor went on to while app.js was l
 });
 
 test("Enter that confirms an input method in Safari does not send", async ({ page }) => {
-  await visit(page);
-  const { launcher, field, unavailable } = chat(page);
+  const { network } = await visit(page);
+  const { launcher, field, message } = chat(page);
   await launcher.click();
   await field.fill("こんにちは");
   // Safari ends the composition first, then fires this keydown: isComposing is false, keyCode is 229 (WebKit bug 165004)
@@ -323,7 +317,9 @@ test("Enter that confirms an input method in Safari does not send", async ({ pag
     ),
   );
   await page.waitForTimeout(300);
-  await expect(unavailable).toHaveCount(0);
+  await expect(message).toHaveCount(0);
+  await expect(field).toHaveValue("こんにちは");
+  expect(network.api.leads).toEqual([]);
 });
 
 test("Escape that cancels an input method in Safari does not close the chat", async ({ page }) => {

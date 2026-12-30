@@ -15,7 +15,8 @@ page down, and must not break one, also when our API is down.
   last build step puts `dist/` and `dist-webchat/` together in `hosting/`, which is what Firebase publishes. The path
   never matches `es.chat`, by which the WhatsApp script finds itself.
 - **Two files.** `chat.js`, the loader, is what every page pays for: it reads the settings and draws the launcher.
-  `app.js`, the chat, is imported when a Visitor opens it. Both names are fixed, because a deploy removes files that are
+  `app.js`, the chat, is imported when a Visitor opens it, or at once in a
+  browser that holds a conversation, for the unread count. Both names are fixed, because a deploy removes files that are
   not in it and a cached loader would then ask for a chunk that is gone. The loader asks for `app.js?v=<hash>`.
 - **One small interface between them** (`app-interface.ts`), because browsers cache each file for an hour and can pair two
   releases. `app.js` is an ES module, so handing over needs no global. The only global is `ESWebChat`, the guard against

@@ -20,6 +20,7 @@ if (has("built")) embed("/dist-webchat/webchat/v1/chat.js", { widgetKey: setting
 else {
   void startWebChat({
     widgetKey: settings,
+    apiBase: location.origin,
     source: fixtureSettingsSource(wireFixtures),
     loadApp: () => import("../app"),
   });

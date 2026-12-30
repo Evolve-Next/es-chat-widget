@@ -5,12 +5,15 @@ import { APP_TEXT } from "../strings";
 export interface Menu {
   /** The button and its menu. */
   element: HTMLElement;
+  button: HTMLElement;
+  /** Whether there is anything in it: an item can be `hidden`. */
+  hasItems(): boolean;
   close(): void;
   /** @returns true when the menu used the key */
   handleKey(event: KeyboardEvent): boolean;
 }
 
-/** The header's menu: a button that opens a list of links, by mouse or by keyboard (ARIA menu button pattern). */
+/** The header's menu: a button that opens a list of links and actions, by mouse or by keyboard (ARIA menu button pattern). */
 export const createMenu = (items: HTMLElement[]): Menu => {
   const list = h("div", { className: "menu", attrs: { id: "menu", role: "menu", "aria-label": APP_TEXT.menu } }, items);
   list.hidden = true;
@@ -28,8 +31,9 @@ export const createMenu = (items: HTMLElement[]): Menu => {
     },
     [icon(MENU_PATH, "0 0 24 24", "currentColor")],
   );
+  const visible = () => items.filter((item) => !item.hidden);
   for (const item of items) {
-    item.setAttribute("role", "menuitem");
+    if (!item.role) item.setAttribute("role", "menuitem");
     item.tabIndex = -1;
   }
 
@@ -37,16 +41,26 @@ export const createMenu = (items: HTMLElement[]): Menu => {
     list.hidden = !open;
     button.setAttribute("aria-expanded", String(open));
   };
-  const focusItem = (index: number) => items[(index + items.length) % items.length]?.focus();
+  const focusItem = (index: number) => {
+    const shown = visible();
+    shown[(index + shown.length) % shown.length]?.focus();
+  };
 
   button.addEventListener("click", () => {
     set(list.hidden === true);
     if (!list.hidden) focusItem(0);
   });
-  list.addEventListener("click", () => set(false));
+  list.addEventListener("click", () => {
+    // Unless the item has moved focus on, to its question
+    const hasFocus = list.contains((list.getRootNode() as ShadowRoot).activeElement);
+    set(false);
+    if (hasFocus) button.focus();
+  });
 
   return {
     element: h("div", { className: "menu-anchor" }, [button, list]),
+    button,
+    hasItems: () => visible().length > 0,
     close: () => set(false),
     handleKey(event) {
       const target = event.composedPath()[0];
@@ -57,7 +71,7 @@ export const createMenu = (items: HTMLElement[]): Menu => {
         focusItem(event.key === "ArrowDown" ? 0 : -1);
         return true;
       }
-      const current = items.indexOf(target as HTMLElement);
+      const current = visible().indexOf(target as HTMLElement);
       const next = {
         ArrowDown: current + 1,
         // From the button itself (-1), up goes to the last item
@@ -79,7 +93,7 @@ export const createMenu = (items: HTMLElement[]): Menu => {
       if (event.key === " " && current >= 0) {
         // Links only react to Enter
         event.preventDefault();
-        items[current]?.click();
+        visible()[current]?.click();
         return true;
       }
       if (event.key === "Tab") {

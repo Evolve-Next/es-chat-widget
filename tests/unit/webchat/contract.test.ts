@@ -4,7 +4,7 @@ import errors from "../../../contract/webchat/v1/fixtures/visitor/errors.json";
 import oldApi from "../../../contract/webchat/v1/fixtures/visitor/old_api.json";
 import examples from "../../../contract/webchat/v1/fixtures/visitor/settings.json";
 import limits from "../../../contract/webchat/v1/limits.json";
-import { readResponse, readSettings, settingsRequest } from "../../../src/webchat/contract";
+import { readLauncher, readResponse, readSettings, settingsRequest } from "../../../src/webchat/contract";
 import { DEFAULT_SETTINGS } from "../../../src/webchat/settings";
 
 describe("settingsRequest", () => {
@@ -81,6 +81,13 @@ describe("readResponse", () => {
       retryAfterMs: 12_000,
       reason: "429 MESSAGE_RATE_LIMITED",
     });
+  });
+});
+
+describe("readLauncher", () => {
+  it.each(Object.entries(examples))("reads the same as readSettings from the pinned example %s", (_, { payload }) => {
+    const { name, primaryColor, side } = readSettings(payload)!;
+    expect(readLauncher(payload)).toEqual({ name, primaryColor, side });
   });
 });
 
