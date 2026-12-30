@@ -185,8 +185,9 @@ export const mountPanel = (frame: WebChatFrame, settings: WebChatSettings, actio
   };
 
   return {
-    open() {
+    open(takeFocus) {
       panel.hidden = false;
+      if (!takeFocus) return;
       // On a phone the message field would bring up the keyboard, over the welcome and the starters
       if (phone.matches || window.matchMedia("(pointer: coarse)").matches) panel.focus();
       else composer.focus();

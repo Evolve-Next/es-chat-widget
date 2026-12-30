@@ -18,8 +18,8 @@ export interface WebChatFrame {
 }
 
 export interface WebChatPanel {
-  /** Shows the chat and moves focus into it. */
-  open(): void;
+  /** Shows the chat. Moves focus into it if `takeFocus`: not when the Visitor has gone on to another field meanwhile. */
+  open(takeFocus: boolean): void;
   hide(): void;
   /** Every key event from inside the chat. The loader stops it from reaching the page, and hands it over here. */
   handleKey(event: KeyboardEvent): void;

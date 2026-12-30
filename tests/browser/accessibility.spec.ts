@@ -296,3 +296,17 @@ test("keeps its outlines in forced colours", async ({ page, browserName }) => {
     expect(await part.evaluate(hasVisibleBorder)).toBe(true);
   }
 });
+
+test("does not take focus from a field the Visitor went on to while app.js was loading", async ({ page }) => {
+  await visit(page);
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/app\.js/, async (route) => (await gate, route.fallback()));
+  await chat(page).launcher.click();
+  await page.locator("#search").click();
+  await page.keyboard.type("lam");
+  release();
+  await expect(chat(page).dialog).toBeVisible();
+  await page.keyboard.type("ps");
+  await expect(page.locator("#search")).toHaveValue("lamps");
+});

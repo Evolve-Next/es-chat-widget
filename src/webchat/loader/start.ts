@@ -27,6 +27,13 @@ const whenBodyReady = (doc: Document) =>
     ? Promise.resolve()
     : new Promise<void>((resolve) => doc.addEventListener("DOMContentLoaded", () => resolve(), { once: true }));
 
+/** Whether the Visitor is still where they opened the chat, and not in another field of the page or the chat. */
+const hasFreeFocus = (host: HTMLElement, launcher: HTMLElement) => {
+  const active = document.activeElement;
+  if (active === host) return host.shadowRoot?.activeElement === launcher;
+  return !active || active === document.body || active === document.documentElement;
+};
+
 /**
  * Loads the public settings and, if Web chat is enabled, draws the launcher. Otherwise the page stays as it is.
  *
@@ -97,13 +104,14 @@ export const startWebChat = async ({ widgetKey, source, loadApp }: StartOptions)
   };
 
   const show = (app: WebChatPanel) => {
+    const takeFocus = hasFreeFocus(host.element, launcher);
     isOpen = true;
     launcher.hidden = true;
     launcher.setAttribute("aria-expanded", "true");
     // Read each time: some sites switch language, and direction, without a page load
     readDirection();
     place();
-    if (isOpen) app.open();
+    if (isOpen) app.open(takeFocus);
   };
 
   const mountApp = async () => {
