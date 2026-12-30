@@ -50,6 +50,14 @@ After an edit, set `version` in `manifest.json` and `openapi.json`, and the SHA-
 
 ## Changelog
 
+**1.9.0** only adds:
+
+- `CHAT_UNAVAILABLE` for POST /uploads and its `complete`: the team blocked the Lead. The Visitor never learns the reason.
+- Limits `image_jpeg_scans`, `image_pixels`, `image_side`.
+- Text: how a Visitor socket ends and when to connect again; starters differ without regard to upper and lower case; the upload address of an API in development.
+
+**1.8.0** only adds: the ID of a message row (`TeamMessageRow`, `message-event`, the answer of a send) can also be text, as every channel sends it. Compare IDs as text.
+
 **1.7.0** only adds:
 
 - Segment condition `platform` (`SegmentPlatformCondition`). `web_chat_excluded_count` is inside `payload`.
