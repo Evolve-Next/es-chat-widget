@@ -162,19 +162,24 @@ for (const [name, isMinimised] of [
     await search.focus();
     const count = api.requests.length;
     api.business.enabled = false;
-    if (!isMinimised) network.breakSockets();
-    // Minimised it asks for the unread count when somebody looks at the page, at most every five seconds
-    await expect
-      .poll(
-        async () => {
-          await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-          // Open, the refused socket can be the first to say it, and then nothing is asked any more
-          if (!isMinimised && !(await dialog.isVisible())) return true;
-          return api.requests.slice(count).some(({ status }) => status === 403);
-        },
-        { timeout: 15_000 },
-      )
-      .toBe(true);
+    if (isMinimised) {
+      // It asks for the unread count when somebody looks at the page, at most every five seconds
+      await expect
+        .poll(
+          async () => {
+            await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+            return api.requests.slice(count).some(({ status }) => status === 403);
+          },
+          { timeout: 15_000 },
+        )
+        .toBe(true);
+    } else {
+      // The next connection is refused
+      network.breakSockets();
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { state: { closed: number } }).state.closed))
+        .toBe(1);
+    }
     await page.waitForTimeout(300);
     await expect(dialog).toBeHidden();
     await expect(search).toBeFocused();

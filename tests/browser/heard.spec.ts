@@ -97,6 +97,8 @@ test("that earlier messages could not be loaded, which also shows, and the next 
   await page.waitForTimeout(700);
   expect(await host.locator(".conversation").innerText()).not.toBe(before);
   expect(await heard(page)).toContain("Earlier messages could not be loaded. Try again");
-  await host.getByRole("button", { name: "Earlier messages could not be loaded. Try again" }).click();
+  // Without scrolling there, which would load them by itself
+  const again = host.getByRole("button", { name: "Earlier messages could not be loaded. Try again" });
+  await again.evaluate((button: HTMLElement) => button.click());
   await expect(received).toHaveCount(40);
 });
