@@ -60,6 +60,7 @@
     "test:watch": "vitest",
     "test:dist": "npm run build && vitest run --project dist",
     "test:browser": "playwright test",
+    "evidence:webchat": "node tests/browser/evidence.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",

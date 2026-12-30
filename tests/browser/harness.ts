@@ -61,7 +61,7 @@ export const visit = async (page: Page, options: PageOptions = {}): Promise<Visi
   page.on("console", (message) => visited.console.push(message.text()));
 
   const whatsappTag = options.whatsapp
-    ? `<script src="${cdn}/es.chat.min.js?t=${options.whatsapp === "left" ? "left" : "default"}"${options.whatsappNudge ? ' data-nudge="0"' : ""}></script>`
+    ? `<script src="${cdn}/es.chat.min.js?t=${options.whatsapp === "left" ? "left" : "default"}"${options.whatsappNudge ? ' data-nudge="0" data-nudge-text="Hey there! Need assistance?"' : ""}></script>`
     : "";
   const tags = [whatsappTag, embedCode(cdn).repeat(embeds)];
   if (options.whatsappFirst === false) tags.reverse();
