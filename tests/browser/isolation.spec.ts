@@ -1,0 +1,120 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
+import { chat, HOSTILE_CSS, visit } from "./harness.ts";
+
+/** Place, size and every computed style of every element in the chat. */
+const rendering = (page: Page) =>
+  page.evaluate(async () => {
+    const root = document.querySelector("es-webchat")!.shadowRoot!;
+    await Promise.all(root.getAnimations().map((animation) => animation.finished));
+    return [...root.querySelectorAll("*")].map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return {
+        element: `${element.tagName}.${element.getAttribute("class")}`,
+        box: [x, y, width, height].map(Math.round),
+        style: Object.fromEntries([...style].map((name) => [name, style.getPropertyValue(name)])),
+      };
+    });
+  });
+
+test("a page with hostile styles changes nothing about the chat", async ({ page, browser }) => {
+  const clean = await browser.newPage();
+  // Same scrollbar on both, so that the same place is the same number
+  const css = "html{overflow-y:scroll}";
+  // Direction is the one thing the chat takes over from the page, and the hostile page sets it to rtl
+  await visit(clean, { settings: "formatted", html: { css: `${css}body{direction:rtl}` } });
+  await visit(page, { settings: "formatted", html: { css: css + HOSTILE_CSS } });
+
+  for (const each of [clean, page]) await expect(chat(each).launcher).toBeVisible();
+  expect(await rendering(page)).toEqual(await rendering(clean));
+
+  for (const each of [clean, page]) {
+    await chat(each).launcher.click();
+    await expect(chat(each).dialog).toBeVisible();
+    await each.mouse.move(0, 0);
+  }
+  expect(await rendering(page)).toEqual(await rendering(clean));
+  await clean.close();
+});
+
+test("the chat changes nothing about the page", async ({ page }) => {
+  const state = () =>
+    page.evaluate(() => ({
+      styles: [...document.querySelectorAll("header, header *, main, main *, body, html")].map((element) => {
+        const style = getComputedStyle(element);
+        return [...style].map((name) => `${name}:${style.getPropertyValue(name)}`).join(";");
+      }),
+      sheets: document.styleSheets.length + document.adoptedStyleSheets.length,
+      html: document.body.outerHTML,
+      attributes: [...document.documentElement.attributes].map((attribute) => attribute.name),
+      height: document.documentElement.scrollHeight,
+      width: document.documentElement.scrollWidth,
+      globals: Object.keys(window).filter((name) => /chat|easy/i.test(name)),
+    }));
+  await visit(page, { embeds: 0 });
+  const before = await state();
+  await page.evaluate(() => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.easysocial.in/webchat/v1/chat.js";
+    script.dataset.widgetKey = "wc_test";
+    document.head.append(script);
+  });
+  await chat(page).launcher.click();
+  await expect(chat(page).dialog).toBeVisible();
+  expect(await state()).toEqual({ ...before, globals: ["ESWebChat"] });
+});
+
+test("typing in the chat does not set off the page's shortcuts", async ({ page }) => {
+  await visit(page, {
+    html: {
+      head: `<script>
+        window.heard = [];
+        for (const type of ["keydown", "keypress", "keyup", "input", "beforeinput", "paste", "focusin"]) {
+          document.addEventListener(type, (e) => heard.push("document " + type));
+          window.addEventListener(type, (e) => heard.push("window " + type));
+        }
+        for (const type of ["keydown", "keypress", "keyup"]) {
+          document.addEventListener(type, (e) => { heard.push("capture " + type); e.preventDefault(); }, true);
+        }
+        document.addEventListener("keydown", (e) => { if (e.key === "/") document.getElementById("search").focus(); }, true);
+      </script>`,
+    },
+  });
+  const { launcher, field, dialog, menuButton } = chat(page);
+  await launcher.click();
+  await expect(field).toBeFocused();
+  await page.evaluate(() => ((window as unknown as { heard: string[] }).heard.length = 0));
+  await page.keyboard.type("Price / size?");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("k");
+  await expect(field).toHaveValue("Price / size?\nk");
+  await menuButton.click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+  // Escape gives focus back to the launcher while the key is still down: its keyup belongs to the page again
+  expect(heard.filter((entry) => !entry.endsWith("keyup") && !entry.endsWith("focusin"))).toEqual([]);
+
+  await page.locator("#search").focus();
+  await page.keyboard.press("a");
+  expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toContain("capture keydown");
+});
+
+test("HTML in business text shows as text", async ({ page }) => {
+  let dialogs = 0;
+  page.on("dialog", (dialog) => {
+    dialogs++;
+    return dialog.dismiss();
+  });
+  await visit(page, { settings: "html-in-text" });
+  const { launcher, dialog, host } = chat(page);
+  await launcher.click();
+  await expect(dialog.getByRole("heading")).toHaveText("<b>Bold & Co</b>");
+  await expect(host.locator(".bubble")).toHaveText(/<img src=x onerror="alert\(1\)"> <script>/);
+  await expect(host.locator(".bubble a")).toHaveCount(0);
+  expect(dialogs).toBe(0);
+});

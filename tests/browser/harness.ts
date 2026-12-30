@@ -1,0 +1,173 @@
+import { readFileSync } from "node:fs";
+import type { Locator, Page, Route } from "@playwright/test";
+import { expect } from "@playwright/test";
+
+import { fixtures as whatsappFixtures } from "../../src/dev/fixtures.ts";
+import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
+
+export const SITE = "https://shop.example.com/";
+export const CDN = { easysocial: "https://cdn.easysocial.in", msgmaker: "https://cdn.msgmaker.in" };
+export const API = "https://api.easysocial.in";
+const SETTINGS_URL = `${API}/api/v1/webchat/settings`;
+
+const hosting = new URL("../../hosting/", import.meta.url);
+
+/** A small but real-looking shop page, with something to click, type in and scroll. */
+const ARTICLE = `
+  <header><a href="#main">Acme Store</a> <label>Search <input id="search" type="search"></label></header>
+  <main id="main"><h1>Handmade lamps</h1>
+  ${"<p>Every lamp is turned, wired and tested in our workshop. Delivery takes three to five days, and returns are free.</p>".repeat(14)}
+  <p><button id="buy" type="button">Add to cart</button></p></main>`;
+
+const BASE_CSS = `body{font:16px/1.6 Georgia,serif;margin:0;color:#222;background:#faf7f2}
+  header{display:flex;gap:24px;align-items:center;padding:16px 32px;border-bottom:1px solid #ddd}
+  main{max-width:640px;padding:16px 32px}`;
+
+export interface PageOptions {
+  /** Which GET /settings payload the API returns, or how it answers instead. */
+  settings?: keyof typeof wireFixtures | Record<string, unknown>;
+  api?: (route: Route, call: number) => Promise<unknown>;
+  cdn?: string;
+  /** Put the WhatsApp widget on the page too, in this corner. */
+  whatsapp?: "left" | "right";
+  whatsappNudge?: boolean;
+  /** Which script tag comes first. */
+  whatsappFirst?: boolean;
+  html?: { attributes?: string; css?: string; head?: string; body?: string };
+  /** Content-Security-Policy of the customer's page. */
+  csp?: string;
+  /** Script tags for Web chat; one by default. */
+  embeds?: number;
+  /** Status of app.js by request number, to make it fail. */
+  appStatus?: (call: number) => number;
+}
+
+export interface Visit {
+  /** Every request the page made, except the page itself. */
+  requests: string[];
+  /** Uncaught errors and unhandled rejections on the page. */
+  errors: string[];
+  console: string[];
+}
+
+export const embedCode = (cdn = CDN.easysocial) =>
+  `<script src="${cdn}/webchat/v1/chat.js" data-widget-key="wc_test" async></script>`;
+
+/** Opens the customer's page. Everything it asks for is answered here; a request nobody expects is recorded and fails. */
+export const visit = async (page: Page, options: PageOptions = {}): Promise<Visit> => {
+  const { settings = "default", cdn = CDN.easysocial, html = {}, embeds = 1 } = options;
+  const visited: Visit = { requests: [], errors: [], console: [] };
+  page.on("pageerror", (error) => visited.errors.push(String(error)));
+  page.on("console", (message) => visited.console.push(message.text()));
+
+  const whatsappTag = options.whatsapp
+    ? `<script src="${cdn}/es.chat.min.js?t=${options.whatsapp === "left" ? "left" : "default"}"${options.whatsappNudge ? ' data-nudge="0"' : ""}></script>`
+    : "";
+  const tags = [whatsappTag, embedCode(cdn).repeat(embeds)];
+  if (options.whatsappFirst === false) tags.reverse();
+  const document = `<!doctype html><html lang="en" ${html.attributes ?? ""}><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1"><title>Acme Store</title><link rel="icon" href="data:,">
+    <style>${BASE_CSS}${html.css ?? ""}</style>${html.head ?? ""}</head><body>${html.body ?? ARTICLE}${tags.join("\n")}</body></html>`;
+
+  let apiCalls = 0;
+  let appCalls = 0;
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.href === SITE) {
+      const headers: Record<string, string> = { "content-type": "text/html; charset=utf-8" };
+      if (options.csp) headers["content-security-policy"] = options.csp;
+      return route.fulfill({ headers, body: document });
+    }
+    if (url.protocol === "data:") return route.fallback();
+    const cors = {
+      "access-control-allow-origin": "*",
+      "access-control-allow-headers": "X-Widget-Key",
+    };
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    visited.requests.push(url.href);
+
+    if (Object.values(CDN).includes(url.origin)) {
+      const isApp = url.pathname.endsWith("/app.js");
+      const status = isApp ? (options.appStatus?.(++appCalls) ?? 200) : 200;
+      if (status !== 200) return route.fulfill({ status, headers: cors, body: "" });
+      const type = url.pathname.endsWith(".css") ? "text/css" : "text/javascript";
+      return route.fulfill({
+        headers: { ...cors, "content-type": `${type}; charset=utf-8` },
+        body: readFileSync(new URL(url.pathname.slice(1), hosting)),
+      });
+    }
+    if (url.href === SETTINGS_URL) {
+      if (options.api) return options.api(route, ++apiCalls);
+      const payload = typeof settings === "string" ? wireFixtures[settings] : settings;
+      return route.fulfill({ headers: cors, json: { status: 200, success: true, message: "success", payload } });
+    }
+    if (url.origin === API && url.pathname === "/api/v1/whatsapp-widget/data") {
+      const payload = { ...whatsappFixtures[options.whatsapp === "left" ? "left" : "default"], businessLogo: null };
+      return route.fulfill({ headers: cors, json: { status: 200, success: true, message: "success", payload } });
+    }
+    if (url.hostname === "fonts.googleapis.com") return route.fulfill({ contentType: "text/css", body: "" });
+    if (url.hostname === "cdn.example.com") {
+      return route.fulfill({
+        contentType: "image/svg+xml",
+        body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#0ea5e9"/><text x="40" y="54" font-size="42" text-anchor="middle" fill="#fff" font-family="sans-serif">A</text></svg>`,
+      });
+    }
+    return route.abort();
+  });
+
+  await page.goto(SITE);
+  return visited;
+};
+
+/** Finds parts of the chat by role, as a person or a screen reader would. */
+export const chat = (page: Page) => {
+  const host = page.locator("es-webchat");
+  return {
+    host,
+    launcher: host.getByRole("button", { name: /^Open chat/, includeHidden: false }),
+    dialog: host.getByRole("dialog"),
+    field: host.getByRole("textbox", { name: "Message" }),
+    send: host.getByRole("button", { name: "Send message" }),
+    menuButton: host.getByRole("button", { name: "Chat menu" }),
+    menu: host.getByRole("menu"),
+    close: host.getByRole("button", { name: "Close chat" }),
+    starters: host.getByRole("group", { name: "Suggested messages" }).getByRole("button"),
+    unavailable: host.locator(".unavailable"),
+    notice: host.getByRole("status"),
+  };
+};
+
+export type Chat = ReturnType<typeof chat>;
+
+/** Waits until `part` is at rest at exactly this place: the chat slides in when it opens. */
+export const expectBox = (part: Locator, box: { x: number; y: number; width: number; height: number }) =>
+  expect
+    .poll(async () => {
+      const now = await part.boundingBox();
+      return (
+        now && Object.fromEntries(Object.entries(now).map(([name, value]) => [name, Math.round(value * 100) / 100]))
+      );
+    })
+    .toEqual(box);
+
+/** Name of the focused element inside the chat, or null when focus is on the page. */
+export const focused = (page: Page) =>
+  page.evaluate(() => {
+    const element = document.querySelector("es-webchat")?.shadowRoot?.activeElement;
+    if (!element) return null;
+    return element.getAttribute("aria-label") ?? element.textContent ?? element.tagName;
+  });
+
+/** Page styles that try hard to hide or restyle everything. */
+export const HOSTILE_CSS = `
+  *, *::before, *::after { all: revert; box-sizing: content-box !important; font: italic 31px/3 fantasy !important;
+    color: lime !important; letter-spacing: 6px !important; word-spacing: 9px !important; text-transform: uppercase !important; border-radius: 0 !important;
+    transition: all 3s !important; animation: none !important; direction: rtl !important; }
+  html { font-size: 5px !important; }
+  body { filter: hue-rotate(90deg); transform: translateX(8px); overflow-x: hidden; }
+  html > :not(head, body), body > :not(header, main) { display: none !important; visibility: hidden !important; opacity: 0 !important;
+    position: static !important; z-index: -1 !important; width: 1px !important; transform: scale(0) !important; pointer-events: none !important; }
+  button, a, textarea, svg, img, h2, p, div { display: none !important; max-width: 3px !important; margin: 50px !important; }
+  main, main p, header { display: block !important; }
+`;

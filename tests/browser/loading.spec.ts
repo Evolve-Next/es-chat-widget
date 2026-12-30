@@ -1,0 +1,222 @@
+import type { Route } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
+import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
+import { API, CDN, chat, HOSTILE_CSS, SITE, visit } from "./harness.ts";
+
+const SETTINGS = `${API}/api/v1/webchat/settings`;
+const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "X-Widget-Key" };
+const envelope = (payload: unknown) => ({ status: 200, success: true, message: "success", payload });
+
+for (const [name, cdn] of Object.entries(CDN)) {
+  test(`loads from the ${name} host, and app.js only when the chat is opened`, async ({ page }) => {
+    const { requests, errors } = await visit(page, { cdn });
+    const { launcher, dialog } = chat(page);
+    await expect(launcher).toBeVisible();
+    expect(requests).toEqual([`${cdn}/webchat/v1/chat.js`, SETTINGS]);
+
+    await launcher.click();
+    await expect(dialog).toBeVisible();
+    expect(requests).toHaveLength(3);
+    expect(requests[2]).toMatch(new RegExp(`^${cdn}/webchat/v1/app\\.js\\?v=[0-9a-f]{10}$`));
+    expect(errors).toEqual([]);
+  });
+}
+
+test("sends the widget key as a header", async ({ page }) => {
+  const seen = page.waitForRequest((request) => request.url() === SETTINGS && request.method() === "GET");
+  await visit(page);
+  expect(await (await seen).headerValue("x-widget-key")).toBe("wc_test");
+});
+
+test("two script tags give one chat", async ({ page }) => {
+  const { requests } = await visit(page, { embeds: 2 });
+  await expect(chat(page).launcher).toHaveCount(1);
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("es-webchat")).toHaveCount(1);
+  expect(requests.filter((url) => url === SETTINGS)).toHaveLength(1);
+});
+
+test.describe("nothing is kept before the first message", () => {
+  test("opening, looking around and closing writes nothing and asks for nothing more", async ({ page, context }) => {
+    // Any use of these at all is recorded, not only what is left behind
+    await page.addInitScript(() => {
+      const touched: string[] = ((window as unknown as { touched: string[] }).touched = []);
+      for (const name of ["localStorage", "sessionStorage", "indexedDB", "caches", "cookieStore"] as const) {
+        const real = (window as unknown as Record<string, unknown>)[name];
+        Object.defineProperty(window, name, { configurable: true, get: () => (touched.push(name), real) });
+      }
+      const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
+      Object.defineProperty(document, "cookie", {
+        get: () => (touched.push("cookie"), cookie.get!.call(document) as string),
+        set: () => void touched.push("cookie write"),
+      });
+      for (const name of ["pushState", "replaceState"] as const) history[name] = () => void touched.push(name);
+      navigator.sendBeacon = () => (touched.push("beacon"), true);
+    });
+    const { requests, errors } = await visit(page);
+    const { launcher, dialog, starters, menuButton, menu, field, close } = chat(page);
+    await launcher.click();
+    await expect(starters).toHaveCount(4);
+    await menuButton.click();
+    await expect(menu).toBeVisible();
+    await field.fill("a draft that is not sent");
+    await close.click();
+    await expect(dialog).toBeHidden();
+    await launcher.click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(500);
+
+    expect(await page.evaluate(() => (window as unknown as { touched: string[] }).touched)).toEqual([]);
+    expect(await context.cookies()).toEqual([]);
+    expect((await context.storageState({ indexedDB: true })).origins).toEqual([]);
+    expect(requests.map((url) => url.replace(/\?.*/, ""))).toEqual([
+      `${CDN.easysocial}/webchat/v1/chat.js`,
+      SETTINGS,
+      `${CDN.easysocial}/webchat/v1/app.js`,
+    ]);
+    expect(errors).toEqual([]);
+  });
+
+  test("the business picture is the one other request, and waits until the chat is opened", async ({ page }) => {
+    const { requests } = await visit(page, { settings: "avatar" });
+    await expect(chat(page).launcher).toBeVisible();
+    expect(requests).toHaveLength(2);
+    await chat(page).launcher.click();
+    await expect.poll(() => requests.slice(3)).toEqual(["https://cdn.example.com/support.png"]);
+  });
+});
+
+test("works where storage is blocked", async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const name of ["localStorage", "sessionStorage", "indexedDB"]) {
+      Object.defineProperty(window, name, {
+        get() {
+          throw new DOMException("The operation is insecure.", "SecurityError");
+        },
+      });
+    }
+  });
+  const { errors } = await visit(page);
+  await chat(page).launcher.click();
+  await expect(chat(page).dialog).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("works under a policy that allows only the CDN and the API", async ({ page }) => {
+  await page.addInitScript(() => {
+    const blocked: string[] = ((window as unknown as { blocked: string[] }).blocked = []);
+    document.addEventListener("securitypolicyviolation", (event) =>
+      blocked.push(`${event.effectiveDirective} ${event.blockedURI}`),
+    );
+  });
+  const csp = `default-src 'none'; script-src ${CDN.easysocial}; connect-src ${API}; style-src 'self'; require-trusted-types-for 'script'`;
+  const { errors } = await visit(page, { csp, settings: "avatar" });
+  const { launcher, dialog, host } = chat(page);
+  await launcher.click();
+  await expect(dialog).toBeVisible();
+  // Styled, and the picture that the policy blocks gives way to the icon
+  expect((await dialog.boundingBox())!.width).toBe(380);
+  await expect(host.locator(".avatar img")).toHaveCount(0);
+  await expect(host.locator(".avatar svg")).toBeVisible();
+  expect(errors).toEqual([]);
+  // The one style is the page's own: the policy is on, and it stops nothing that the chat needs
+  const blocked = await page.evaluate(() => (window as unknown as { blocked: string[] }).blocked);
+  expect(blocked.filter((entry) => !entry.startsWith("img-src ")).length).toBeLessThanOrEqual(1);
+  expect(blocked).toContain("img-src https://cdn.example.com/support.png");
+  expect(blocked.filter((entry) => /^(script|connect|style-src-attr)/.test(entry))).toEqual([]);
+});
+
+test.describe("when the API does not say yes", () => {
+  const answers: Record<string, (route: Route) => Promise<unknown>> = {
+    "403": (route) => route.fulfill({ status: 403, headers: cors, json: { payload: { code: "ORIGIN_NOT_ALLOWED" } } }),
+    "404": (route) => route.fulfill({ status: 404, headers: cors, body: "Not found" }),
+    garbage: (route) => route.fulfill({ headers: cors, contentType: "text/html", body: "<html>captive portal" }),
+    "the wrong JSON": (route) => route.fulfill({ headers: cors, json: [1, 2, 3] }),
+    disabled: (route) => route.fulfill({ headers: cors, json: envelope(wireFixtures.disabled) }),
+  };
+  for (const [name, api] of Object.entries(answers)) {
+    test(`${name}: hides at once and leaves the page alone`, async ({ page }) => {
+      await page.clock.install();
+      const { requests, errors, console } = await visit(page, { api });
+      await expect.poll(() => console.filter((line) => line.startsWith("[Web chat] Hidden"))).toHaveLength(1);
+      await page.clock.runFor(60_000);
+      expect(requests.filter((url) => url === SETTINGS)).toHaveLength(1);
+      await expect(page.locator("es-webchat")).toHaveCount(0);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  for (const [name, api] of Object.entries({
+    down: (route: Route) => route.abort("connectionrefused"),
+    "answering 503": (route: Route) => route.fulfill({ status: 503, headers: cors, body: "" }),
+  })) {
+    test(`${name}: retries five times, then hides`, async ({ page }) => {
+      await page.clock.install();
+      const { requests, errors, console } = await visit(page, { api });
+      const calls = () => requests.filter((url) => url === SETTINGS).length;
+      for (const [index, seconds] of [1, 2, 4, 8, 16].entries()) {
+        await expect.poll(calls).toBe(index + 1);
+        await page.waitForTimeout(100);
+        await page.clock.runFor(seconds * 1250);
+      }
+      await expect.poll(calls).toBe(6);
+      await expect.poll(() => console.filter((line) => line.startsWith("[Web chat] Hidden"))).toHaveLength(1);
+      await expect(page.locator("es-webchat")).toHaveCount(0);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("down for a moment: appears once the API is back", async ({ page }) => {
+    const { errors } = await visit(page, {
+      api: (route, call) =>
+        call < 2
+          ? route.fulfill({ status: 502, headers: cors, body: "Bad gateway" })
+          : route.fulfill({ headers: cors, json: envelope(wireFixtures.default) }),
+    });
+    await expect(chat(page).launcher).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("slow: the page is ready and usable long before the chat", async ({ page }) => {
+    let answer = () => {};
+    const { errors } = await visit(page, {
+      api: async (route) => {
+        await new Promise<void>((resolve) => (answer = resolve));
+        await route.fulfill({ headers: cors, json: envelope(wireFixtures.default) });
+      },
+    });
+    // visit() has waited for the page's load event
+    await page.getByRole("button", { name: "Add to cart" }).click();
+    await expect(page.locator("es-webchat")).toHaveCount(0);
+    answer();
+    await expect(chat(page).launcher).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});
+
+test("says so when app.js cannot be loaded, and works on the next try", async ({ page }) => {
+  const { errors } = await visit(page, { appStatus: (call) => (call === 1 ? 503 : 200) });
+  const { launcher, dialog, notice } = chat(page);
+  await launcher.click();
+  await expect(notice).toHaveText("The chat could not be opened. Please try again.");
+  await expect(launcher).toBeEnabled();
+  await launcher.click();
+  await expect(dialog).toBeVisible();
+  await expect(notice).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("survives a site that swaps its body, as some frameworks do between pages", async ({ page }) => {
+  await visit(page, { html: { css: HOSTILE_CSS } });
+  await expect(chat(page).launcher).toBeVisible();
+  await page.evaluate(() => {
+    const next = document.createElement("body");
+    next.textContent = "Next page";
+    document.body.replaceWith(next);
+  });
+  await chat(page).launcher.click();
+  await expect(chat(page).dialog).toBeVisible();
+  expect(page.url()).toBe(SITE);
+});
