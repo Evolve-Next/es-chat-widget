@@ -86,6 +86,17 @@ describe("unread", () => {
     await world.advance(65_000);
     expect(tab.state.unreadCount).toBe(3);
   });
+  it("U1b read and closed at once: a later message shows at least a badge (no other test holds the lower limit)", async () => {
+    const tab = await talking();
+    const { id } = world.api.say(world.api.lead, "One");
+    await world.advance(100);
+    tab.chat.markViewed(id);
+    tab.chat.minimise();
+    await world.advance(1000);
+    world.api.say(world.api.lead, "Two");
+    await world.advance(65_000);
+    expect(tab.state.unreadCount).toBe(1);
+  });
   it("U2 a late answer to a send does not take the badge away", async () => {
     const tab = await talking();
     world.lose("response", "POST /messages", 3);
@@ -160,6 +171,14 @@ describe("socket", () => {
     }
     expect(liveAt).toBeGreaterThan(0);
     expect(shownAt - liveAt).toBeLessThan(5000);
+  });
+  it("K3 typing is forgotten with the socket: the next one does not say it", async () => {
+    const tab = await talking();
+    tab.chat.typing(true);
+    world.api.disconnect(world.api.lead);
+    await world.advance(30_000);
+    expect(tab.state.connection).toBe("live");
+    expect(tab.frames.filter(({ event, socket }) => event === "typing.changed" && socket > 1)).toEqual([]);
   });
   // Every pair of events, at three distances, must end in one live socket with every message and receipt
   const events: Record<string, (tab: Tab) => void> = {
