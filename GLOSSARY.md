@@ -70,3 +70,17 @@ business's Web chat. The **settings source** (`SettingsSource`) loads them: from
 refused text stays in the composer.
 
 **Attribution**: the "Powered by" line: EasySocial, or the partner's brand. No line for a partner without a brand name.
+
+**Conversation**: what one Visitor and one business write to each other, on one website in one browser. Ends for the
+browser 30 days after its last message, by a reset, or when the API revokes it. The team keeps it in the inbox.
+
+**Secret**: the random text that opens a conversation. Made at the first send, stored in the browser, sent only in the
+`Authorization` header. **Identity**: the secret and what the tabs know about it.
+
+**Outbox**: the Visitor's messages that the API has not accepted yet. **Draft**: a text that was never accepted, and that
+the Visitor gets back.
+
+**Reset** ("Start new chat"): clears the chat at once in every tab and revokes the secret. Incomplete until the API knows.
+
+**Change**: something that happened in a conversation, with its place in the order (`sequence`): a message, a reaction, a
+receipt. **Checkpoint**: the cursor from which the next changes are asked for.

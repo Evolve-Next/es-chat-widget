@@ -146,6 +146,7 @@ src/webchat/
   contract/           the ONLY place that knows the API's paths, headers, envelope and field names
   loader/             → chat.js: embed tag, settings source and retries, host element, keeping it on the page, launcher, place beside the widget
   app/                → app.js: panel, menu, composer, text formatting, phone keyboard
+  conversation/       the conversation engine, without a screen: identity, sending, tabs, history, live delivery
   app-interface.ts    what the two files know about each other
   settings.ts         settings as the chat uses them, and their defaults
   dev/                script of /webchat.html (never shipped)
@@ -160,6 +161,18 @@ src/webchat/
   the settings exactly as the API sent them and reads them with its own contract code.
 - **Sending**: `mountPanel` takes `ChatActions`. Until the conversation API is connected every text is refused, and the
   chat shows the unavailable state and keeps the draft.
+- **Conversation engine**: `createConversation` (`conversation/index.ts`) gives a state to read, a subscription and what a
+  Visitor can do. It is not connected to the panel yet. Clock, randomness, storage, locks, page, network, socket and bot
+  check come in as `Ports`: `browserPorts` has the real ones. `Outbox` delivers sends, `Stream` keeps the order of
+  messages and changes, `Live` keeps an open chat up to date, `Store` is what the tabs share, and a `Scope` ends
+  everything that waits when a conversation or an open chat ends. A `message.*` event applies only right behind the one
+  before it; a gap is filled with GET /events first.
+- **What the engine stores** (`localStorage`, from the first send on, keys `es-webchat:…`): the secret, texts without an
+  acknowledgement, the unread count and read position, and after a reset the old secret until the API revoked it.
+- **Its tests** (`tests/unit/webchat/conversation/`) run tabs with a simulated clock, storage and network
+  (`tests/webchat/world.ts`) against an API in memory (`tests/webchat/fake-api.ts`), which checks every request, frame and
+  answer against the pinned contract and knows neither fetch nor Socket.IO, so other tests can use it. `interleavings`
+  runs random orders of events: `WEBCHAT_SEED=<n>` repeats one, `WEBCHAT_SEEDS=<count>` runs more.
 - **Nothing is stored** in the browser, and nothing but the settings, `app.js` and the business's picture is requested,
   before the first message.
 - **Styles** are `loader.scss` and `app.scss`, inlined as text into the scripts. px only, logical properties for

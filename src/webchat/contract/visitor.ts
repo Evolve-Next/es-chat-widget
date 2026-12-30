@@ -314,10 +314,13 @@ export const readAccepted = (payload: unknown): AcceptedAnswer | null => {
   return messageId ? { messageId, acceptedAt: text(accepted.accepted_at) ?? "" } : null;
 };
 
+/** A day. A browser's timer runs at once when it is told to wait longer than 24.8 days. */
+const LONGEST_WAIT_S = 86_400;
+
 /** Milliseconds for a `retry_after` in seconds; 0 when there is none. */
 export const seconds = (value: unknown): number => {
   const number = Number(value);
-  return Number.isFinite(number) && number > 0 ? number * 1000 : 0;
+  return number > 0 ? Math.min(number, LONGEST_WAIT_S) * 1000 : 0;
 };
 
 /**

@@ -176,6 +176,21 @@ describe("when nobody answers", () => {
     expect(third - second).toBeLessThan(2600);
   });
 
+  it("a wait too long for a browser's timer does not become none", async () => {
+    const tab = world.tab();
+    const handle = world.api.handle.bind(world.api);
+    world.api.handle = (request) => {
+      const { status } = handle(request);
+      const payload = { code: "SERVICE_UNAVAILABLE", retry_after: 99_999_999 };
+      return { status: status && 503, body: { status: 503, success: false, message: "", payload } };
+    };
+    tab.chat.send("Hello");
+    await world.advance(23 * 3_600_000);
+    expect(world.api.count("POST /conversations")).toBe(1);
+    await world.advance(2 * 3_600_000);
+    expect(world.api.count("POST /conversations")).toBe(2);
+  });
+
   it.each(["request", "response"] as const)("a lost %s means one message in the end", async (what) => {
     const tab = world.tab();
     tab.chat.open();
