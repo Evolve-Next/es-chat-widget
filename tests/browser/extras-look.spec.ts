@@ -1,0 +1,203 @@
+/** Files and actions for everybody: axe in each state, small screens, zoom, right to left, forced colours. */
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
+import type { Chat, PageOptions } from "./harness.ts";
+import { findings, startChat, visit } from "./harness.ts";
+import type { Network } from "./network.ts";
+import { giveDocument, givePhoto, giveSound, giveVideo, LINK, pdf, photo, PLACE, PROMPTS } from "./samples.ts";
+
+test.use({ geolocation: { latitude: 28.6129, longitude: 77.2295 }, permissions: ["geolocation"] });
+
+type State = (parts: Chat, network: Network, page: Page) => Promise<unknown>;
+
+const pick = (parts: Chat, ...files: ReturnType<typeof pdf>[]) =>
+  parts.host.locator("input[type=file]").setInputFiles(files);
+const STATES: Record<string, State> = {
+  "received files": async ({ received }, { api }) => {
+    for (const file of [givePhoto(api, { caption: "Front view" }), giveVideo(api), giveSound(api), giveDocument(api)])
+      api.say(api.lead, file);
+    api.say(api.lead, giveSound(api, { voice: true }));
+    api.say(api.lead, { type: "image", image: { id: "media_gone", available: false } });
+    await expect(received).toHaveCount(6);
+    await expect(received.locator(".picture-open img")).toHaveCount(2);
+  },
+  "a video that plays": async ({ received }, { api }) => {
+    api.say(api.lead, giveVideo(api));
+    await received.getByRole("button", { name: "Play: Video" }).click();
+    await expect(received.locator("video")).toBeVisible();
+  },
+  "places and links": async ({ received }, { api }) => {
+    api.say(api.lead, PLACE);
+    api.say(api.lead, LINK);
+    await expect(received).toHaveCount(2);
+  },
+  "a photo on the whole screen": async ({ received, host }, { api }) => {
+    api.say(api.lead, givePhoto(api, { caption: "Front view" }));
+    await received.getByRole("button", { name: /^View photo/ }).click();
+    await expect(host.locator(".viewer img")).toBeVisible();
+  },
+  "open choices": async ({ received }, { api }) => {
+    for (const prompt of Object.values(PROMPTS)) api.say(api.lead, prompt);
+    await expect(received).toHaveCount(4);
+  },
+  "choices made": async ({ received, sent }, { api }) => {
+    api.say(api.lead, PROMPTS.buttons);
+    await received.getByRole("button", { name: "Pro" }).click();
+    api.say(api.lead, PROMPTS.csat);
+    await received.getByRole("button", { name: "Good" }).click();
+    await expect(sent.last()).toContainText("Sent");
+  },
+  "a list": async ({ received, host }, { api }) => {
+    api.say(api.lead, PROMPTS.list);
+    await received.getByRole("button", { name: "Departments" }).click();
+    await expect(host.locator(".row")).toHaveCount(4);
+  },
+  "a calendar": async ({ received, host }, { api }) => {
+    api.say(api.lead, PROMPTS.date);
+    await received.getByRole("button", { name: "Choose a date" }).click();
+    await expect(host.locator(".day")).toHaveCount(3);
+  },
+  "the choice of emoji": async ({ host }, { api }) => {
+    api.say(api.lead, "Hi!");
+    await host.getByRole("button", { name: "React" }).click();
+    await expect(host.locator(".emojis")).toBeVisible();
+  },
+  "the attach menu": async ({ host }) => {
+    await host.getByRole("button", { name: "Attach" }).click();
+    await expect(host.getByRole("menuitem")).toHaveCount(2);
+  },
+  "files to send": async (parts) => {
+    await pick(parts, photo(), pdf("brief.pdf"), { ...pdf("page.html"), mimeType: "text/html" });
+    await expect(parts.host.locator(".tray img")).toBeVisible();
+  },
+  "files on their way": async (parts, network) => {
+    const { host } = parts;
+    network.api.files.verdicts.set("secret.pdf", "FILE_ENCRYPTED");
+    network.api.files.scanMs = 0;
+    await pick(parts, pdf("secret.pdf"));
+    await host.getByRole("button", { name: "Send 1 file" }).click();
+    await expect(host.locator(".upload .failure")).toBeVisible({ timeout: 10_000 });
+    network.storage = new Promise(() => {});
+    await pick(parts, photo(), pdf("a.pdf"), pdf("b.pdf"));
+    await host.getByRole("button", { name: "Send 3 files" }).click();
+    await expect(host.locator(".upload")).toHaveCount(4);
+    await expect(host.getByRole("progressbar")).toHaveCount(2);
+  },
+  "a location to confirm": async ({ host }) => {
+    await host.getByRole("button", { name: "Attach" }).click();
+    await host.getByRole("menuitem", { name: "Location" }).click();
+    await expect(host.locator(".location-sheet .map")).toBeVisible();
+  },
+};
+
+const LOOKS: Record<string, PageOptions> = {
+  default: {},
+  "light brand colour": { settings: "light-colour" },
+  "arabic, right to left": { settings: "arabic", html: { attributes: 'dir="rtl"' } },
+};
+
+const reach = async (page: Page, state: State, options: PageOptions = {}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { network, errors } = await visit(page, options);
+  const parts = await startChat(page, network);
+  await state(parts, network, page);
+  return { ...parts, errors, network };
+};
+
+for (const [name, state] of Object.entries(STATES)) {
+  for (const [look, options] of Object.entries(LOOKS)) {
+    test(`axe finds nothing: ${name}, ${look}`, async ({ page }) => {
+      const { errors, network } = await reach(page, state, options);
+      expect(await findings(page)).toEqual([]);
+      expect(errors).toEqual([]);
+      expect(network.api.violations).toEqual([]);
+    });
+  }
+}
+
+/** What does not fit into the chat, and what is too small for a finger. */
+const problems = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.querySelector("es-webchat")!.shadowRoot!;
+    const front = root.querySelector(".viewer:not([hidden])") ?? root.querySelector(".chooser:not([hidden])");
+    const panel = root.querySelector(".panel")!;
+    const frame = (front ?? panel).getBoundingClientRect();
+    const found: string[] = [];
+    const seen = [...(front ?? panel).querySelectorAll<HTMLElement>("*")].filter(
+      (element) => element.getClientRects().length > 0 && !element.closest(".sr-only, svg"),
+    );
+    for (const element of seen) {
+      const { left, right, width, height } = element.getBoundingClientRect();
+      const label = `${element.tagName} ${element.className} ${element.textContent!.slice(0, 20)}`;
+      if (left < frame.left - 1 || right > frame.right + 1) found.push(`outside: ${label}`);
+      // The links and small buttons of W1 and W2 inside a line of text are theirs
+      if (!element.matches("button, input, .option")) continue;
+      if (element.matches(".text-button:not(.upload *, .sheet *, .file-gone *), p")) continue;
+      if (Math.round(Math.min(width, height)) < (element.matches("p, input") ? 1 : 44)) found.push(`small: ${label}`);
+    }
+    for (const scroller of (front ?? panel).querySelectorAll(".conversation, .sheet-scroll, .overlay-body")) {
+      if (scroller.scrollWidth > scroller.clientWidth + 1) found.push(`scrolls sideways: ${scroller.className}`);
+    }
+    return found;
+  });
+
+const SCREENS = {
+  "320 px wide": { width: 320, height: 568 },
+  phone: { width: 390, height: 780 },
+  "200% zoom": { width: 640, height: 400 },
+};
+for (const [screen, viewport] of Object.entries(SCREENS)) {
+  test.describe(screen, () => {
+    test.use({ viewport });
+    for (const [name, state] of Object.entries(STATES)) {
+      test(`everything fits: ${name}`, async ({ page }) => {
+        await reach(page, state);
+        expect(await problems(page)).toEqual([]);
+      });
+    }
+  });
+}
+
+test("right to left: files, choices and the sheet follow, the calendar and a recording do not", async ({ page }) => {
+  const { host, received, network } = await reach(page, STATES["open choices"]!, LOOKS["arabic, right to left"]);
+  expect(await received.last().evaluate((bubble) => getComputedStyle(bubble.closest(".message")!).direction)).toBe(
+    "rtl",
+  );
+  await received.getByRole("button", { name: "Choose a date" }).click();
+  await expect(host.locator(".calendar")).toHaveCSS("direction", "ltr");
+  await page.keyboard.press("Escape");
+  network.api.say(network.api.lead, giveSound(network.api));
+  await expect(received.last().locator(".player")).toHaveCSS("direction", "ltr");
+  const attach = (await host.getByRole("button", { name: "Attach" }).boundingBox())!;
+  const send = (await host.getByRole("button", { name: "Send message" }).boundingBox())!;
+  expect(attach.x).toBeGreaterThan(send.x);
+});
+
+test("without motion nothing pulses, and with it the wait shows", async ({ page }) => {
+  const { host, network } = await reach(page, STATES["received files"]!);
+  const { api } = network;
+  await page.route(/\/webchat\/files\//, () => {});
+  api.say(api.lead, giveDocument(api, { filename: "slow.pdf" }));
+  const button = host.getByRole("button", { name: "Download slow.pdf" });
+  await button.click();
+  await expect(button).toHaveClass(/busy/);
+  await expect(button).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(button).toHaveCSS("animation-name", "wait");
+});
+
+test("forced colours: the answer still stands out", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit has no forced colours");
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  const { network } = await visit(page);
+  const parts = await startChat(page, network);
+  await STATES["choices made"]!(parts, network, page);
+  const colour = (selector: string) =>
+    parts.received
+      .first()
+      .locator(selector)
+      .first()
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(await colour(".option.chosen")).not.toBe(await colour(".option:not(.chosen)"));
+});

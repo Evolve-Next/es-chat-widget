@@ -7,8 +7,10 @@ import { join, resolve } from "node:path";
 import type { BrowserContextOptions, Locator, Page } from "@playwright/test";
 import { chromium } from "@playwright/test";
 
+import { extraShots, extraVideos } from "./evidence-extras.ts";
 import type { Chat, PageOptions, Visit } from "./harness.ts";
 import { chat, embedCode, HOSTILE_CSS, SITE, startChat, visit } from "./harness.ts";
+import { microphoneOptions } from "./samples.ts";
 
 const out = resolve(process.argv[2] ?? "test-results/evidence");
 mkdirSync(out, { recursive: true });
@@ -285,6 +287,7 @@ const shots: Record<string, Shot> = {
     },
   },
 };
+Object.assign(shots, extraShots);
 const theirs = (page: Page) => page.locator(".es-chat-iconButton");
 
 /** Draws the mouse and the pressed key on the customer's page: a headless recording shows neither. */
@@ -586,7 +589,9 @@ const videos: Record<string, Shot> = {
   },
 };
 
-const browser = await chromium.launch();
+Object.assign(videos, extraVideos);
+
+const browser = await chromium.launch(microphoneOptions("chromium"));
 
 const check = (name: string, { errors, network }: Visit) => {
   const problems = [...errors, ...network.api.violations];
