@@ -2,6 +2,12 @@ import type { FilesApi, Grant, UploadRequest } from "../contract/files-api";
 import type { Failure } from "../contract/visitor";
 import type { Answer } from "../contract/visitor-api";
 
+/** The longest that a grant can live. */
+export const LONGEST_GRANT_MS = 10 * 60_000;
+
+/** How things are at the moment. They do not tell whether the same request reserved something before. */
+const PASSING = new Set(["UPLOAD_UNAVAILABLE", "UPLOADS_DISABLED"]);
+
 type Repeat = <T>(request: () => Promise<Answer<T>>) => Promise<Answer<T>>;
 
 /**
@@ -22,8 +28,8 @@ export class Reservation {
   private _request: UploadRequest;
   private _now: () => number;
   private _askedAt: number | null = null;
-  /** A request got no answer, so the API may have reserved without our knowledge. A later refusal does not undo that. */
-  private _isUnsure = false;
+  /** A request got no answer, so until then the API may keep space that we do not know of. A refusal does not end that. */
+  private _unsureUntil = 0;
   private _asking: Promise<Answer<Grant>> | null = null;
   private _released: Promise<void> | null = null;
 
@@ -44,9 +50,9 @@ export class Reservation {
         this.expiresAt = askedAt + answer.value.lifetimeMs;
       } else if (answer.code === "UPLOAD_RATE_LIMITED") {
         // What is reserved already is answered before any limit
-        this._isUnsure = false;
+        this._unsureUntil = 0;
       } else if (answer.verdict === "transient") {
-        this._isUnsure = true;
+        this._unsureUntil = this._now() + LONGEST_GRANT_MS;
       }
       return answer;
     });
@@ -72,11 +78,22 @@ export class Reservation {
     ));
   }
 
+  private get _isUnsure(): boolean {
+    return this._now() < this._unsureUntil;
+  }
+
+  /** As `ask`, but a refusal that may pass is no answer as long as something may be reserved. */
+  private async _find(): Promise<Answer<Grant>> {
+    const answer = await this.ask();
+    if (answer.ok || !this._isUnsure || !PASSING.has(answer.code)) return answer;
+    return { ...answer, verdict: "transient" };
+  }
+
   private async _release(repeat: Repeat): Promise<void> {
     if (!this._asking) return;
     let answer: Answer<Grant> | Failure = await this._asking;
     // The same request tells
-    if (!answer.ok && this._isUnsure) answer = await repeat(() => this.ask());
+    if (!answer.ok && this._isUnsure) answer = await repeat(() => this._find());
     if (!answer.ok) return;
     const { uploadId } = answer.value;
     await repeat(() => this._api.cancel(this._secret, uploadId));

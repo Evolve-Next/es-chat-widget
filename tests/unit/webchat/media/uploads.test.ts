@@ -276,6 +276,35 @@ describe("cancelling", () => {
     },
   );
 
+  it.each(["UPLOAD_UNAVAILABLE", "UPLOADS_DISABLED"])(
+    "frees the space of a lost answer although giving it back was refused with %s at first",
+    async (code) => {
+      await me.start();
+      world.lose("response", "POST /uploads");
+      add("a.pdf");
+      await world.advance(100);
+      cancel("a.pdf");
+      world.api.refuseNext("POST /uploads", code, 3);
+      await world.advance(60_000);
+      expect(files().uploads).toMatchObject([{ state: "cancelled" }]);
+      settled();
+    },
+  );
+
+  it("asks no longer than a grant lives whether an answer got lost", async () => {
+    await me.start();
+    world.lose("response", "POST /uploads");
+    add("a.pdf");
+    await world.advance(100);
+    cancel("a.pdf");
+    world.api.refuseNext("POST /uploads", "UPLOAD_UNAVAILABLE", 1000);
+    await world.advance(11 * 60_000);
+    const asked = count("POST /uploads");
+    expect(asked).toBeLessThan(35);
+    await world.advance(30 * 60_000);
+    expect(count("POST /uploads")).toBe(asked);
+  });
+
   it("during a long outage: comes through afterwards, and holds up nobody", async () => {
     await me.start();
     add("1.pdf", "2.pdf");

@@ -3,12 +3,10 @@ import type { Answer } from "../contract/visitor-api";
 import { backoff, MAX_RETRIES } from "../conversation/backoff";
 import type { Scope } from "../conversation/scope";
 import type { Chat, MediaPorts } from "./ports";
+import { LONGEST_GRANT_MS } from "./reservation";
 
 /** A limit that lasts longer than this is a failure, with the time when to try again. */
 const LONGEST_PAUSE_MS = 2 * 60_000;
-
-/** The longest that a grant can live. Nobody waits longer for a place, however often the API asks to. */
-const LONGEST_WAIT_MS = 10 * 60_000;
 
 /** Patience with the network, the same for every request about the files of one conversation. */
 export class Requests {
@@ -41,7 +39,8 @@ export class Requests {
       if (answer.verdict !== "transient" || answer.retryAfterMs > LONGEST_PAUSE_MS) return answer;
       if (answer.retryAfterMs) waited += answer.retryAfterMs;
       else failures++;
-      if (failures > times || waited > LONGEST_WAIT_MS) return answer;
+      // By then every place has become free, whatever the API still asks for
+      if (failures > times || waited > LONGEST_GRANT_MS) return answer;
       const wait = this.waitAfter(Math.max(failures, 1), answer);
       onWait?.(answer, wait);
       await scope.sleep(wait);
