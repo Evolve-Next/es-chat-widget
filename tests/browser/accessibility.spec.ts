@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import { contrast } from "../../src/webchat/colour.ts";
 import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
 import type { PageOptions } from "./harness.ts";
-import { chat, focused, visit } from "./harness.ts";
+import { chat, embedCode, focused, html, SITE, visit } from "./harness.ts";
 
 /** What axe finds, and what it could not decide: a text whose contrast it cannot work out counts as unreadable. */
 const findings = async (page: Page) => {
@@ -342,4 +342,63 @@ test("Escape that cancels an input method in Safari does not close the chat", as
   await expect(dialog).toBeVisible();
   await escape(27);
   await expect(dialog).toBeHidden();
+});
+
+test.describe("focus", () => {
+  const holdApp = async (page: Page) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/webchat\/v1\/app\.js/, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    return () => release();
+  };
+
+  test("keyboard: Enter on the launcher moves focus to the message field, Escape brings it back", async ({ page }) => {
+    await visit(page);
+    const release = await holdApp(page);
+    await chat(page).launcher.focus();
+    await page.keyboard.press("Enter");
+    release();
+    await expect(chat(page).field).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(chat(page).launcher).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(chat(page).field).toBeFocused();
+    expect(await focused(page)).toBe("Message");
+  });
+
+  test("a page that keeps focus in its field on a mouse press: the chat still takes focus", async ({ page }) => {
+    await visit(page);
+    await expect(chat(page).launcher).toBeVisible();
+    await page.evaluate(() => document.addEventListener("mousedown", (event) => event.preventDefault(), true));
+    await page.locator("#search").focus();
+    await chat(page).launcher.click();
+    await expect(chat(page).dialog).toBeVisible();
+    await expect(chat(page).field).toBeFocused({ timeout: 2000 });
+  });
+
+  test("inside an iframe: does not take focus from the page around it", async ({ page }) => {
+    await visit(page, { embeds: 0 });
+    await page.route(`${SITE}frame`, (route) =>
+      route.fulfill({ contentType: "text/html", body: html("", `<main>Frame</main>${embedCode()}`) }),
+    );
+    await page.route(`${SITE}outer`, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: html("", `<input id="outer"><iframe src="/frame" width="600" height="700"></iframe>`),
+      }),
+    );
+    const release = await holdApp(page);
+    await page.goto(`${SITE}outer`);
+    const inner = page.frameLocator("iframe").locator("es-webchat");
+    await inner.getByRole("button", { name: /^Open chat/ }).click();
+    await page.locator("#outer").click();
+    await page.keyboard.type("my na");
+    release();
+    await expect(inner.getByRole("dialog")).toBeVisible();
+    await page.keyboard.type("me");
+    await expect(page.locator("#outer")).toHaveValue("my name", { timeout: 2000 });
+  });
 });
