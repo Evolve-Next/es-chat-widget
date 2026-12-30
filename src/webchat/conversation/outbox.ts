@@ -9,6 +9,7 @@ import { FIRST } from "./store";
 
 /** Other tabs take over a send when its own tab has not touched it for this long. */
 const LEASE_MS = 30_000;
+const RENEW_MS = 20_000;
 const CHALLENGE_TIMEOUT_MS = 60_000;
 
 /** The API said no to a send, and may say yes to the same one later. */
@@ -73,6 +74,7 @@ export class Outbox {
   /** What was in storage once. When it is missing there, another tab finished it. */
   private _saved = new Set<string>();
   private _stopWatching = () => {};
+  private _stopRenewing = () => {};
 
   constructor(options: { ports: Ports; api: VisitorApi; store: Store; scope: Scope; host: OutboxHost; tab: string }) {
     this._ports = options.ports;
@@ -184,21 +186,51 @@ export class Outbox {
     return this._store.pendingSend(this._conversation, send.id) !== null;
   }
 
-  /** @param isFirst our sends were not yet in the conversation: no other tab finishes them there */
-  private _refresh(isFirst = this._conversation === FIRST): void {
+  /** @param isOnlyOurs no other tab knows the conversation: what is gone from storage was not finished by one */
+  private _refresh(isOnlyOurs = !this._store.isShared(this._conversation)): void {
     const first = this._conversation === FIRST ? [] : this._store.pending(FIRST);
     const stored = [...first, ...this._store.pending(this._conversation)];
-    const missing = isFirst ? this._missing(stored) : [];
+    const missing = isOnlyOurs ? this._missing(stored) : [];
     const ids = new Set(stored.map(({ id }) => id));
     this.sends = this.sends.filter((send) => send.accepted || !this._saved.has(send.id) || ids.has(send.id));
     for (const theirs of stored) {
       const known = this.sends.find((send) => send.id === theirs.id);
-      if (!known) this.sends.push({ ...theirs, accepted: null });
-      else if (theirs.owner !== this._tab && !known.accepted) Object.assign(known, theirs);
+      if (!known) {
+        const send = { ...theirs, accepted: null };
+        this.sends.push(send);
+        if (this._mayTake(send)) this._takeOver(send);
+      } else if (theirs.owner !== this._tab && !known.accepted) {
+        Object.assign(known, theirs);
+        if (this._isOpen(known) && this._mayTake(known)) this._takeOver(known);
+      }
       this._saved.add(theirs.id);
     }
     this.sends.sort(inOrder);
     if (missing.length) this._host.missing(missing);
+  }
+
+  /**
+   * Its page is gone, or asleep. Somebody has to answer for the text, also while there is no connection: should the
+   * website clear the storage, nobody else would give it back. Who sends it is decided later, by `_claim`.
+   */
+  private _takeOver(send: Outgoing): void {
+    send.owner = this._tab;
+    if (!send.failure) send.leaseUntil = this._ports.clock.now() + LEASE_MS;
+    this._save(send);
+  }
+
+  /** While this tab lives, the others leave its sends alone, however long the wait for a connection is. */
+  private _renew(): void {
+    this._stopRenewing();
+    const ours = this.sends.filter((send) => this._isOpen(send) && send.owner === this._tab);
+    if (!ours.length) return;
+    const now = this._ports.clock.now();
+    for (const send of ours) {
+      if (send.leaseUntil > now + LEASE_MS - RENEW_MS || !this._isStored(send)) continue;
+      send.leaseUntil = now + LEASE_MS;
+      this._save(send);
+    }
+    this._stopRenewing = this._scope.after(RENEW_MS, () => this._renew());
   }
 
   private _missing(stored: PendingSend[]): Outgoing[] {
@@ -278,6 +310,7 @@ export class Outbox {
   }
 
   private async _run(): Promise<void> {
+    this._renew();
     if (this._running || this._halted) return;
     this._running = true;
     for (let next; (next = this.sends.find((send) => this._isOpen(send) && this._mayTake(send)));) {

@@ -57,6 +57,9 @@ export class FakeClock {
   }
 }
 
+/** `STORAGE_LAG_MS` of `browser.ts`. */
+const LOCK_HELD_MS = 100;
+
 type Fault = { route: string; what: "request" | "response" };
 
 export interface WorldOptions {
@@ -95,12 +98,31 @@ export class World {
     this.storageLag = options.storageLag ?? 0;
   }
 
+  /** Hears of every change in the storage, for a trace. */
+  onWrite: (by: Tab, key: string, value: string | null) => void = () => {};
+
   write(by: Tab, key: string, value: string | null): void {
-    if (this.storageLag) this.#writes.push({ key, before: this.storage.get(key) ?? null, at: this.clock.time, by });
+    this.onWrite(by, key, value);
+    // As in Chrome, what one task writes arrives piece by piece, in its order
+    const at = this.storageLag ? Math.max(this.clock.time, (this.#writes.at(-1)?.at ?? 0) + 1) : this.clock.time;
+    if (this.storageLag) this.#writes.push({ key, before: this.storage.get(key) ?? null, at, by });
     if (value === null) this.storage.delete(key);
     else this.storage.set(key, value);
-    for (const tab of this.tabs) if (tab !== by) tab.storageChanged(key);
+    for (const tab of this.tabs) if (tab !== by) tab.storageChanged(key, at - this.clock.time + this.storageLag);
   }
+
+  /** Runs `task` when the lock is free, and frees it once every tab can read what the task wrote, as `browser.ts` does. */
+  lock(name: string, run: (task: () => void, ms: number) => void, task: () => void): void {
+    run(
+      () => {
+        if ((this.#freeAt.get(name) ?? 0) > this.clock.time) return this.lock(name, run, task);
+        this.#freeAt.set(name, this.clock.time + (this.storageLag ? LOCK_HELD_MS : 0));
+        task();
+      },
+      Math.max(this.latency() / 5, (this.#freeAt.get(name) ?? 0) - this.clock.time),
+    );
+  }
+  #freeAt = new Map<string, number>();
 
   /** What `tab` sees: its own writes at once, and what came after them once it had time to arrive. */
   read(tab: Tab, key: string): string | null {
@@ -110,6 +132,11 @@ export class World {
       value = before;
     }
     return value;
+  }
+
+  keys(tab: Tab): string[] {
+    const all = new Set([...this.storage.keys(), ...this.#writes.map(({ key }) => key)]);
+    return [...all].filter((key) => this.read(tab, key) !== null);
   }
 
   /** The website clears everything. `by` is the tab in which it does: only the others hear of it. */
@@ -178,6 +205,9 @@ export class Tab {
   /** Rises with each page load: what an older page still had under way reaches nobody. */
   #page = 0;
   #isSuspended = false;
+  get widgetKey(): string {
+    return this.#options.widgetKey ?? KEY;
+  }
   #waiting: (() => void)[] = [];
   #pageListeners = new Set<() => void>();
   #leaveListeners = new Set<() => void>();
@@ -254,8 +284,8 @@ export class Tab {
     this.show();
   }
 
-  storageChanged(key: string | null): void {
-    this.#later(Math.max(this.#world.storageLag, 1), () => {
+  storageChanged(key: string | null, ms = 0): void {
+    this.#later(Math.max(ms, 1), () => {
       for (const listener of [...this.#storageListeners]) listener(key);
     });
   }
@@ -322,11 +352,18 @@ export class Tab {
               remove: (key) => {
                 if (world.storage.has(key)) world.write(this, key, null);
               },
-              keys: () => [...world.storage.keys()],
+              keys: () => world.keys(this),
               onChange: listen(this.#storageListeners),
             },
       exclusive: world.locks
-        ? (_name, task) => new Promise((resolve) => this.#later(world.latency() / 5, () => resolve(task())))
+        ? (name, task) =>
+            new Promise((resolve) =>
+              world.lock(
+                name,
+                (run, ms) => void this.#later(ms, run),
+                () => resolve(task()),
+              ),
+            )
         : null,
       page: {
         state: () => ({ visible: this.visible, online: this.online }),

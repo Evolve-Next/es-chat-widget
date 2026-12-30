@@ -208,6 +208,47 @@ describe("older messages", () => {
 });
 
 describe("a conversation that expired", () => {
+  it("a cleared storage gives back a text that a closed page left, and that waits offline", async () => {
+    const tab = await talking();
+    const other = open();
+    await world.advance(1000);
+    for (const each of [tab, other]) each.goOffline();
+    other.chat.send("Left behind");
+    await world.advance(100);
+    other.close(true);
+    await world.advance(31_000);
+    world.clearStorage(tab);
+    await world.advance(30_000);
+    expect(tab.state).toMatchObject({ phase: "welcome", ended: { drafts: ["Left behind"] } });
+  });
+
+  it("a storage that is cleared before there is a conversation gives back the first text", async () => {
+    // Another business was here, so the API is asked first, and does not answer
+    (await talking()).close();
+    world.api.addBusiness(["wc_other"], [ORIGIN]);
+    world.isUp = false;
+    const tab = open({ widgetKey: "wc_other" });
+    tab.chat.send("First words");
+    await world.advance(100);
+    world.clearStorage(tab);
+    await world.advance(30_000);
+    expect(tab.state).toMatchObject({ phase: "welcome", items: [], ended: { drafts: ["First words"] } });
+  });
+
+  it("a conversation that began in a full storage, and a text that did not: cleared, it comes back", async () => {
+    world.isFull = true;
+    const tab = await talking();
+    expect(tab.state.isMemoryOnly).toBe(true);
+    world.isFull = false;
+    world.isUp = false;
+    tab.chat.send("Stored");
+    await world.advance(100);
+    world.clearStorage(tab);
+    tab.show();
+    await world.advance(5000);
+    expect(tab.state).toMatchObject({ phase: "active", ended: { drafts: ["Stored"] } });
+  });
+
   it.each([
     ["in this tab", true],
     ["in another tab", false],
@@ -591,6 +632,26 @@ describe("a regenerated widget key", () => {
     later.chat.open();
     await world.advance(1000);
     expect(later.texts).toEqual(["Hello", "Hi!", "Unsent"]);
+  });
+
+  it("a tab that still has the old key keeps the conversation, with what it had not sent", async () => {
+    const tab = await talking();
+    world.api.business.keys = [KEY, "wc_new"];
+    world.isUp = false;
+    tab.chat.send("Unsent");
+    await world.advance(50);
+    world.isUp = true;
+    const later = open({ widgetKey: "wc_new" });
+    await world.advance(5000);
+    for (const { texts, state } of [tab, later]) {
+      expect(texts).toEqual(["Hello", "Hi!", "Unsent"]);
+      expect(state.ended).toBeNull();
+    }
+    tab.chat.reset();
+    await world.advance(1000);
+    expect(later.state).toMatchObject({ phase: "welcome", items: [], ended: null });
+    expect(world.api.lead.over).toBe("CONVERSATION_REVOKED");
+    expect(world.storage.size).toBe(0);
   });
 
   it("a send right after opening waits for the answer, whether the conversation goes on", async () => {

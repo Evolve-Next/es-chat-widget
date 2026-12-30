@@ -215,11 +215,13 @@ export const createConversation = (options: ConversationOptions): Conversation =
 
   /** Notices what other tabs did to the conversation: started, reset, or found it to be over. */
   function checkIdentity(): void {
-    const stored = store.identity();
+    const stored = store.identity(session.identity?.id);
     if (session.identity && stored?.id !== session.identity.id) {
       // A reset takes along what was not sent. After an end, or when the website cleared its storage, we ask the Visitor
       const isReset = store.isBeingRevoked(session.identity.id);
       const { drafts, missing } = session.outbox.takeDrafts();
+      // Its read state may be back: we wrote it after it was removed, and before we heard of the end
+      store.forgetSeen(session.identity.id);
       if (drafts.length && !isReset) giveBack("revoked", drafts);
       if (!isReset) lookFor(missing);
       replaceSession();
@@ -337,17 +339,30 @@ export const createConversation = (options: ConversationOptions): Conversation =
   /** The texts of a tab that closed or crashed before it could ask its Visitor. Its lease says when it had its chance. */
   function adoptOrphans(): void {
     cancelOrphans();
-    const orphans = store.orphans().sort((a, b) => a.send.at - b.send.at);
-    const due = orphans.filter(({ send }) => send.leaseUntil <= clock.now());
-    for (const { conversation, send } of due) {
+    const leases = store.orphans().map(({ send }) => send.leaseUntil);
+    if (!leases.length) return;
+    const wait = Math.min(...leases) - clock.now();
+    if (wait > 0) return void (cancelOrphans = life.after(wait, adoptOrphans));
+    // The other tabs waited for the same moment: only one of them asks its Visitor. Then again, for what is due later
+    const again = () => (cancelOrphans = life.after(EVENT_MS, adoptOrphans));
+    if (ports.exclusive) {
+      void ports.exclusive("es-webchat:orphans", takeOrphans);
+      return void again();
+    }
+    cancelOrphans = life.after(ports.random() * EVENT_MS, () => {
+      takeOrphans();
+      again();
+    });
+  }
+
+  function takeOrphans(): void {
+    if (!life.active) return;
+    const orphans = store.orphans().filter(({ send }) => send.leaseUntil <= clock.now());
+    for (const { conversation, send } of orphans.sort((a, b) => a.send.at - b.send.at)) {
       store.removePending(conversation, send.id);
       giveBack("expired", textOf(send.submission));
     }
-    if (due.length) changed();
-    const waiting = orphans.filter(({ send }) => !due.some((other) => other.send === send));
-    if (!waiting.length) return;
-    const next = Math.min(...waiting.map(({ send }) => send.leaseUntil));
-    cancelOrphans = life.after(next - clock.now(), adoptOrphans);
+    if (orphans.length) changed();
   }
 
   function over(failure: Failure): void {
@@ -368,7 +383,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
   function reset(): void {
     checkIdentity();
     ended = null;
-    store.reset();
+    store.reset(session.identity?.id);
     replaceSession();
     void revoke();
   }
@@ -387,7 +402,8 @@ export const createConversation = (options: ConversationOptions): Conversation =
       const answer = await life.settle(api.revoke(next.secret));
       // An origin that lost its approval has no valid secrets left
       if (answer.ok || answer.code === "ORIGIN_NOT_ALLOWED") {
-        store.revoked(next.id);
+        // Under the lock: the identity of the next conversation may be stored by now, and we must not take it for this one
+        await decide(() => store.revoked(next.id));
         failures = 0;
         continue;
       }
@@ -709,13 +725,14 @@ export const createConversation = (options: ConversationOptions): Conversation =
     ports.storage?.onChange((key) => {
       const { identity } = session;
       checkIdentity();
-      if (key?.startsWith(OUTBOX_PREFIX)) missing.delete(key.split(":").pop()!);
       if (session.identity && session.identity.id === identity?.id) {
         const seen = store.seen(session.identity.id);
         session.unread = seen.unread;
         if (seen.read && session.stream.view(seen.read)) session.live?.tellPositions();
       }
       session.outbox.look();
+      // Last, as only by now we noticed that it is gone
+      if (key?.startsWith(OUTBOX_PREFIX)) missing.delete(key.split(":").pop()!);
       watch();
       changed();
     }),
@@ -801,6 +818,8 @@ export const createConversation = (options: ConversationOptions): Conversation =
     },
     discard: (key) => session.outbox.discard(key),
     confirmNewChat() {
+      // Nothing is sent any more: the texts stay where the Visitor can copy them
+      if (stopped) return;
       const drafts = ended?.drafts ?? [];
       ended = null;
       for (const draft of drafts) send(draft);

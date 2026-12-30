@@ -85,13 +85,13 @@ export class Store {
     this._nameScope();
   }
 
-  identity(): Identity | null {
+  /** @param current the conversation of this tab: stays ours when a tab with a newer widget key took it over */
+  identity(current?: string): Identity | null {
+    const identities = this._identities();
+    const known = identities.find(({ id }) => id === current);
+    if (known) return known;
     // Two can only be there after tabs with and without a scope started at the same moment: all choose the same one
-    return (
-      this._identities()
-        .sort((a, b) => Number(!a.scope) - Number(!b.scope))
-        .find(this._isOurs) ?? null
-    );
+    return identities.sort((a, b) => Number(!a.scope) - Number(!b.scope)).find(this._isOurs) ?? null;
   }
 
   saveIdentity({ id, secret, accepted }: Identity): void {
@@ -131,6 +131,12 @@ export class Store {
     return true;
   }
 
+  /** Whether the other tabs can know of this conversation. Not if storage was full when it began. */
+  isShared(conversation: string): boolean {
+    const identity = this._identities().find(({ id }) => id === conversation);
+    return Boolean(identity && this._memory.get(STORAGE_PREFIX + identity.name)?.instead !== null);
+  }
+
   /** Is this conversation still stored, under whatever key? */
   exists(conversation: string): boolean {
     return this._identities().some(({ id }) => id === conversation);
@@ -148,8 +154,13 @@ export class Store {
   }
 
   savePending(conversation: string, send: PendingSend): void {
-    this._write(`out:${conversation}:${send.id}`, { ...send, ...this._place });
-    if (conversation !== FIRST) this._remove(`out:${FIRST}:${send.id}`);
+    const name = `out:${conversation}:${send.id}`;
+    const value = { ...send, ...this._place };
+    const wasStored = this._write(name, value);
+    if (conversation === FIRST) return;
+    this._remove(`out:${FIRST}:${send.id}`);
+    // It may fit in the place of the first copy
+    if (!wasStored) this._write(name, value);
   }
 
   removePending(conversation: string, id: string): void {
@@ -165,25 +176,30 @@ export class Store {
     this._write(`seen:${conversation}`, { ...this.seen(conversation), ...change });
   }
 
+  forgetSeen(conversation: string): void {
+    this._remove(`seen:${conversation}`);
+  }
+
   /** The conversation is over for this browser. Pending sends stay: their tabs still have to ask the Visitor. */
   forget(conversation: string): void {
     for (const { id, name } of this._identities()) if (id === conversation) this._remove(name);
-    this._remove(`seen:${conversation}`);
+    this.forgetSeen(conversation);
   }
 
   /**
    * Drops everything of this business but the secret, and keeps that only to revoke it. Makes room first: where storage
    * is full, the secret would not fit beside what it replaces.
    */
-  reset(): void {
+  reset(current?: string): void {
     for (const { id } of this.pending(FIRST)) this._remove(`out:${FIRST}:${id}`);
-    for (const { id, secret } of this._identities().filter(this._isOurs)) {
+    for (const { id, secret, name: identity, ...place } of this._identities()) {
+      if (id !== current && !this._isOurs(place)) continue;
       for (const send of this._keys(`out:${id}:`)) this._remove(send);
       this._remove(`seen:${id}`);
       const { scope, widgetKey } = this._place;
       const name = `revoke:${widgetKey}:${scope ?? ""}:${id}`;
       const wasStored = this._write(name, secret);
-      this.forget(id);
+      this._remove(identity);
       if (!wasStored) this._write(name, secret);
     }
   }
@@ -202,7 +218,10 @@ export class Store {
     return this._keys("revoke:").some((name) => name.endsWith(`:${conversation}`));
   }
 
+  /** Only under the lock for the identity: the next one may be in the place of this one, and not be visible yet. */
   revoked(conversation: string): void {
+    for (const { id, name } of this._identities(true)) if (id === conversation) this._remove(name);
+    this.forgetSeen(conversation);
     for (const name of this._keys("revoke:")) if (name.endsWith(`:${conversation}`)) this._remove(name);
   }
 
@@ -248,10 +267,15 @@ export class Store {
     return scope && other.scope ? other.scope === scope : other.widgetKey === widgetKey;
   };
 
-  private _identities(): (Identity & Place & { name: string })[] {
+  /**
+   * Without those that a reset took: a tab that had not heard of it yet can have written its identity once more.
+   *
+   * @param isRaw with them
+   */
+  private _identities(isRaw = false): (Identity & Place & { name: string })[] {
     return this._keys("id:").flatMap((name) => {
       const identity = this._read<Identity & Partial<Place>>(name);
-      if (!identity) return [];
+      if (!identity || (!isRaw && this.isBeingRevoked(identity.id))) return [];
       return { ...identity, scope: identity.scope ?? null, widgetKey: identity.widgetKey ?? name.slice(3), name };
     });
   }
