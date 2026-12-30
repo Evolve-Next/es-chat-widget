@@ -148,9 +148,9 @@ for (const [name, isMinimised] of [
       document.head.append(script);
     }, `${CDN.easysocial}/webchat/v1/chat.js`);
     await page.evaluate(mountWithFirstLoader, [`${CDN.easysocial}/webchat/v1/app.js`]);
-    const { field, sent, dialog } = chat(page);
+    const { field, send, sent, dialog } = chat(page);
     await field.fill("Hello");
-    await field.press("Enter");
+    await send.click();
     await expect(sent).toContainText("Sent");
     await expect.poll(() => api.lead.sockets.size).toBe(1);
     if (isMinimised) {
