@@ -69,6 +69,10 @@ describe.runIf(existsSync(hosting))("Web chat files", () => {
     expect(gzipSync(app()).length).toBeLessThan(12 * 1024);
   });
 
+  it("are minified: no comment but the banner", () => {
+    for (const code of [loader(), app()]) expect(code.replace(/^\/\*!.*?\*\//, "")).not.toMatch(/(^|\n)\s*(\/\/|\/\*)/);
+  });
+
   it("the loader is a classic script that asks for exactly this app.js", () => {
     expect(loader()).not.toMatch(/(^|[;}\n])\s*(import\s*[{*"'\w]|export\s)/);
     const hash = createHash("sha256").update(read("webchat/v1/app.js")).digest("hex").slice(0, 10);

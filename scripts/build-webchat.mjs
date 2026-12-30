@@ -35,7 +35,8 @@ const run = (entry, fileName, format, define = {}) =>
       reportCompressedSize: false,
       lib: { entry: `${root}/${entry}`, name: "ESWebChatLoader", formats: [format], fileName: () => fileName },
       rolldownOptions: {
-        output: { postBanner: `/*! es-webchat v${version} (${mode}) | EasySocial Web chat */` },
+        // Vite leaves whitespace and comments in ES libraries unless the bundler itself is told to minify
+        output: { minify: true, postBanner: `/*! es-webchat v${version} (${mode}) | EasySocial Web chat */` },
       },
     },
   });
