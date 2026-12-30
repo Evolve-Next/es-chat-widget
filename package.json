@@ -51,14 +51,15 @@
   "scripts": {
     "dev": "vite",
     "dev:staging": "vite --mode staging",
-    "build": "node scripts/build.mjs",
-    "build:staging": "node scripts/build.mjs --mode staging",
+    "build": "node scripts/build.mjs && node scripts/build-webchat.mjs && node scripts/assemble-hosting.mjs",
+    "build:staging": "node scripts/build.mjs --mode staging && node scripts/build-webchat.mjs --mode staging && node scripts/assemble-hosting.mjs --dist dist-staging --webchat dist-webchat-staging --out-dir hosting-staging",
     "preview": "vite preview --outDir dist --port 4174",
     "storybook": "storybook dev -p 6006 --no-open",
     "build-storybook": "storybook build -o storybook-static",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:dist": "npm run build && vitest run --project dist",
+    "test:browser": "playwright test",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -68,7 +69,9 @@
     "prepublishOnly": "npm run check"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@storybook/addon-a11y": "^10.6.9",
     "@storybook/addon-docs": "^10.6.9",
     "@storybook/html-vite": "^10.6.9",

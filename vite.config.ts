@@ -37,6 +37,7 @@ export default defineConfig({
   plugins: [mockWidgetApi()],
   define: {
     __ES_CHAT_VERSION__: JSON.stringify(pkg.version),
+    __WEBCHAT_APP_VERSION__: JSON.stringify("dev"),
   },
   build: {
     target: "es2018",

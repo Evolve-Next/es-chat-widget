@@ -1,5 +1,9 @@
 dist
 dist-*
+hosting
+hosting-*
+test-results
+playwright-report
 storybook-static
 package-lock.json
 reference

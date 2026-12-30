@@ -1,0 +1,50 @@
+// Builds the two Web chat files, with no source maps, into <out-dir>/webchat/v1/:
+//   chat.js — the loader: a self-running classic script, what businesses embed
+//   app.js  — the chat itself: an ES module that the loader imports when a Visitor opens the chat
+// Usage: node scripts/build-webchat.mjs [--mode production|staging] [--out-dir <dir>]
+import { createHash } from "node:crypto";
+import { readFileSync, rmSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { build } from "vite";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const { values } = parseArgs({
+  options: { mode: { type: "string", default: "production" }, "out-dir": { type: "string" } },
+});
+const mode = values.mode;
+const outDir = values["out-dir"] ?? (mode === "production" ? "dist-webchat" : `dist-webchat-${mode}`);
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+
+rmSync(new URL(`../${outDir}`, import.meta.url), { recursive: true, force: true });
+
+const run = (entry, fileName, format, define = {}) =>
+  build({
+    root,
+    mode,
+    configFile: `${root}/vite.config.ts`,
+    logLevel: "warn",
+    publicDir: false,
+    define,
+    build: {
+      outDir: `${outDir}/webchat/v1`,
+      emptyOutDir: false,
+      sourcemap: false,
+      minify: true,
+      copyPublicDir: false,
+      reportCompressedSize: false,
+      lib: { entry: `${root}/${entry}`, name: "ESWebChatLoader", formats: [format], fileName: () => fileName },
+      rolldownOptions: {
+        output: { postBanner: `/*! es-webchat v${version} (${mode}) | EasySocial Web chat */` },
+      },
+    },
+  });
+
+await run("src/webchat/app/index.ts", "app.js", "es");
+const app = readFileSync(new URL(`../${outDir}/webchat/v1/app.js`, import.meta.url));
+
+// The loader asks for app.js?v=<hash>, so a browser never pairs a new loader with an app.js cached before it
+const appVersion = createHash("sha256").update(app).digest("hex").slice(0, 10);
+await run("src/webchat/loader/index.ts", "chat.js", "iife", { __WEBCHAT_APP_VERSION__: JSON.stringify(appVersion) });
+
+console.log(`es-webchat v${version} (${mode}) → ${outDir}/webchat/v1/`);
