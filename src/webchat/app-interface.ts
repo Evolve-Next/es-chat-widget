@@ -38,6 +38,8 @@ export interface WebChatPanel {
 
   /** The page took the chat out and it was put back: scroll positions are lost. */
   reattached?(): void;
+  /** The page has taken the chat out for good: ends every connection. Nothing is called after this. */
+  unmount?(): void;
 }
 
 export interface WebChatApp {

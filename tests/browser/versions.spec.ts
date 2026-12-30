@@ -66,7 +66,9 @@ const mountWithFirstLoader = async ([address]: string[]) => {
   const container = document.createElement("div");
   container.dataset.side = "right";
   const shadow = host.attachShadow({ mode: "open" });
-  shadow.append(container);
+  const launcher = document.createElement("button");
+  launcher.className = "first-launcher";
+  shadow.append(container, launcher);
   const answer = await fetch("https://api.easysocial.in/api/v1/webchat/settings", {
     headers: { "X-Widget-Key": "wc_test" },
   });
@@ -84,10 +86,11 @@ const mountWithFirstLoader = async ([address]: string[]) => {
     requestClose() {
       state.closed++;
       panel.hide();
+      launcher.focus();
     },
   });
   panel.open(true);
-  Object.assign(window, { state });
+  Object.assign(window, { state, panel });
 };
 
 test("the first loader with this app: chats, and closes when Web chat is switched off", async ({ page }) => {
@@ -124,3 +127,54 @@ test("the first loader with this app: chats, and closes when Web chat is switche
   expect(errors).toEqual([]);
   expect(api.violations).toEqual([]);
 });
+
+for (const [name, isMinimised] of [
+  ["minimised", true],
+  ["open", false],
+] as const) {
+  test(`the first loader with this app: switched off while ${name}, focus stays in the field of the page`, async ({
+    page,
+  }) => {
+    const network = newNetwork();
+    const { api } = network;
+    await visit(page, { network, embeds: 0 });
+    await page.route(`${CDN.easysocial}/webchat/v1/chat.js`, (route) =>
+      route.fulfill({ contentType: "text/javascript", body: "" }),
+    );
+    await page.evaluate((src) => {
+      const script = document.createElement("script");
+      script.src = src;
+      script.dataset.widgetKey = "wc_test";
+      document.head.append(script);
+    }, `${CDN.easysocial}/webchat/v1/chat.js`);
+    await page.evaluate(mountWithFirstLoader, [`${CDN.easysocial}/webchat/v1/app.js`]);
+    const { field, sent, dialog } = chat(page);
+    await field.fill("Hello");
+    await field.press("Enter");
+    await expect(sent).toContainText("Sent");
+    await expect.poll(() => api.lead.sockets.size).toBe(1);
+    if (isMinimised) {
+      await page.evaluate(() => (window as unknown as { panel: { hide(): void } }).panel.hide());
+      await expect(dialog).toBeHidden();
+      await expect.poll(() => api.lead.sockets.size).toBe(0);
+    }
+    const search = page.getByRole("searchbox", { name: "Search" });
+    await search.focus();
+    const count = api.requests.length;
+    api.business.enabled = false;
+    if (!isMinimised) network.breakSockets();
+    // Minimised it asks for the unread count when somebody looks at the page, at most every five seconds
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+          return api.requests.slice(count).some(({ status }) => status === 403);
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+    await page.waitForTimeout(300);
+    await expect(dialog).toBeHidden();
+    await expect(search).toBeFocused();
+  });
+}

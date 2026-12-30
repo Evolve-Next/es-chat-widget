@@ -50,11 +50,13 @@ export const mountPanel = (
 
   // Header
   const avatar = h("div", { className: "avatar" }, [icon(CHAT_PATH, "0 0 24 24", "currentColor")]);
-  if (settings.avatarUrl) {
+  /** Not before the chat is opened: for a Visitor who comes back, the app is loaded on every page. */
+  const showPicture = () => {
+    if (!settings.avatarUrl || avatar.querySelector("img")) return;
     const image = h("img", { attrs: { src: settings.avatarUrl, alt: "", referrerpolicy: "no-referrer" } });
     image.addEventListener("error", () => image.remove(), { once: true });
     avatar.append(image);
-  }
+  };
   const newChatItem = h("button", { className: "menu-item", attrs: { type: "button" }, text: APP_TEXT.newChat });
   newChatItem.addEventListener("click", () => confirm.open());
   const soundItem = h("button", { className: "menu-item", attrs: { type: "button", role: "menuitemcheckbox" } }, [
@@ -308,6 +310,15 @@ export const mountPanel = (
     }
   };
 
+  /** The first loader cannot take the chat away. It moves focus to its launcher, also from a field of the page. */
+  const closeOnly = () => {
+    if (!isOpen) return;
+    const isElsewhere = !activeElement();
+    const field = document.activeElement;
+    frame.requestClose();
+    if (isElsewhere && field instanceof HTMLElement) field.focus({ preventScroll: true });
+  };
+
   let isDrawing = false;
   const draw = () => {
     isDrawing = false;
@@ -315,7 +326,7 @@ export const mountPanel = (
     if (state.phase === "hidden") {
       conversation.destroy();
       if (frame.remove) frame.remove();
-      else frame.requestClose();
+      else closeOnly();
       return;
     }
     frame.setUnread?.(state.unreadCount);
@@ -364,6 +375,7 @@ export const mountPanel = (
     open(takeFocus) {
       panel.hidden = false;
       isOpen = true;
+      showPicture();
       scroller.opened();
       // Another tab may have switched it
       drawSound();
@@ -385,6 +397,7 @@ export const mountPanel = (
       conversation.minimise();
     },
     reattached: () => scroller.restore(),
+    unmount: () => conversation.destroy(),
     handleKey(event) {
       if (confirm.handleKey(event) || menu.handleKey(event) || composer.handleKey(event)) return;
       if (event.key === "Escape" && !isComposing(event)) {

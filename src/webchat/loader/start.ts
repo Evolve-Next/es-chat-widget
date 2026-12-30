@@ -107,6 +107,8 @@ export const startWebChat = async ({
   let isWaiting = false;
   let unread: number | null = null;
   let attempts = 0;
+  /** The page does not want the chat. */
+  let isGone = false;
 
   const readDirection = () => (frame.dir = getComputedStyle(document.body).direction);
 
@@ -151,6 +153,7 @@ export const startWebChat = async ({
 
   const mountApp = async () => {
     const app = await loadApp(attempts++);
+    if (isGone) throw new Error();
     return app.mountV1({
       container,
       addStyles: host.addStyles,
@@ -209,7 +212,12 @@ export const startWebChat = async ({
     panel?.reattached?.();
     restoreFocus();
   };
-  const removeHost = keepOnPage(host.element, onAttach, () => log("Hidden: the page keeps removing the chat."));
+  const removeHost = keepOnPage(host.element, onAttach, () => {
+    isGone = true;
+    if (panel?.unmount) panel.unmount();
+    else panel?.hide();
+    log("Hidden: the page keeps removing the chat.");
+  });
   watchPlacement(place);
   place();
   // Unread messages show before the chat is opened. If this fails, opening the chat tries again

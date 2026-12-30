@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import errors from "../../contract/webchat/v1/fixtures/visitor/errors.json" with { type: "json" };
 import oldApi from "../../contract/webchat/v1/fixtures/visitor/old_api.json" with { type: "json" };
 import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
-import { API, CDN, chat, earlyEmbed, embedCode, html, openDocument, SITE, visit } from "./harness.ts";
+import { API, CDN, chat, earlyEmbed, embedCode, html, openDocument, SITE, startChat, visit } from "./harness.ts";
 
 const SETTINGS = `${API}/api/v1/webchat/settings`;
 const AVAILABILITY = `${API}/api/v1/webchat/availability`;
@@ -139,6 +139,42 @@ test.describe("nothing is kept before the first message", () => {
     await expect.poll(others).toEqual(["https://cdn.example.com/support.png"]);
     await expect.poll(() => requests.length).toBe(5);
   });
+});
+
+test("a Visitor who comes back: the business picture still waits for the opening", async ({ page }) => {
+  const { network, requests } = await visit(page, { settings: "decision_example" });
+  await startChat(page, network);
+  requests.length = 0;
+  await page.reload();
+  await expect.poll(() => requests.some((url) => url.includes("/app.js"))).toBe(true);
+  await page.waitForTimeout(700);
+  expect(requests.filter((url) => url.includes("cdn.example.com"))).toEqual([]);
+  // What one page costs: the loader, the settings, the app, and at most one look for unread messages
+  const paths = requests.map((url) => new URL(url).pathname);
+  expect(paths.filter((path) => !path.endsWith("/unread")).sort()).toEqual([
+    "/api/v1/webchat/settings",
+    "/webchat/v1/app.js",
+    "/webchat/v1/chat.js",
+  ]);
+  expect(paths.length).toBeLessThanOrEqual(4);
+  await chat(page).launcher.click();
+  await expect.poll(() => requests.some((url) => url.includes("cdn.example.com"))).toBe(true);
+});
+
+test("after a finished reset the next page costs no more than for a stranger", async ({ page }) => {
+  const { network, requests } = await visit(page);
+  const { api } = network;
+  const { menuButton, menu, host, launcher } = await startChat(page, network);
+  await menuButton.click();
+  await menu.getByRole("menuitem", { name: "Start new chat" }).click();
+  await host.getByRole("button", { name: "Start new chat" }).click();
+  await expect.poll(() => api.lead.over).toBe("CONVERSATION_REVOKED");
+  await page.waitForTimeout(500);
+  requests.length = 0;
+  await page.reload();
+  await expect(launcher).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(requests).toHaveLength(2);
 });
 
 test("works where storage is blocked", async ({ page }) => {
