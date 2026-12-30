@@ -6,8 +6,8 @@ import { renderContent } from "./content";
 export interface MessageList {
   /** The list itself. */
   element: HTMLElement;
-  /** Makes the list show these. Elements of messages that stay are kept, and so are focus and selection in them. */
-  update(items: ChatItem[]): void;
+  /** Makes the list show these. Without `canAct` a failed message only says so: nothing can be sent any more. Elements of messages that stay are kept, and so are focus and selection in them. */
+  update(items: ChatItem[], canAct: boolean): void;
   /** The element of a message that is shown. */
   find(key: string): HTMLElement | undefined;
 }
@@ -61,7 +61,7 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
     return { element: row, body, meta, content: "", state: "" };
   };
 
-  const drawMeta = (item: ChatItem): Node[] => {
+  const drawMeta = (item: ChatItem, canAct: boolean): Node[] => {
     const { status, failure, key, reactions } = item;
     const nodes: Node[] = [];
     for (const side of ["visitor", "business"] as const) {
@@ -79,10 +79,16 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
     if (status !== "failed") {
       const time = when(item.createdAt);
       if (time) nodes.push(time);
-      if (status) nodes.push(h("span", { className: "status", text: APP_TEXT.status[status] }));
+      if (status) {
+        nodes.push(
+          h("span", { attrs: { "aria-hidden": "true" }, text: "·" }),
+          h("span", { className: "status", text: APP_TEXT.status[status] }),
+        );
+      }
       return nodes;
     }
     nodes.push(h("span", { className: "failure", text: APP_TEXT.failures[failure ?? ""] ?? APP_TEXT.status.failed }));
+    if (!canAct) return nodes;
     if (item.canRetry) nodes.push(textButton(APP_TEXT.retry, () => options.retry(key)));
     if (item.content.type === "text") nodes.push(textButton(APP_TEXT.edit, () => options.edit(item)));
     const whatsapp = failure === "VERIFICATION_FAILED" ? options.whatsapp() : null;
@@ -93,7 +99,7 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
   return {
     element,
     find: (key) => rows.get(key)?.element,
-    update(items) {
+    update(items, canAct) {
       const shown = new Set(items.map(({ key }) => key));
       for (const [key, row] of rows) {
         if (shown.has(key)) continue;
@@ -109,10 +115,10 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
           row.body.replaceChildren(...renderContent(item.content));
         }
         const { createdAt, status, failure, canRetry, reactions } = item;
-        const state = JSON.stringify([createdAt, status, failure, canRetry, reactions]);
+        const state = JSON.stringify([createdAt, status, failure, canRetry, reactions, canAct]);
         if (state !== row.state) {
           row.state = state;
-          row.meta.replaceChildren(...drawMeta(item));
+          row.meta.replaceChildren(...drawMeta(item, canAct));
         }
         if (element.children[index] !== row.element) element.insertBefore(row.element, element.children[index] ?? null);
       });

@@ -267,6 +267,20 @@ test("right to left: sides follow the page, and each text its own direction", as
   expect(ours!.x - panel!.x).toBeLessThan(20);
   await expect(received.first()).toHaveCSS("direction", "rtl");
   await expect(received.last()).toHaveCSS("direction", "ltr");
+  // The time comes first, read from the right, then the dot and the status; "10:35 AM" is not turned around
+  const parts = await sent.locator(".meta > *").evaluateAll((all) => all.map((e) => e.getBoundingClientRect().x));
+  expect(parts).toEqual([...parts].sort((a, b) => b - a));
+  const [digits, half] = await sent.locator("time").evaluate((time) => {
+    const at = (start: number, end: number) => {
+      const range = document.createRange();
+      range.setStart(time.firstChild!, start);
+      range.setEnd(time.firstChild!, end);
+      return range.getBoundingClientRect().x;
+    };
+    const { length } = time.textContent!;
+    return [at(0, 1), at(length - 1, length)];
+  });
+  expect(digits).toBeLessThan(half!);
 });
 
 test("the page swaps its body: the conversation, its place and the draft stay", async ({ page }) => {

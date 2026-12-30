@@ -3,7 +3,7 @@ import { WHATSAPP_PATH } from "../../core/icons";
 import type { WebChatFrame, WebChatPanel } from "../app-interface";
 import { paint } from "../colour";
 import type { ChatItem, Conversation, ConversationState } from "../conversation";
-import { CHAT_PATH, CLOSE_PATH } from "../icons";
+import { CHAT_PATH, CLOSE_PATH, DOWN_PATH } from "../icons";
 import type { WebChatSettings } from "../settings";
 import { DEFAULT_SETTINGS } from "../settings";
 import { APP_TEXT } from "../strings";
@@ -117,7 +117,10 @@ export const mountPanel = (
       composer.focus();
     },
   });
-  const typing = h("p", { className: "typing", text: APP_TEXT.typing(settings.name) });
+  const typing = h("p", { className: "typing", attrs: { dir: "ltr" } }, [
+    h("bdi", { text: settings.name }),
+    document.createTextNode(APP_TEXT.typing),
+  ]);
   const notices = createNotices({
     settings,
     business,
@@ -137,7 +140,11 @@ export const mountPanel = (
     { className: "conversation", attrs: { tabindex: "0", role: "group", "aria-label": APP_TEXT.conversation } },
     present([older, loading, welcome, privacy, starterGroup, log]),
   );
-  const jump = h("button", { className: "jump", attrs: { type: "button" } });
+  const jumpText = h("span");
+  const jump = h("button", { className: "jump", attrs: { type: "button" } }, [
+    jumpText,
+    icon(DOWN_PATH, "0 0 24 24", "currentColor"),
+  ]);
   jump.addEventListener("click", () => {
     scroller.toNews();
     // The button goes away
@@ -233,8 +240,7 @@ export const mountPanel = (
   });
   const drawJump = () => {
     jump.hidden = !scroller.hasNewsBelow();
-    // The arrow comes from the stylesheet: it says nothing that the text does not
-    jump.textContent = APP_TEXT.newMessages(conversation.getState().unreadCount);
+    jumpText.textContent = APP_TEXT.newMessages(conversation.getState().unreadCount);
   };
 
   const news = createNews({ businessName: settings.name, list, say: announcer.say });
@@ -252,7 +258,7 @@ export const mountPanel = (
     loading.hidden = phase !== "loading" || items.length > 0;
     older.hidden = !hasOlder;
     older.textContent = isLoadingOlder ? APP_TEXT.loadingOlder : APP_TEXT.older;
-    list.update(items);
+    list.update(items, phase !== "outdated");
     typing.hidden = !state.businessTyping;
     return { mustSee: notices.update(state) };
   };

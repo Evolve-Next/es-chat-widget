@@ -38,7 +38,8 @@ export const APP_TEXT = {
     INVALID_REQUEST: "This message was not accepted. Please change it.",
   } as Record<string, string>,
   reaction: (who: string, emoji: string) => `Reaction from ${who}: ${emoji}`,
-  typing: (name: string) => `${name} is typing…`,
+  /** After the name of the business. */
+  typing: " is typing…",
   newMessages: (count: number) => (count === 1 ? "1 new message" : `${count} new messages`),
   older: "Show earlier messages",
   loadingOlder: "Loading earlier messages…",

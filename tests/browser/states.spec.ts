@@ -163,6 +163,7 @@ const STATES: Record<string, State> = {
       await parts.launcher.click();
       await parts.field.fill("a".repeat(4100));
       await expect(parts.host.locator("#counter")).toContainText("4 characters too long");
+      await expect(parts.host.locator("#counter")).toHaveCSS("color", "rgb(185, 28, 28)");
     },
   },
 };
@@ -394,6 +395,9 @@ test("an outdated version sends nothing more and keeps the draft", async ({ page
   const visited = await visit(page);
   const parts = chat(page);
   await STATES["update required"]!.reach(page, visited, parts);
+  // It waits for the refreshed page: neither button could do anything for it here
+  await expect(parts.sent.last()).toContainText("Not sent");
+  await expect(parts.sent.last().getByRole("button")).toHaveCount(0);
   const count = visited.network.api.requests.length;
   await say(parts, "Still there?");
   await expect(parts.field).toHaveValue("Still there?");

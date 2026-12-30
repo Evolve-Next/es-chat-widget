@@ -72,7 +72,7 @@ a {
 // Our own texts are English, also on a page that reads from right to left: each keeps its full stop at its end
 .strip,
 .hint,
-.typing,
+time,
 .loading-chat,
 .failure,
 .status,
@@ -345,7 +345,7 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 6px;
+  gap: 0 4px;
   max-width: 85%;
   padding: 0 4px;
   color: $muted;
@@ -353,11 +353,6 @@ a {
 
   .visitor > & {
     justify-content: flex-end;
-  }
-
-  .status::before {
-    content: "· ";
-    content: "· " / "";
   }
 }
 
@@ -371,7 +366,7 @@ a {
 }
 
 .failure,
-.error {
+.hint.error {
   color: #b91c1c;
   font-weight: 500;
 }
@@ -408,6 +403,10 @@ a {
   margin: 0;
   color: $muted;
   font-size: 13px;
+}
+
+.typing {
+  align-self: flex-start;
 }
 
 .loading-chat {
@@ -594,6 +593,9 @@ code {
 .jump {
   flex: none;
   align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   min-height: 36px;
   margin: 4px 16px 8px;
   padding: 4px 16px;
@@ -604,9 +606,9 @@ code {
   font-size: 14px;
   font-weight: 600;
 
-  &::after {
-    content: " ↓";
-    content: " ↓" / "";
+  svg {
+    width: 18px;
+    height: 18px;
   }
 
   @include focus-ring;
