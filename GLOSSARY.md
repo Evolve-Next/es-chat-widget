@@ -84,3 +84,14 @@ the Visitor gets back.
 
 **Change**: something that happened in a conversation, with its place in the order (`sequence`): a message, a reaction, a
 receipt. **Checkpoint**: the cursor from which the next changes are asked for.
+
+**Upload**: one file of the Visitor on its way: waiting, uploading, checking or failed. When it is ready it becomes a
+message and leaves the list. A **selection** is what the Visitor picked at once, five files at most.
+
+**Grant**: the API's permission to write one file into the storage, for ten minutes. The space it keeps for that file is the
+**reservation**.
+
+**Voice note**: a recording made in the chat. Any other sound is an audio file.
+
+**Prompt**: a message of the business that asks for one answer: reply buttons, a list, a date or a rating (CSAT). **Open**
+until it is **answered** or **closed**. A **stale** answer came too late.

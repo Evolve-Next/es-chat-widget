@@ -147,6 +147,8 @@ src/webchat/
   loader/             → chat.js: embed tag, settings source and retries, host element, keeping it on the page, launcher, place beside the widget
   app/                → app.js: panel, menu, composer, text formatting, phone keyboard
   conversation/       the conversation engine, without a screen: identity, sending, tabs, history, live delivery
+  media/              files and voice notes, without a screen: uploads, recorder, files as blob: addresses
+  actions/            answers to prompts, reactions, calendar, location and links, without a screen
   app-interface.ts    what the two files know about each other
   settings.ts         settings as the chat uses them, and their defaults
   dev/                script of /webchat.html (never shipped)
@@ -167,12 +169,23 @@ src/webchat/
   messages and changes, `Live` keeps an open chat up to date, `Store` is what the tabs share, and a `Scope` ends
   everything that waits when a conversation or an open chat ends. A `message.*` event applies only right behind the one
   before it; a gap is filled with GET /events first.
+- **Files and voice notes**: `createMedia` (`media/index.ts`) gives `uploads`, `voice` and `files`. It builds on the engine
+  and needs one thing that the engine does not give out yet: `secret()` (`media/ports.ts`, `Chat`). Everything belongs to a
+  `Session`, one conversation: when the secret changes, transfers, recording and `blob:` addresses end at once. A file holds
+  one of the two places from its grant until the API checks it, and one that failed gives its reservation back, because the
+  API counts reservations too. What the API sends is only shown inline when it is a picture, a video or a sound: a `blob:`
+  page would run as the customer's website.
+- **Actions**: `createActions` (`actions/index.ts`) says how to show a prompt (`choice`) and a reaction, on top of the
+  engine's state. `visibleItems` leaves out reactions on their way, which are items of the engine but no lines of the chat.
+- **A website with a Content-Security-Policy** has to allow the API and the storage in `connect-src`, and `blob:` in
+  `img-src` and `media-src`.
 - **What the engine stores** (`localStorage`, from the first send on, keys `es-webchat:…`): the secret, texts without an
   acknowledgement, the unread count and read position, and after a reset the old secret until the API revoked it.
 - **Its tests** (`tests/unit/webchat/conversation/`) run tabs with a simulated clock, storage and network
   (`tests/webchat/world.ts`) against an API in memory (`tests/webchat/fake-api.ts`), which checks every request, frame and
   answer against the pinned contract and knows neither fetch nor Socket.IO, so other tests can use it. `interleavings`
-  runs random orders of events: `WEBCHAT_SEED=<n>` repeats one, `WEBCHAT_SEEDS=<count>` runs more.
+  runs random orders of events: `WEBCHAT_SEED=<n>` repeats one, `WEBCHAT_SEEDS=<count>` runs more. `media/` has the same for
+  files, with `tests/webchat/media-world.ts` (microphone, storage, `blob:` addresses) and `fake-files.ts` (the API's side).
 - **Nothing is stored** in the browser, and nothing but the settings, `app.js` and the business's picture is requested,
   before the first message.
 - **Styles** are `loader.scss` and `app.scss`, inlined as text into the scripts. px only, logical properties for

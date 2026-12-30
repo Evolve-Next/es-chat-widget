@@ -229,7 +229,7 @@ export class UploadQueue {
 
   private async _run(item: Item, work: Scope): Promise<void> {
     await work.settle(item.cleared);
-    const outcome = await this._attempt(item, work);
+    const outcome = await work.settle(this._attempt(item, work));
     if (isDone(outcome)) {
       item.leave();
       item.mediaId = outcome.mediaId;
