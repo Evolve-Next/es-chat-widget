@@ -50,6 +50,12 @@ After an edit, set `version` in `manifest.json` and `openapi.json`, and the SHA-
 
 ## Changelog
 
+**1.5.0** only adds:
+
+- Settings: `whatsapp.connected_number`, for the confirmation of another number.
+- Schemas for `last_message` of a Lead and for a found message (`LeadLastMessage`, `FoundMessage`).
+- Text: a suspended format stops every sender, a suspension of the uploads only the Visitor; the reactions of the team; repeats, expiry and limits of an upload.
+
 **1.4.0** only adds: `scope` in the Visitor settings, which stays the same when the widget key changes. `client_message_id` on the team's own rows. `visitor_code` in the answer of `lead/dashboard/queue` (`LeadQueue`). Text: GET /events is the heartbeat of an open, visible chat.
 
 **1.3.0** only adds:
