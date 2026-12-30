@@ -369,6 +369,44 @@ test.describe("sending files", () => {
     finish();
   });
 
+  for (const route of ["POST /uploads", "POST /uploads/:id/complete"]) {
+    test(`the chat takes nothing now (${route}): the words of the business, no reason, and the draft stays`, async ({
+      page,
+    }) => {
+      const { api, host, input, tray, uploads, unavailable, field, announcer, finish } = await start(page);
+      const words = wireFixtures.default.unavailable_message;
+      await field.fill("My draft");
+      api.refuseNext(route, "CHAT_UNAVAILABLE", 100);
+      await input.setInputFiles([pdf("a.pdf"), pdf("b.pdf"), pdf("c.pdf")]);
+      await tray.getByRole("button", { name: "Send 3 files" }).click();
+      await expect(unavailable).toContainText(words);
+      await expect(announcer).toContainText(words);
+      await expect(uploads.locator(".failure")).toHaveText(Array(3).fill("The file was not sent."));
+      await expect(host).not.toContainText(/block|temporarily|File sharing/i);
+      await expect(field).toHaveValue("My draft");
+      const asked = api.count(route);
+      await page.waitForTimeout(1500);
+      expect(api.count(route)).toBe(asked);
+      api.refuseNothing();
+      await uploads
+        .first()
+        .getByRole("button", { name: /^Try again/ })
+        .click();
+      await expect(uploads).toHaveCount(2, { timeout: 15_000 });
+      finish();
+    });
+  }
+
+  test("a picture with too many pixels: the reason fits", async ({ page }) => {
+    const { api, input, tray, uploads, finish } = await start(page);
+    api.files.verdicts.set("front.jpg", "FILE_TOO_LARGE");
+    await input.setInputFiles(photo());
+    await tray.getByRole("button", { name: "Send 1 file" }).click();
+    await expect(uploads).toContainText("This picture is too large to check. Please send a smaller one.");
+    await expect(uploads.getByRole("button", { name: /^Try again/ })).toHaveCount(0);
+    finish();
+  });
+
   test("switched off in the middle: what waits stops, what was sent stays, text goes on", async ({ page }) => {
     const { api, input, tray, uploads, attach, sent, field, host, finish } = await start(page);
     await input.setInputFiles(photo());

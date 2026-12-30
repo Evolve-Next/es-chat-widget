@@ -69,8 +69,8 @@ export const createUploadList = (options: {
     if (state === "checking") return MEDIA_TEXT.checking;
     return pausedUntil ? APP_TEXT.waitingUntil(momentText(pausedUntil)) : MEDIA_TEXT.waiting;
   };
-  const problemOf = ({ failure, retryAt }: Upload) =>
-    `${uploadProblem(failure ?? "")}${retryAt ? ` ${APP_TEXT.retryAfter(momentText(retryAt))}` : ""}`;
+  const problemOf = ({ failure, retryAt, kind }: Upload) =>
+    `${uploadProblem(failure ?? "", kind)}${retryAt ? ` ${APP_TEXT.retryAfter(momentText(retryAt))}` : ""}`;
 
   const drawRow = (row: Row, upload: Upload) => {
     const { key, name, state, progress, canRetry, retryAt } = upload;

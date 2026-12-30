@@ -111,7 +111,8 @@ export interface Conversation {
   secret(): string | null;
   /**
    * A request about files was refused. If that means that the conversation or Web chat is over, it ends here just as if
-   * the engine had been told, also while minimised. Anything else changes nothing.
+   * the engine had been told, also while minimised. If the chat takes nothing now, it says so as after a refused text.
+   * Anything else changes nothing.
    *
    * @param secret the one of that request: a late answer about an older conversation does not end this one
    */
@@ -921,9 +922,11 @@ export const createConversation = (options: ConversationOptions): Conversation =
     },
     reportFailure(failure, secret) {
       checkIdentity();
-      if (stopped || !OVER.has(failure.verdict)) return;
+      if (stopped) return;
       // The website or this version is refused as such. The others are about one conversation
       const isAboutUs = session.identity?.secret === secret;
+      if (isAboutUs && failure.verdict === "unavailable") return unavailable();
+      if (!OVER.has(failure.verdict)) return;
       if (isAboutUs || failure.verdict === "hidden" || failure.verdict === "update") over(failure);
     },
     destroy() {

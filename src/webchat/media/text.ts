@@ -1,4 +1,5 @@
 /** What the chat says about files and voice notes, in English. */
+import type { FileKind } from "../contract/limits";
 import type { VoiceRefusal } from "./voice";
 
 const PROBLEMS: Record<string, string> = {
@@ -18,11 +19,21 @@ const PROBLEMS: Record<string, string> = {
   UPLOADS_DISABLED: "File sharing is off. You can still send text messages.",
   UPLOAD_UNAVAILABLE: "File sharing is temporarily unavailable. You can still send text messages.",
   UPLOAD_RATE_LIMITED: "You have sent many files. Please wait before you send another one.",
+  // Why is not for the Visitor. The chat shows what the business says about it
+  CHAT_UNAVAILABLE: "The file was not sent.",
   NETWORK: "The file was not sent. Check your connection and try again.",
 };
 
-/** Explains why a file was refused or failed. `code` is a `Refusal` or the `failure` of an upload. */
-export const uploadProblem = (code: string): string => PROBLEMS[code] ?? "The file was not sent. Please try again.";
+/**
+ * Explains why a file was refused or failed.
+ *
+ * @param code a `Refusal` or the `failure` of an upload
+ * @param checked what the API was given to check. Of a picture it also limits the width, the height and the frames
+ */
+export const uploadProblem = (code: string, checked?: FileKind): string =>
+  code === "FILE_TOO_LARGE" && checked === "image"
+    ? "This picture is too large to check. Please send a smaller one."
+    : (PROBLEMS[code] ?? "The file was not sent. Please try again.");
 
 const VOICE_PROBLEMS: Record<VoiceRefusal, string> = {
   denied: "The microphone is blocked. Allow it for this website in your browser, or type your message.",

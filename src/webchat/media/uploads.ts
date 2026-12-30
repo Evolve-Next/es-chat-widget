@@ -214,6 +214,13 @@ export class UploadQueue {
     for (const item of this.items) if (item.view.state !== "failed") this._fail(item, { code: "UPLOADS_DISABLED" });
   }
 
+  /** The chat takes nothing now. The API would refuse the files that it has not got yet, one after the other. */
+  private _halt(code: string): void {
+    for (const item of this.items) {
+      if (item.view.state === "waiting" || item.view.state === "uploading") this._fail(item, { code });
+    }
+  }
+
   /** Something changed in the chat: a file that is ready may be able to go now. */
   handOver(): void {
     const { items } = this._chat.getState();
@@ -323,6 +330,7 @@ export class UploadQueue {
       this._off();
       this.disable();
     }
+    if (failure.verdict === "unavailable") this._halt(failure.code);
     const resumes = failure.verdict === "transient";
     if (!failure.retryAfterMs) return { code: failure.code, resumes };
     return { code: failure.code, resumes, retryAt: this._ports.clock.now() + failure.retryAfterMs };

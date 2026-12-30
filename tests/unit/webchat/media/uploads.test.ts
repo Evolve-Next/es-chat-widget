@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import states from "../../../../contract/webchat/v1/fixtures/visitor/upload.states.json";
+import type { Upload } from "../../../../src/webchat/media";
 import { MEDIA_TEXT, uploadProblem } from "../../../../src/webchat/media/text";
 import { examples } from "../../../webchat/fake-api";
 import { makeFile, MediaTab, pdf } from "../../../webchat/media-world";
@@ -647,6 +648,48 @@ describe("limits", () => {
     await world.advance(10_000);
     expect(received()).toEqual(["b.pdf", "a.pdf"]);
   });
+});
+
+describe("the chat takes nothing now, and nobody says why", () => {
+  it.each(["POST /uploads", "POST /uploads/:id/complete"])(
+    "%s: every file stops, the chat knows, and nothing is tried again by itself",
+    async (route) => {
+      await me.start();
+      world.api.refuseNext(route, "CHAT_UNAVAILABLE", 100);
+      add("1.pdf", "2.pdf", "3.pdf");
+      await world.advance(5000);
+      expect(shown()).toEqual(["1", "2", "3"].map((name) => `${name}.pdf CHAT_UNAVAILABLE`));
+      expect(me.tab.state.isAvailable).toBe(false);
+      settled();
+      const asked = count(route);
+      expect(asked).toBeLessThanOrEqual(2);
+      await world.advance(600_000);
+      expect(count(route)).toBe(asked);
+
+      world.api.refuseNothing();
+      retry("2.pdf");
+      await world.advance(10_000);
+      expect(received()).toEqual(["2.pdf"]);
+      expect(shown()).toHaveLength(2);
+    },
+  );
+
+  it("the text hints at no reason", () => {
+    expect(uploadProblem("CHAT_UNAVAILABLE")).toBe("The file was not sent.");
+  });
+});
+
+it("a picture with too many pixels is not told that it is larger than 16 MB", async () => {
+  await me.start();
+  files().verdicts.set("wide.png", "FILE_TOO_LARGE");
+  me.media.uploads.add([{ file: makeFile("wide.png", 1000, "image/png") }]);
+  await world.advance(10_000);
+  const [{ failure, kind, canRetry }] = me.uploads as [Upload];
+  expect(canRetry).toBe(false);
+  expect(uploadProblem(failure!, kind)).toBe("This picture is too large to check. Please send a smaller one.");
+  // Before the upload, and for every other file, it is the size
+  expect(uploadProblem("FILE_TOO_LARGE")).toBe("This file is larger than 16 MB.");
+  expect(uploadProblem("FILE_TOO_LARGE", "video")).toBe("This file is larger than 16 MB.");
 });
 
 describe("the business switches uploads off", () => {
