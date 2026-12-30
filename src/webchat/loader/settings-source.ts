@@ -57,6 +57,9 @@ export const fixtureSettingsSource = (fixtures: Record<string, unknown>): Settin
 
 const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16_000];
 
+/** A longer wait is not worth it: the Visitor has left the page, and `setTimeout` turns 25 days into no wait at all. */
+const LONGEST_WAIT_MS = 5 * 60_000;
+
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Resolves at once, or when an offline browser is back online. */
@@ -67,7 +70,8 @@ const online = () =>
 
 /**
  * Loads settings, retrying temporary failures quietly after 1, 2, 4, 8 and 16 seconds (plus up to 25% jitter, and never
- * before the delay the server asked for). Rejects with the last error.
+ * before the delay the server asked for). Rejects with the last error, also when the server asks for more than five
+ * minutes.
  */
 export const loadWithRetry = async (
   source: SettingsSource,
@@ -80,6 +84,7 @@ export const loadWithRetry = async (
     } catch (error) {
       const delay = RETRY_DELAYS_MS[attempt];
       if (!(error instanceof SettingsError) || !error.retryable || delay === undefined) throw error;
+      if (error.retryAfterMs > LONGEST_WAIT_MS) throw error;
       await wait(Math.max(delay * (1 + random() * 0.25), error.retryAfterMs));
       await online();
     }

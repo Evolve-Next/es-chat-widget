@@ -220,3 +220,11 @@ test("a tag without a key does not stop the next one, which has it", async ({ pa
   });
   await expect(chat(page).launcher).toBeVisible({ timeout: 5000 });
 });
+
+test("a very long retry_after does not turn into no wait at all", async ({ page }) => {
+  const { requests } = await visit(page, {
+    api: (route) => route.fulfill({ status: 429, headers: cors, json: { payload: { retry_after: 3_000_000 } } }),
+  });
+  await page.waitForTimeout(2500);
+  expect(requests.filter((url) => url === SETTINGS)).toHaveLength(1);
+});
