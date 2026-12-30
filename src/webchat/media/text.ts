@@ -1,0 +1,32 @@
+/** What the chat says about files and voice notes, in English. */
+
+const PROBLEMS: Record<string, string> = {
+  TOO_MANY_FILES: "You can send up to 5 files at a time.",
+  UNSUPPORTED_FILE_TYPE:
+    "This file type is not supported. You can send images, videos, audio, PDF, Word, Excel, PowerPoint, TXT and CSV files.",
+  FILE_TOO_LARGE: "This file is larger than 16 MB.",
+  EMPTY_FILE: "This file is empty.",
+  CAPTION_TOO_LONG: "The caption is longer than 1,024 characters.",
+  CAPTION_NOT_ALLOWED: "Audio files are sent without a caption.",
+  FILE_MISMATCH: "This file is not what its name says. Please send it in its original format.",
+  FILE_MALFORMED: "This file is damaged and could not be opened.",
+  FILE_ENCRYPTED:
+    "This file is protected with a password, so it could not be checked. Please send a copy without a password.",
+  FILE_UNSAFE: "This file is not safe, so it was not sent.",
+  PROCESSING_FAILED: "This file could not be checked. Please try again.",
+  UPLOADS_DISABLED: "File sharing is off. You can still send text messages.",
+  UPLOAD_UNAVAILABLE: "File sharing is temporarily unavailable. You can still send text messages.",
+  UPLOAD_RATE_LIMITED: "You have sent many files. Please wait before you send another one.",
+  NETWORK: "The file was not sent. Check your connection and try again.",
+};
+
+/** Explains why a file was refused or failed. `code` is a `Refusal` or the `failure` of an upload. */
+export const uploadProblem = (code: string): string => PROBLEMS[code] ?? "The file was not sent. Please try again.";
+
+export const MEDIA_TEXT = {
+  waiting: "Waiting",
+  uploading: "Uploading",
+  checking: "Checking file…",
+  fileUnavailable: "This attachment is no longer available",
+  fileFailed: "This attachment could not be loaded. Please try again.",
+};

@@ -15,6 +15,8 @@ import { fileURLToPath } from "node:url";
 import type { ValidateFunction } from "ajv/dist/2020.js";
 import { Ajv2020 } from "ajv/dist/2020.js";
 
+import { FakeFiles } from "./fake-files.ts";
+
 type Json = Record<string, unknown>;
 
 const contract = join(dirname(fileURLToPath(import.meta.url)), "../../contract/webchat/v1/");
@@ -61,6 +63,8 @@ export interface ApiRequest {
 export interface ApiAnswer {
   status: number;
   body: Json;
+  /** Of a file, which has no JSON. */
+  file?: { type: string; content: string };
 }
 
 export interface SocketClient {
@@ -108,6 +112,8 @@ interface Business {
   /** Can take new conversations. */
   isBelowDailyCap: boolean;
   needsVerification: boolean;
+  /** Visitors can upload files. */
+  takesUploads: boolean;
 }
 
 export class FakeApi {
@@ -118,6 +124,8 @@ export class FakeApi {
   businesses: Business[];
   proofs = new Set<string>();
   usedProofs = new Set<string>();
+  /** Uploads, the storage behind them, and the files of all conversations. */
+  files: FakeFiles;
 
   #now: () => number;
   #ids = 0;
@@ -127,6 +135,7 @@ export class FakeApi {
 
   constructor(options: { now: () => number; keys?: string[]; origins?: string[] }) {
     this.#now = options.now;
+    this.files = new FakeFiles(options.now, this.violations);
     this.businesses = [this.addBusiness(options.keys ?? ["wc_7kP9mX2q"], options.origins ?? ["https://example.com"])];
   }
 
@@ -148,6 +157,7 @@ export class FakeApi {
       isAvailable: true,
       isBelowDailyCap: true,
       needsVerification: false,
+      takesUploads: true,
     };
     (this.businesses ??= []).push(business);
     return business;
@@ -172,7 +182,7 @@ export class FakeApi {
     const answer = this.#answer(request);
     this.requests.push({ ...request, at: this.#now(), status: answer.status });
     const operation = this.#operation(request);
-    if (operation) {
+    if (operation && !answer.file) {
       const schema = operation.responses[answer.status]?.content?.["application/json"]?.schema.$ref;
       const code = (answer.body.payload as Json | undefined)?.code;
       if (!schema) throw new Error(`The contract has no ${answer.status} for ${request.method} ${request.path}`);
@@ -242,6 +252,7 @@ export class FakeApi {
 
   end(lead: FakeLead, code: "CONVERSATION_EXPIRED" | "CONVERSATION_REVOKED"): void {
     lead.over = code;
+    this.files.revoke(lead);
     this.signal(lead, { event: "conversation.revoked", data: { code } });
     this.disconnect(lead);
   }
@@ -267,7 +278,10 @@ export class FakeApi {
   // HTTP
 
   #operation(request: ApiRequest): Operation | undefined {
-    return operations[request.path.split("?")[0]!]?.[request.method.toLowerCase()];
+    const template = `${BASE}${routeOf(request).split(" ")[1]!}`
+      .replace("uploads/:id", "uploads/{uploadId}")
+      .replace("files/:id", "files/{fileId}");
+    return operations[template]?.[request.method.toLowerCase()];
   }
 
   #answer(request: ApiRequest): ApiAnswer {
@@ -288,8 +302,8 @@ export class FakeApi {
     for (const name of url.searchParams.keys()) {
       if (!operation.parameters?.some((parameter) => parameter.name === name)) return complain(`query ${name}`);
     }
-    for (const { name, required } of operation.parameters ?? []) {
-      if (required && !url.searchParams.has(name)) return complain(`no ${name}`);
+    for (const { name, required, in: place } of operation.parameters ?? []) {
+      if (place === "query" && required && !url.searchParams.has(name)) return complain(`no ${name}`);
     }
     const key = headers["x-widget-key"];
     if (!key) return complain("no widget key");
@@ -329,6 +343,7 @@ export class FakeApi {
     switch (route) {
       case "GET /availability":
         if (!business!.isAvailable) return pinned("availability", "unfunded_existing_chat");
+        if (!business!.takesUploads) return pinned("availability", "uploads_off");
         return pinned("availability", business!.isBelowDailyCap ? "decision_example" : "daily_cap_existing_chat");
       case "GET /conversation":
         return this.#conversation(lead);
@@ -341,6 +356,9 @@ export class FakeApi {
       case "POST /messages":
         return this.#accept(lead, request.body as Json);
     }
+    const outcome = this.files.handle(route, lead, request.path.split("/")[5] ?? "", request.body as Json);
+    if (typeof outcome === "string") return refusal(outcome);
+    if (outcome) return "content" in outcome ? { status: 200, body: {}, file: outcome } : outcome;
     throw new Error(`The fake has no ${route}`);
   }
 
@@ -430,7 +448,10 @@ export class FakeApi {
     }
     if (content.type !== "interactive") {
       if (["image", "video", "audio", "document"].includes(content.type as string)) {
-        return { refused: refusal("FILE_NOT_FOUND") };
+        const kind = content.type as string;
+        const media = this.files.attach(lead, content[kind] as Json);
+        if (typeof media === "string") return { refused: refusal(media) };
+        content = { ...content, [kind]: media };
       }
       return this.#create(lead, { ...content, sender: "visitor", client_message_id: clientId });
     }
@@ -504,7 +525,7 @@ export class FakeApi {
       expires_at: new Date(lead.lastMessageAt + 30 * DAY_MS).toISOString(),
       unread_count: this.unread(lead),
       can_send: lead.business.isAvailable,
-      can_upload: lead.business.isAvailable,
+      can_upload: lead.business.isAvailable && lead.business.takesUploads,
       last_message_id: lead.messages.at(-1)?.id ?? null,
       event_cursor: this.#cursor(lead, "events"),
       event_sequence: lead.events.length,
@@ -565,7 +586,12 @@ export class FakeApi {
   }
 }
 
-const routeOf = ({ method, path }: ApiRequest) => `${method} ${path.split("?")[0]!.slice(BASE.length)}`;
+/** Such as "GET /messages" or "POST /uploads/:id/complete". */
+export const routeOf = ({ method, path }: Pick<ApiRequest, "method" | "path">) =>
+  `${method} ${path
+    .split("?")[0]!
+    .slice(BASE.length)
+    .replace(/^\/(uploads|files)\/[^/]+/, "/$1/:id")}`;
 
 const success = (status: number, payload: Json): ApiAnswer => ({
   status,
@@ -583,7 +609,9 @@ const refusalCase = (name: string): ApiAnswer => {
 
 /** The contract ignores fields that it does not know. The widget must not send any. */
 const unknownField = (body: Json): string | null => {
-  const known = ["client_message_id", "type", "reply_to", "context", "verification", body.type];
+  const known = body.client_upload_id
+    ? ["client_upload_id", "filename", "content_type", "size"]
+    : ["client_message_id", "type", "reply_to", "context", "verification", body.type];
   const context = ["page_url", "page_title", "referrer", "utm", "device_type", "language", "timezone"];
   const extra = [
     ...Object.keys(body).filter((name) => !known.includes(name)),

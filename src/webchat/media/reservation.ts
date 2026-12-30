@@ -1,0 +1,63 @@
+import type { FilesApi, Grant, UploadRequest } from "../contract/files-api";
+import type { Failure } from "../contract/visitor";
+import type { Answer } from "../contract/visitor-api";
+
+type Repeat = <T>(request: () => Promise<Answer<T>>) => Promise<Answer<T>>;
+
+/**
+ * The space that the API keeps for one file, under one client upload ID. Asking again never reserves twice, and
+ * `release` gives back what may have been reserved, also when no answer ever came.
+ */
+export class Reservation {
+  grant: Grant | null = null;
+  /** Milliseconds since 1970. Counted from the first request, as a repeated one gets the first answer again. */
+  expiresAt = Infinity;
+  /** The storage has the file. */
+  isStored = false;
+
+  private _api: FilesApi;
+  private _secret: string;
+  private _request: UploadRequest;
+  private _now: () => number;
+  private _askedAt: number | null = null;
+  private _asking: Promise<Answer<Grant>> | null = null;
+  private _released: Promise<void> | null = null;
+
+  constructor(api: FilesApi, secret: string, request: UploadRequest, now: () => number) {
+    this._api = api;
+    this._secret = secret;
+    this._request = request;
+    this._now = now;
+  }
+
+  ask(): Promise<Answer<Grant>> {
+    if (this.grant) return Promise.resolve({ ok: true, value: this.grant });
+    this._askedAt ??= this._now();
+    const askedAt = this._askedAt;
+    this._asking = this._api.reserve(this._secret, this._request).then((answer) => {
+      if (answer.ok) {
+        this.grant = answer.value;
+        this.expiresAt = askedAt + answer.value.lifetimeMs;
+      }
+      return answer;
+    });
+    return this._asking;
+  }
+
+  /** @param repeat how to repeat a request that nobody answered */
+  release(repeat: Repeat): Promise<void> {
+    return (this._released ??= this._release(repeat));
+  }
+
+  private async _release(repeat: Repeat): Promise<void> {
+    if (!this._asking) return;
+    let answer: Answer<Grant> | Failure = await this._asking;
+    // Perhaps it was reserved, by this request or one before it: the same request tells. A limit is an answer: what is
+    // reserved already is never refused
+    if (!answer.ok && answer.verdict === "transient" && answer.code !== "UPLOAD_RATE_LIMITED")
+      answer = await repeat(() => this.ask());
+    if (!answer.ok) return;
+    const { uploadId } = answer.value;
+    await repeat(() => this._api.cancel(this._secret, uploadId));
+  }
+}
