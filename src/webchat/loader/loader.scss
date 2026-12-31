@@ -11,7 +11,7 @@
 
 .frame {
   --raise: 0px;
-  // Distance of the button from the bottom of the screen, kept in one place so phones can raise it later
+  // Distance of the button from the bottom of the screen
   --edge-y: 0px;
   --y: max(var(--edge-y), var(--raise));
   --sb: env(safe-area-inset-bottom, 0px);
@@ -44,6 +44,8 @@
   // Seen in forced colours only, where backgrounds and shadows are gone
   border: 1px solid transparent;
   border-start-start-radius: 24px;
+  // Round as well as soon as the button stands above the edge
+  border-end-start-radius: min(24px, var(--y) * 2);
   direction: ltr;
   font:
     700 19px/24px system-ui,
@@ -79,7 +81,17 @@
 
 .raised .launcher {
   padding-bottom: 17px;
-  border-end-start-radius: 24px;
+}
+
+// On an iPhone held upright, Safari keeps taps near the bottom edge for itself while its bar is small or gone: the first one
+// only brings the bar back. With the bar at the top it keeps more of the screen, and only then there is a safe area
+@supports (-webkit-touch-callout: none) {
+  @media (orientation: portrait) {
+    .frame {
+      --edge-y: calc(20px + env(safe-area-inset-bottom) * 2.5);
+      --sb: 0px;
+    }
+  }
 }
 
 .label {

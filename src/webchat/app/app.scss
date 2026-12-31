@@ -829,8 +829,17 @@ code {
     height: var(--view-height, 100%);
     border: 0;
     border-radius: 0;
-    // Hides the page around the chat while the on-screen keyboard slides in and out
-    box-shadow: 0 0 0 100vmax var(--ground);
+    box-shadow: none;
+
+    // Hides the page above and below the chat while the on-screen keyboard is there. Safari shows it between the two, and
+    // paints no shadow outside of the visible part
+    &::before {
+      content: "";
+      position: fixed;
+      inset: -50vh 0;
+      z-index: -1;
+      background: inherit;
+    }
   }
 
   .header {

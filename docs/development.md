@@ -190,7 +190,8 @@ src/webchat/
   behaviour, `scripts/build-webchat.mjs` pins exact Socket.IO/Engine.IO versions (`WRITTEN_FOR`), replaces unused parts
   (WebTransport, binary packet encoders/decoders, legacy URL/querystring parsers replaced with native `URL` and
   `URLSearchParams`, and XHR long-polling replaced with `fetch` + `AbortController` so closing aborts pending polls), and
-  mangles internal property names in `OWN_NAMES` (checked against the contract, storage and loader boundary).
+  mangles internal property names in `OWN_NAMES` (checked against the contract, storage and loader boundary). Both files
+  are built for `es2020`; older browsers show no button.
   `tests/browser/live-socket.spec.ts` verifies the built `app.js` against a real cross-origin Socket.IO server over both
   WebSocket and long-polling.
 

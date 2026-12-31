@@ -597,8 +597,10 @@ export const mountPanel = (
   const keepFocus = (event: KeyboardEvent) =>
     trapTab(panel, "a[href], button, input, textarea, video, [tabindex='0']", event, true);
 
+  let pageTop = 0;
   return {
     open(takeFocus, from) {
+      pageTop = scrollY;
       syncTheme();
       document.addEventListener("click", clicked);
       panel.hidden = false;
@@ -635,6 +637,8 @@ export const mountPanel = (
       // Loading older messages ends here, and that is no failure
       firstBefore = null;
       panel.hidden = true;
+      // An iPhone moves the page when the keyboard comes, and leaves it there
+      if (phone.matches) scrollTo({ top: pageTop, behavior: "instant" });
       announcer.clear();
       conversation.minimise();
     },

@@ -193,6 +193,8 @@ const app = readFileSync(new URL(`../${outDir}/webchat/v1/app.js`, import.meta.u
 const appVersion = createHash("sha256").update(app).digest("hex").slice(0, 10);
 await run("src/webchat/loader/index.ts", "chat.js", "iife", {
   define: { __WEBCHAT_APP_VERSION__: JSON.stringify(appVersion) },
+  // As app.js: a browser that cannot read this could not open the chat either, and shows no button
+  target: "es2020",
 });
 
 for (const file of ["app.js", "chat.js"]) failOnOwnName(`${outDir}/webchat/v1/${file}`);

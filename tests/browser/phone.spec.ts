@@ -139,3 +139,33 @@ test.describe("swiping", () => {
     });
   }
 });
+
+test("closing gives the page back where it was, also when the keyboard moved it", async ({ page }) => {
+  await visit(page, { html: { css: "body{min-height:4000px}html{scroll-behavior:smooth}" } });
+  const { launcher, field, close, dialog } = chat(page);
+  await page.evaluate(() => scrollTo({ top: 700, behavior: "instant" }));
+  await launcher.click();
+  await field.click();
+  // What an iPhone does to bring the field above the keyboard
+  await page.evaluate(() => scrollTo({ top: 1212, behavior: "instant" }));
+  await close.click();
+  await expect(dialog).toBeHidden();
+  expect(await page.evaluate(() => scrollY)).toBe(700);
+});
+
+test("around the chat its own ground is painted, not the page", async ({ page }) => {
+  await visit(page);
+  const { launcher, dialog } = chat(page);
+  await launcher.click();
+  await expect(dialog).toBeVisible();
+  const around = await dialog.evaluate((panel) => {
+    const { position, top, bottom, backgroundColor } = getComputedStyle(panel, "::before");
+    return {
+      position,
+      room: [top, bottom].map(parseFloat),
+      same: backgroundColor === getComputedStyle(panel).backgroundColor,
+    };
+  });
+  expect(around).toEqual({ position: "fixed", room: [-innerHalf(page), -innerHalf(page)], same: true });
+});
+const innerHalf = (page: Page) => page.viewportSize()!.height / 2;
