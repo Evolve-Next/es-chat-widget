@@ -74,15 +74,15 @@ export const mountPanel = (
     image.addEventListener("error", () => image.remove(), { once: true });
     avatar.append(image);
   };
-  /** The conversation that the reset question is about. Before its first message is accepted it has no secret yet. */
-  let askedFor: { secret: string | null; first?: string } = { secret: null };
+  /** The conversation that the reset question is about. In the moment of the first send it has no name yet. */
+  let askedFor: { id: string | null; first?: string } = { id: null };
   const isAskedFor = () => {
-    const secret = conversation.secret();
-    if (askedFor.secret || !secret) return askedFor.secret === secret;
+    const id = conversation.id();
+    if (askedFor.id || !id) return askedFor.id === id;
     return conversation.getState().items.some(({ key }) => key === askedFor.first);
   };
   const newChatItem = button("menu-item", APP_TEXT.newChat, () => {
-    askedFor = { secret: conversation.secret(), first: conversation.getState().items[0]?.key };
+    askedFor = { id: conversation.id(), first: conversation.getState().items[0]?.key };
     confirm.open();
   });
   const soundItem = h("button", { className: "menu-item", attrs: { type: "button", role: "menuitemcheckbox" } }, [

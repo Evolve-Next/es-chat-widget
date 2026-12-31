@@ -177,6 +177,26 @@ describe("when nobody answers", () => {
     expect(third - second).toBeLessThan(2600);
   });
 
+  it("Try again waits too, for as long as the API asked", async () => {
+    const tab = world.tab();
+    for (let i = 0; i < 6; i++) world.api.refuseNext("POST /conversations", "SERVICE_UNAVAILABLE_with_retry_after");
+    tab.chat.send("Hello");
+    let failed;
+    for (let i = 0; i < 2000 && !failed; i++) {
+      await world.advance(50);
+      failed = tab.state.items.find(({ status }) => status === "failed");
+    }
+    const before = world.api.count("POST /conversations");
+    const last = world.api.requests.at(-1)!.at;
+    tab.chat.retry(failed!.key);
+    await world.advance(20_000);
+    expect(world.api.count("POST /conversations")).toBe(before + 1);
+    expect(
+      world.api.requests.filter(({ path }) => path.endsWith("/conversations")).at(-1)!.at - last,
+    ).toBeGreaterThanOrEqual(5000);
+    expect(tab.texts).toEqual(["Hello"]);
+  });
+
   it("a wait too long for a browser's timer does not become none", async () => {
     const tab = world.tab();
     const handle = world.api.handle.bind(world.api);

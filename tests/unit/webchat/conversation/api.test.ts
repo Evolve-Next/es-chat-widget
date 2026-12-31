@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Ports } from "../../../../src/webchat/conversation";
-import { createConversation } from "../../../../src/webchat/conversation";
+import { createConversation, hasStoredChat } from "../../../../src/webchat/conversation";
 
 const REAL = "https://api.easysocial.in";
 const OTHER = "https://api.example.com";
@@ -122,4 +122,18 @@ it("no request tells the API more of the page than its origin, whatever the poli
   const requests = site.heard.filter(({ request }) => request !== "socket");
   expect(requests.length).toBeGreaterThan(3);
   expect(new Set(requests.map(({ policy }) => policy))).toEqual(new Set(["strict-origin"]));
+});
+
+it("a Visitor who comes back is known only to the API that they wrote to", async () => {
+  const site = website();
+  const chat = site.page(REAL, "wc_a", "scope_a");
+  chat.send("Hello");
+  await wait();
+  chat.destroy();
+  const keys = [...site.storage.keys()];
+  expect(hasStoredChat(keys, `${REAL}/`)).toBe(true);
+  expect(hasStoredChat(keys, "HTTPS://API.easysocial.in:443")).toBe(true);
+  for (const api of [OTHER, `${REAL}:8443`, REAL.replace("https", "http"), "nowhere"]) {
+    expect(hasStoredChat(keys, api)).toBe(false);
+  }
 });

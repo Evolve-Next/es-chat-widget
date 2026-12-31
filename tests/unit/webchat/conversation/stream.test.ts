@@ -48,6 +48,48 @@ describe("more new messages than fit on the page that was loaded", () => {
     expect(shown(stream)).toEqual(["m1", "m2", "m3", "m4", "m5"]);
   });
 
+  it("an older page that comes meanwhile shows none of them twice", () => {
+    const stream = start("m0");
+    stream.receivePage({ changes: [created(1), created(2)], after: "c2", hasMore: true });
+    stream.addOlder({ messages: [message("m0"), message("m1"), message("m2")], older: null });
+    stream.receivePage({ changes: [created(3)], after: "c3", hasMore: true });
+    expect(shown(stream)).toEqual(["m0", "m1", "m2", "m3", "m4"]);
+  });
+
+  it("a reaction to one that waits, and the answer to a question that waits, are there when it appears", () => {
+    const stream = start("m0");
+    const question: Message = {
+      ...message("m1"),
+      content: {
+        type: "prompt",
+        header: null,
+        body: "Which one?",
+        footer: null,
+        question: { kind: "button", options: [{ id: "a", title: "A" }] },
+        state: "open",
+        selectedOptionId: null,
+      } as Message["content"],
+    };
+    const answer: Message = {
+      ...message("m2"),
+      sender: "visitor",
+      replyTo: "m1",
+      content: { type: "reply", optionId: "a", title: "A" } as Message["content"],
+    };
+    const changes: Change[] = [
+      { eventId: "e1", sequence: 1, what: { kind: "created", message: question, closedPrompts: [] } },
+      { eventId: "e2", sequence: 2, what: { kind: "reaction", messageId: "m1", sender: "visitor", emoji: "👍" } },
+      { eventId: "e3", sequence: 3, what: { kind: "created", message: answer, closedPrompts: ["m1"] } },
+      { ...created(3), eventId: "e4", sequence: 4 },
+    ];
+    stream.receivePage({ changes, after: "c4", hasMore: false });
+    expect(shown(stream)).toEqual(["m1", "m2", "m3", "m4"]);
+    expect(stream.messages[0]).toMatchObject({
+      reactions: { visitor: "👍" },
+      content: { state: "answered", selectedOptionId: "a" },
+    });
+  });
+
   it.each(["a message that the history does not show", null])("none stays hidden when the last one was %s", (last) => {
     const stream = start(last, 4);
     stream.receivePage({ changes: [created(5)], after: "c5", hasMore: false });

@@ -103,6 +103,8 @@ export interface Conversation {
   loadOlder(): void;
   /** "Try again" of the unavailable message. */
   checkAvailability(): void;
+  /** What this browser calls the conversation, from the first send on. True at this moment, as `secret`. */
+  id(): string | null;
   /**
    * For requests about files: the secret of the accepted conversation, or null. True at this moment, also when another
    * tab reset or started one just now. A change is announced to the subscribers, without the secret. It belongs into the
@@ -940,6 +942,10 @@ export const createConversation = (options: ConversationOptions): Conversation =
       applied([]);
     },
     checkAvailability,
+    id() {
+      checkIdentity();
+      return session.identity?.id ?? null;
+    },
     secret() {
       checkIdentity();
       return !stopped && session.identity?.accepted ? session.identity.secret : null;

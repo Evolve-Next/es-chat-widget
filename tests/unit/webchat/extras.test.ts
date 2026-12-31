@@ -1,5 +1,5 @@
 /** Files, voice notes, choices, dates, locations and reactions on the screen, with everything behind them standing still. */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import messages from "../../../contract/webchat/v1/fixtures/visitor/messages.json";
 import contractLimits from "../../../contract/webchat/v1/limits.json";
@@ -1233,6 +1233,62 @@ it("without a preview ID the generic preview does not fetch the original", async
     host.remove();
     vi.unstubAllGlobals();
   }
+});
+
+describe("a photo that is saved from the viewer", () => {
+  const viewing = async () => {
+    const world = new World();
+    const page = new MediaTab(world);
+    const lead = await page.start();
+    const id = world.api.files.give(lead, "image/jpeg", "photo");
+    const shown = await mount(page.tab.chat, page.media);
+    const save = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    onTestFinished(() => {
+      save.mockRestore();
+      shown.panel.unmount?.();
+    });
+    world.api.say(lead, { type: "image", image: { id } });
+    await world.advance(500);
+    shown.button("View photo")!.click();
+    await world.advance(500);
+    const closeViewer = () => shown.find(".viewer .overlay-head button:last-child")!.click();
+    return { world, page, id, save, closeViewer, ...shown };
+  };
+
+  it("is saved although the Visitor closes the viewer right after the tap", async () => {
+    const { world, save, button, closeViewer } = await viewing();
+    button("Download photo")!.click();
+    closeViewer();
+    await world.advance(1000);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("stays readable for the browser when the viewer closes after the save began", async () => {
+    const { world, page, save, button, closeViewer } = await viewing();
+    button("Download photo")!.click();
+    await world.advance(500);
+    const saved = (save.mock.contexts[0] as HTMLAnchorElement).href;
+    closeViewer();
+    expect([...page.urls.keys()]).toContain(saved);
+  });
+
+  it("says at the photo that it is gone, or that it failed, when the viewer is closed", async () => {
+    const { world, id, save, button, closeViewer, container } = await viewing();
+    button("Download photo")!.click();
+    closeViewer();
+    world.isUp = false;
+    await world.advance(60_000);
+    expect(container.querySelector(".log .file-problem")!.textContent).not.toBe("");
+    world.isUp = true;
+    button("View photo")!.click();
+    await world.advance(500);
+    button("Download photo")!.click();
+    closeViewer();
+    world.api.files.remove(id);
+    await world.advance(1000);
+    expect(save).not.toHaveBeenCalled();
+    expect(container.querySelector(".log")!.textContent).toContain("This attachment is no longer available");
+  });
 });
 
 it("the Visitor cannot save a removed photo from the open viewer", async () => {

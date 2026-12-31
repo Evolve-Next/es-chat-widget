@@ -147,14 +147,15 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
       place.removeAttribute("style");
       swap(place, ...asDocument.nodes);
     };
+    const gone = () => {
+      if (isViewing) viewer.close();
+      watch.close();
+      swap(place, unavailable());
+    };
+    // One for the photo, and not for each look at it: closing the viewer does not end a download
+    const { download, problem, close: endSaving } = saver(media, APP_TEXT.downloadPhoto, gone);
     const open = () => {
       const stage = h("div", { className: "stage" });
-      const gone = () => {
-        viewer.close();
-        watch.close();
-        swap(place, unavailable());
-      };
-      const { download, problem, close } = saver(media, APP_TEXT.downloadPhoto, gone);
       download.hidden = true;
       viewer.open(
         {
@@ -163,7 +164,8 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
           body: [stage, problem, ...captionOf(media.caption)],
           onClose() {
             isViewing = false;
-            close();
+            // If it still fails, the Visitor reads it here
+            place.after(problem);
             large.close();
           },
         },
@@ -221,6 +223,7 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
       close() {
         stopWaiting();
         watch.close();
+        endSaving();
         asDocument?.close?.();
         if (isViewing) viewer.close();
       },

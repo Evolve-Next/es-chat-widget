@@ -672,6 +672,59 @@ it("the reset question stays when the first message of the same conversation is 
   }
 });
 
+it("the reset question stays when another tab delivers the first message", async () => {
+  const world = new World();
+  const first = world.tab();
+  const { container, panel, host } = setup(first.chat);
+  world.lose("request", "POST /conversations", 1);
+  first.chat.send("First message");
+  await world.advance(15);
+  container.querySelector<HTMLElement>('[aria-controls="menu"]')!.click();
+  container.querySelector<HTMLElement>("#menu button")!.click();
+  const question = container.querySelector<HTMLElement>(".confirm")!;
+  expect(question.hidden).toBe(false);
+  // This tab sleeps, and another one takes over
+  first.suspend();
+  const other = world.tab();
+  await world.advance(60_000);
+  expect(other.texts).toEqual(["First message"]);
+  first.resume();
+  for (let i = 0; i < 40; i++) {
+    await world.advance(5);
+    expect(question.hidden).toBe(false);
+  }
+  expect(first.texts).toEqual(["First message"]);
+  panel.unmount?.();
+  host.remove();
+});
+
+it("a tap on the reset question of a tab that has not heard of the next conversation leaves that one alone", async () => {
+  const world = new World();
+  const first = world.tab();
+  const other = world.tab();
+  const { container, panel, host } = setup(first.chat);
+  first.chat.send("First conversation");
+  await world.advance(500);
+  container.querySelector<HTMLElement>('[aria-controls="menu"]')!.click();
+  container.querySelector<HTMLElement>("#menu button")!.click();
+  first.suspend();
+  other.chat.open();
+  await world.advance(500);
+  other.chat.reset();
+  other.chat.send("Next conversation");
+  await world.advance(500);
+  expect(world.api.leads).toHaveLength(2);
+  const question = container.querySelector<HTMLElement>(".confirm")!;
+  expect(question.hidden).toBe(false);
+  question.querySelector<HTMLElement>(".primary")!.click();
+  first.resume();
+  await world.advance(5000);
+  expect(world.api.leads[1]!.over).toBeNull();
+  expect(first.texts).toEqual(["Next conversation"]);
+  panel.unmount?.();
+  host.remove();
+});
+
 it("a rate countdown ends when the panel is removed", () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   const { panel, host } = setup(sampleConversation({ limitedUntil: Date.now() + 5000 }));

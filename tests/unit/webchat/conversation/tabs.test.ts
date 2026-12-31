@@ -494,6 +494,11 @@ it("the badge keeps newer news from another tab when a slow poll returns", async
   await world.advance(1000);
   expect(world.api.unread(world.api.lead)).toBe(1);
   expect(two.state.unreadCount).toBe(1);
+  // The answer that came too late does not end the asking
+  one.close();
+  world.api.say(world.api.lead, "Later");
+  await world.advance(61_000);
+  expect(two.state.unreadCount).toBe(2);
 });
 
 it("another tab sends a waiting text only once the requested delay has passed", async () => {

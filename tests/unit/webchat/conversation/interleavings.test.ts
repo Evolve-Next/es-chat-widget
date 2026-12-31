@@ -600,3 +600,40 @@ it(
     }
   },
 );
+
+it(
+  "a chat of more than a page, opened, reopened, with a gap and own text: complete and in order",
+  { timeout: 60_000 },
+  async () => {
+    for (let wait = 11; wait < 45; wait++) {
+      const world = new World();
+      const tab = world.tab();
+      tab.chat.send("Hello");
+      await world.advance(500);
+      const lead = world.api.lead;
+      tab.reload();
+      tab.chat.open();
+      await world.advance(wait);
+      tab.chat.send("Mine");
+      for (let i = 0; i < 70; i++) world.api.say(lead, `a${i}`);
+      await world.advance(wait % 7);
+      tab.chat.minimise();
+      await world.advance(wait % 5);
+      tab.chat.open();
+      void tab.chat.loadOlder();
+      await world.advance(12);
+      world.api.say(lead, "late");
+      void tab.chat.loadOlder();
+      await world.advance(8000);
+      for (let i = 0; i < 5; i++) {
+        void tab.chat.loadOlder();
+        await world.advance(200);
+      }
+      expect(
+        tab.state.items.map(({ id }) => id),
+        String(wait),
+      ).toEqual(lead.messages.map(({ id }) => id));
+      expect(tab.state.unreadCount, String(wait)).toBe(world.api.unread(lead));
+    }
+  },
+);
