@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
 import type { PageOptions } from "./harness.ts";
-import { focused, startChat, visit } from "./harness.ts";
+import { focused, readAll, startChat, visit } from "./harness.ts";
 import {
   bytes,
   give,
@@ -298,10 +298,19 @@ test.describe("sending files", () => {
   });
 
   test("a Visitor who reads further up sees the file go", async ({ page }) => {
-    const { api, network, host, received, input, tray, uploads, finish } = await start(page);
+    const parts = await start(page);
+    const { api, network, host, received, input, tray, uploads, finish } = parts;
     for (let index = 0; index < 20; index++) api.say(api.lead, `Message ${index}`);
     await expect(received).toHaveCount(20);
-    await host.locator(".conversation").evaluate((view) => (view.scrollTop = 0));
+    await readAll(parts, network);
+    // The browser tells of it with the next frame. Until then the chat keeps the Visitor at the end when its size changes
+    await host.locator(".conversation").evaluate(
+      (view) =>
+        new Promise<void>((resolve) => {
+          view.addEventListener("scroll", () => resolve(), { once: true });
+          view.scrollTop = 0;
+        }),
+    );
     network.storage = new Promise(() => {});
     await input.setInputFiles(pdf("brief.pdf"));
     await expect(received.last()).not.toBeInViewport();
