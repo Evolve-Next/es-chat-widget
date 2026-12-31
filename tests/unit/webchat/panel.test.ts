@@ -162,7 +162,7 @@ describe("sending", () => {
     expect(find(".unavailable")).not.toBeNull();
     expect(find(".message .failure")!.textContent).toBe("Not sent");
     world.api.business.isAvailable = true;
-    button("Try again")!.click();
+    find(".unavailable button")!.click();
     await world.advance(1000);
     await settle();
     expect(find(".unavailable")).toBeNull();

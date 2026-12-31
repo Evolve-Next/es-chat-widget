@@ -49,6 +49,14 @@
   }
 }
 
+.panel ::selection,
+.viewer ::selection {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.viewer :focus-visible {
+  outline-color: var(--on-scrim);
+}
 button,
 textarea {
   margin: 0;
@@ -126,6 +134,7 @@ time,
 }
 
 .logo {
+  background: var(--on-scrim);
   flex: none;
   width: 24px;
   height: 24px;

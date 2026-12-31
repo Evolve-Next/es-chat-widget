@@ -28,6 +28,7 @@ import { createTools } from "./tools";
 import { activeIn, button, glyph, iconButton, NEW_TAB, newTabNote, trapTab } from "./ui";
 import { createUploadList } from "./upload-list";
 import { followVisualViewport, PHONE_QUERY } from "./viewport";
+import { websiteIsDark } from "./website";
 
 const newTabLink = (className: string, label: string, href: string, children: Node[] = []) =>
   h("a", { className, attrs: { href, ...NEW_TAB } }, [...children, h("span", { text: label }), newTabNote()]);
@@ -297,12 +298,11 @@ export const mountPanel = (
       settings.visitorBubbleColor,
       settings.businessBubbleColor,
     );
-    for (const [token, value] of Object.entries(palette)) {
-      panel.style.setProperty(`--${token}`, value);
-      viewer.element.style.setProperty(`--${token}`, value);
+    for (const { style } of [panel, viewer.element]) {
+      style.colorScheme = isDark ? "dark" : "light";
+      for (const [token, value] of Object.entries(palette)) style.setProperty(`--${token}`, value);
     }
   };
-  applyPalette(false);
 
   panel.addEventListener("click", (event) => {
     tools.clicked(event);
@@ -505,6 +505,7 @@ export const mountPanel = (
 
   return {
     open(takeFocus, from) {
+      applyPalette(settings.colorScheme === "auto" ? websiteIsDark() : settings.colorScheme === "dark");
       panel.hidden = false;
       isOpen = true;
       showPicture();
