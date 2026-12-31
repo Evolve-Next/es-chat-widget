@@ -105,6 +105,8 @@ const isDone = (outcome: object): outcome is { mediaId: string } => "mediaId" in
 export class UploadQueue {
   items: Item[] = [];
   pausedUntil = 0;
+  /** Local pictures awaiting their message on this page. */
+  pictures = new Map<string, Blob>();
 
   private _session: Session;
   private _api: FilesApi;
@@ -226,7 +228,10 @@ export class UploadQueue {
     const { items } = this._chat.getState();
     for (const [key, sent] of this._sending) {
       const item = items.find((item) => item.key === key && item.id === null);
-      if (!item) this._sending.delete(key);
+      if (!item) {
+        this._sending.delete(key);
+        if (!items.some((message) => message.key === key)) this.pictures.delete(key);
+      }
       if (item?.failure === "FILE_NOT_FOUND") {
         this._takeBack(key, sent);
         continue;
@@ -250,6 +255,7 @@ export class UploadQueue {
         continue;
       }
       this._sending.set(key, item);
+      if (file.kind === "image") this.pictures.set(key, file.file);
       if (item.reservation) this._reservations.delete(item.reservation);
       this.items = this.items.filter((other) => other !== item);
       item.work?.close();

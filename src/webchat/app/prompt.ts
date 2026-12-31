@@ -42,6 +42,13 @@ const TEXT_OF = { stale: STALE_TEXT, failed: APP_TEXT.choiceFailed };
 export const createPrompt = (first: ChatItem, content: PromptContent, options: PromptOptions): Shown => {
   const { actions, sheet, say } = options;
   const { question } = content;
+  const months = question.kind === "date_picker" ? calendar(question) : null;
+  if (months && !months.length) {
+    return {
+      nodes: [...words("", content.body), h("p", { attrs: { lang: "en" }, text: APP_TEXT.unknown })],
+      heard: [content.body, APP_TEXT.unknown].join("\n"),
+    };
+  }
   let item = first;
   let choice: Choice | null = null;
   /** Its list or calendar is open. */
@@ -80,8 +87,8 @@ export const createPrompt = (first: ChatItem, content: PromptContent, options: P
     if (!choice?.canChoose) return;
     isOpen = true;
     const onClose = () => (isOpen = false);
-    if (question.kind === "date_picker") {
-      const view = createCalendarView(calendar(question), pick, say);
+    if (question.kind === "date_picker" && months) {
+      const view = createCalendarView(months, pick, say)!;
       const zone = h("p", { className: "zone", attrs: { dir: "ltr" }, text: APP_TEXT.timeZone(question.timeZone) });
       const { handleKey } = view;
       sheet.open(

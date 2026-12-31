@@ -1,8 +1,11 @@
 /** Files, voice notes, choices, dates, locations and reactions on the screen, with everything behind them standing still. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import messages from "../../../contract/webchat/v1/fixtures/visitor/messages.json";
 import contractLimits from "../../../contract/webchat/v1/limits.json";
 import schemas from "../../../contract/webchat/v1/schemas.json";
+import { calendar } from "../../../src/webchat/actions";
+import { createCalendarView } from "../../../src/webchat/app/calendar-view";
 import { mountPanel } from "../../../src/webchat/app/panel";
 import { readSettings } from "../../../src/webchat/contract";
 import type { Features } from "../../../src/webchat/contract/features";
@@ -13,6 +16,8 @@ import type { SampleConversation } from "../../../src/webchat/dev/sample-convers
 import { sampleConversation, sampleItem } from "../../../src/webchat/dev/sample-conversation";
 import type { SampleMedia } from "../../../src/webchat/dev/sample-media";
 import { ALL_FEATURES, sampleMedia, sampleUpload } from "../../../src/webchat/dev/sample-media";
+import type { Media as ChatMedia } from "../../../src/webchat/media";
+import { problem } from "../../webchat/fake-api";
 import { MediaTab } from "../../webchat/media-world";
 import { World } from "../../webchat/world";
 
@@ -24,14 +29,15 @@ afterEach(() => {
 
 const ALLOWED = { canStart: true, canSend: true, canUpload: true, canReact: true, canSubmitCsat: true };
 
-const mount = async <C extends Conversation>(
+const mount = async <C extends Conversation, M extends ChatMedia = SampleMedia>(
   conversation: C,
-  media: SampleMedia = sampleMedia(),
+  provided?: M,
   {
     features = {},
     geolocation,
   }: { features?: Partial<Features>; geolocation?: Pick<Geolocation, "getCurrentPosition"> } = {},
 ) => {
+  const media = (provided ?? sampleMedia()) as M;
   const element = document.createElement("div");
   document.body.append(element);
   const container = document.createElement("div");
@@ -67,6 +73,7 @@ const mount = async <C extends Conversation>(
     target.dispatchEvent(event);
   };
   return {
+    host: element,
     container,
     all,
     find,
@@ -258,6 +265,7 @@ describe("received files", () => {
       ]),
       media,
     );
+    button("View photo")!.click();
     expect(all("img")).toHaveLength(0);
     expect(button("Download evil.svg.bin")).toBeDefined();
     expect(button("View photo")).toBeDefined();
@@ -274,6 +282,7 @@ describe("received files", () => {
       media,
     );
     expect(all(".bubble").map((bubble) => bubble.textContent)).toContain("This attachment is no longer availableDemo");
+    button("View photo")!.click();
     expect(container.textContent).toContain("This attachment could not be loaded. Please try again.");
     const again = button("Try again")!;
     again.focus();
@@ -1152,4 +1161,95 @@ describe("what the Visitor can send", () => {
     panel.unmount!();
     expect(media.calls).toEqual(["destroy"]);
   });
+});
+
+it("the Visitor can type an answer when no offered date exists", async () => {
+  const message = structuredClone(messages.date_picker);
+  const { dates, time_zone: timeZone } = message.interactive.action;
+  dates[0]!.date = "2027-02-30";
+  expect(problem("VisitorMessage", message)).toBeFalsy();
+  const months = calendar({ kind: "date_picker", dates, timeZone });
+  expect(() => createCalendarView(months, vi.fn(), vi.fn())).not.toThrow();
+  const question = received(ask({ kind: "date_picker", dates, timeZone }));
+  const { button, find, container } = await mount(active([question]));
+  expect(button("Choose a date")).toBeUndefined();
+  expect(container.textContent).toContain("This message cannot be displayed.");
+  expect(find("textarea")?.matches(":disabled")).toBe(false);
+});
+
+it("the Visitor cannot download a file again after it was removed", async () => {
+  const world = new World();
+  const page = new MediaTab(world);
+  const lead = await page.start();
+  const id = world.api.files.give(lead, "application/pdf", "contents");
+  const { panel, container, host } = await mount(page.tab.chat, page.media);
+  const save = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  try {
+    world.api.say(lead, { type: "document", document: { id, filename: "brief.pdf" } });
+    await world.advance(500);
+    const download = container.querySelector<HTMLElement>('[aria-label="Download brief.pdf"]')!;
+    download.click();
+    await world.advance(500);
+    expect(save).toHaveBeenCalledOnce();
+    expect(page.urls.size).toBe(0);
+    world.api.files.remove(id);
+    download.click();
+    await world.advance(500);
+    expect(world.api.violations).toEqual([]);
+    expect(save).toHaveBeenCalledOnce();
+    expect(container.textContent).toContain("This attachment is no longer available");
+  } finally {
+    save.mockRestore();
+    panel.unmount?.();
+    host.remove();
+  }
+});
+
+it("without a preview ID the generic preview does not fetch the original", async () => {
+  const world = new World();
+  const page = new MediaTab(world);
+  const lead = await page.start();
+  const id = world.api.files.give(lead, "image/jpeg", "photo");
+  const { panel, container, host } = await mount(page.tab.chat, page.media);
+  inView();
+  try {
+    world.api.say(lead, { type: "image", image: { id } });
+    await world.advance(500);
+    expect(world.api.violations).toEqual([]);
+    expect(container.querySelector(".picture")).toBeTruthy();
+    expect(world.api.count("GET /files/:id")).toBe(0);
+  } finally {
+    panel.unmount?.();
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("the Visitor cannot save a removed photo from the open viewer", async () => {
+  const world = new World();
+  const page = new MediaTab(world);
+  const lead = await page.start();
+  const id = world.api.files.give(lead, "image/jpeg", "photo");
+  const { panel, button, container } = await mount(page.tab.chat, page.media);
+  const save = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  try {
+    inView();
+    world.api.say(lead, { type: "image", image: { id } });
+    await world.advance(500);
+    button("View photo")!.click();
+    await world.advance(500);
+    button("Download photo")!.click();
+    await world.advance(500);
+    expect(save).toHaveBeenCalledOnce();
+    expect(page.urls.size).toBe(1);
+    world.api.files.remove(id);
+    button("Download photo")!.click();
+    await world.advance(500);
+    expect(save).toHaveBeenCalledOnce();
+    expect(container.textContent).toContain("This attachment is no longer available");
+    expect(page.urls.size).toBe(0);
+  } finally {
+    panel.unmount?.();
+    vi.unstubAllGlobals();
+  }
 });

@@ -85,33 +85,37 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
       button("text-button", APP_TEXT.retry, () => files.retry(id)),
     ]);
 
-  const document_ = (media: MediaContent, kind?: string): Shown => {
-    const name = safeFileName(media.filename, media.mimeType);
-    const watch = watcher();
-    const place = h("div");
+  const saver = (media: MediaContent, label: string, gone: () => void) => {
     const problem = h("p", { className: "file-problem" });
-    const line = fileLine(name, media.size, kind);
-    let view: FileView | null = null;
-    const download = iconButton("icon-button", APP_TEXT.download(name), DOWNLOAD_PATH, () => {
-      if (view?.state === "ready") save(view.url, name);
-      else if (view?.state === "failed") files.retry(media.id);
-      else if (!view) watch.see(media, show);
+    let stop = () => {};
+    const download = iconButton("icon-button", label, DOWNLOAD_PATH, () => {
+      if (download.classList.contains("busy")) return;
+      stop();
+      stop = files.view({ ...media, download: true }, (view) => {
+        download.classList.toggle("busy", view.state === "loading");
+        problem.textContent = view.state === "failed" ? MEDIA_TEXT.fileFailed : "";
+        if (view.state === "loading") return;
+        if (view.state === "ready") save(view.url, safeFileName(media.filename, media.mimeType));
+        if (view.state === "failed") say(MEDIA_TEXT.fileFailed);
+        if (view.state === "unavailable") {
+          gone();
+          say(MEDIA_TEXT.fileUnavailable);
+        }
+        stop();
+      });
     });
-    const show = (next: FileView) => {
-      const wasWaiting = view?.state !== "ready";
-      view = next;
-      download.classList.toggle("busy", next.state === "loading");
-      problem.textContent = next.state === "failed" ? MEDIA_TEXT.fileFailed : "";
-      if (next.state === "failed") say(MEDIA_TEXT.fileFailed);
-      if (next.state === "unavailable") say(MEDIA_TEXT.fileUnavailable);
-      if (next.state === "ready" && wasWaiting) save(next.url, name);
-      if (next.state === "unavailable") swap(place, unavailable());
-    };
-    place.append(media.available ? card([...line, download]) : unavailable(), problem);
-    return { nodes: [place], heard: `${kind ?? APP_TEXT.document}: ${name}`, close: watch.close };
+    return { download, problem, close: () => stop() };
   };
 
-  const image = (media: MediaContent): Shown => {
+  const document_ = (media: MediaContent, kind?: string): Shown => {
+    const name = safeFileName(media.filename, media.mimeType);
+    const place = h("div");
+    const { download, problem, close } = saver(media, APP_TEXT.download(name), () => swap(place, unavailable()));
+    place.append(media.available ? card([...fileLine(name, media.size, kind), download]) : unavailable(), problem);
+    return { nodes: [place], heard: `${kind ?? APP_TEXT.document}: ${name}`, close };
+  };
+
+  const image = (media: MediaContent, key: string): Shown => {
     const watch = watcher();
     const large = watcher();
     const place = h("div", { className: "picture" });
@@ -123,7 +127,8 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
 
     /** Something that is no picture, or none that this browser knows: at least it can be saved. */
     const showDocument = () => {
-      if (asDocument) return;
+      if (asDocument || !isViewing) return;
+      viewer.close();
       asDocument = document_(media, APP_TEXT.image);
       place.className = "";
       place.removeAttribute("style");
@@ -131,18 +136,21 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
     };
     const open = () => {
       const stage = h("div", { className: "stage" });
-      const saver = iconButton("icon-button", APP_TEXT.downloadPhoto, DOWNLOAD_PATH, () => {
-        if (current?.state === "ready") save(current.url, safeFileName(media.filename, media.mimeType));
-      });
-      let current: FileView | null = null;
-      saver.hidden = true;
+      const gone = () => {
+        viewer.close();
+        watch.close();
+        swap(place, unavailable());
+      };
+      const { download, problem, close } = saver(media, APP_TEXT.downloadPhoto, gone);
+      download.hidden = true;
       viewer.open(
         {
           title: APP_TEXT.image,
-          actions: [saver],
-          body: [stage, ...captionOf(media.caption)],
+          actions: [download],
+          body: [stage, problem, ...captionOf(media.caption)],
           onClose() {
             isViewing = false;
+            close();
             large.close();
           },
         },
@@ -150,16 +158,15 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
       );
       isViewing = true;
       large.see(media, (view) => {
-        current = view;
-        saver.hidden = view.state !== "ready";
+        download.hidden = view.state !== "ready";
         if (view.state === "loading") swap(stage, h("p", { text: APP_TEXT.loadingFile }));
         else if (view.state === "failed") swap(stage, failed(media.id));
-        else if (view.state === "unavailable") swap(stage, unavailable());
+        else if (view.state === "unavailable") gone();
         else if (view.inline === "image") {
           const picture = h("img", { attrs: { src: view.url, alt: name } });
-          picture.addEventListener("error", () => swap(stage, h("p", { text: APP_TEXT.cannotShow })));
+          picture.addEventListener("error", showDocument);
           swap(stage, picture);
-        } else swap(stage, h("p", { text: APP_TEXT.cannotShow }));
+        } else showDocument();
       });
     };
     const opener = button("picture-open", "", open);
@@ -168,27 +175,27 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
     /** `null`: there is no small image, but the picture itself may be fine. */
     const showPicture = (url: string | null) => {
       const picture = url && h("img", { attrs: { src: url, alt: "" } });
-      if (picture) {
-        picture.addEventListener("error", () => (media.previewId ? showPicture(null) : showDocument()));
-      }
+      if (picture) picture.addEventListener("error", () => showPicture(null));
       opener.replaceChildren(picture || glyph(PHOTO_PATH));
       swap(place, opener);
     };
-    const show = (view: FileView) => {
-      const isPreview = media.previewId !== null;
-      if (view.state === "loading") {
-        swap(place, h("span", { className: "sr-only", text: APP_TEXT.loadingFile }));
-      } else if (view.state === "ready") {
-        if (view.inline === "image") showPicture(view.url);
-        else if (isPreview) showPicture(null);
-        else showDocument();
-      } else if (isPreview) showPicture(null);
-      else swap(place, view.state === "failed" ? failed(media.id) : unavailable());
-      place.classList.toggle("busy", view.state === "loading");
-    };
-    if (media.available) {
-      show({ state: "loading" });
-      stopWaiting = whenInView(place, () => watch.see({ id: media.previewId ?? media.id, available: true }, show));
+    const local = files.takePicture(key);
+    const { previewId } = media;
+    if (media.available && previewId) {
+      place.classList.add("busy");
+      stopWaiting = whenInView(place, () =>
+        watch.see({ id: previewId, available: true }, (view) => {
+          if (view.state === "loading") return;
+          place.classList.remove("busy");
+          showPicture(view.state === "ready" && view.inline === "image" ? view.url : null);
+        }),
+      );
+    } else if (media.available && local) {
+      const url = URL.createObjectURL(local);
+      showPicture(url);
+      stopWaiting = () => URL.revokeObjectURL(url);
+    } else if (media.available) {
+      showPicture(null);
     } else {
       place.className = "";
       place.removeAttribute("style");

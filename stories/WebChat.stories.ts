@@ -30,6 +30,7 @@ const drawing = (hue: number, sign: string) =>
   )}`;
 /** What the files of the stories show, by their ID. */
 const sampleFiles = (): Record<string, FileView> => ({
+  small: { state: "ready", url: drawing(200, "Photo"), inline: "image", size: 20_480 },
   photo: { state: "ready", url: drawing(200, "Photo"), inline: "image", size: 184_320 },
   poster: { state: "ready", url: drawing(20, "Video"), inline: "image", size: 20_480 },
   broken: { state: "failed" },
@@ -189,10 +190,16 @@ const types = (...items: ConversationState["items"]) => chat({ items, capabiliti
 export const Photos: Story = types(
   sampleItem("business", {
     type: "image",
-    media: file("photo", { filename: "front.jpg", width: 1280, height: 960, caption: "*Front* view" }),
+    media: file("photo", {
+      previewId: "small",
+      filename: "front.jpg",
+      width: 1280,
+      height: 960,
+      caption: "*Front* view",
+    }),
   }),
-  sampleItem("visitor", { type: "image", media: file("photo", { width: 600, height: 900 }) }),
-  sampleItem("business", { type: "image", media: file("slow", { caption: "Still loading" }) }),
+  sampleItem("visitor", { type: "image", media: file("photo", { previewId: "small", width: 600, height: 900 }) }),
+  sampleItem("business", { type: "image", media: file("slow", { previewId: "pending", caption: "Still loading" }) }),
   sampleItem("business", { type: "image", media: file("broken") }),
   sampleItem("business", { type: "image", media: file("gone", { available: false, caption: "Removed" }) }),
 );

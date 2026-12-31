@@ -70,6 +70,7 @@ export const sampleMedia = (
       viewers.get(id)?.forEach((listener) => listener(view));
     },
     files: {
+      takePicture: () => undefined,
       view({ id, available }, listener) {
         listener(available ? (known.get(id) ?? { state: "loading" }) : { state: "unavailable" });
         const all = viewers.get(id) ?? new Set();

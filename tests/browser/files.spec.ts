@@ -181,9 +181,11 @@ test("what looks like a picture and is a page, a drawing with a script, and name
     document: give(api, "application/pdf", script, { filename: `\u202Efdp.${"<img src=x onerror=alert(3)>"}.exe` }),
   });
   await expect(received).toHaveCount(5);
-  // Pictures load when they come into view
+  // Without previews the original loads only when opened
   for (const bubble of await received.all()) {
     await bubble.scrollIntoViewIfNeeded();
+    const opener = bubble.getByRole("button", { name: "View photo" });
+    if (await opener.count()) await opener.click();
     await expect(bubble.getByRole("button", { name: /^Download/ })).toBeVisible();
   }
   // Nothing of it is shown as a picture or a page: only to be saved, with the ending of an allowed format or none
@@ -212,6 +214,7 @@ test("removed, revoked and suspended files say so, and the words stay", async ({
   api.say(api.lead, { type: "image", image: photo_ });
   const gone = "This attachment is no longer available";
   await expect(received.nth(0)).toHaveText(`${gone}Our shop`);
+  await received.nth(3).getByRole("button", { name: "View photo" }).click();
   await expect(received.nth(3)).toContainText(gone);
 
   // Taken back while the Visitor has the chat open
@@ -273,7 +276,7 @@ test.describe("sending files", () => {
     ).toEqual(["brief.pdf", "one.pdf", "two.pdf"]);
     expect(of("image")[0]).toMatchObject({ image: { caption: "Front *view*" } });
     expect(api.files.overbooked).toBe(0);
-    // The Visitor's own picture, as the API has it now. It loads when it is in view
+    // The Visitor's own picture is still available locally
     await sent.locator(".picture").scrollIntoViewIfNeeded();
     await expect(sent.locator(".picture img")).toBeVisible();
     await uploads.getByRole("button", { name: "Remove: secret.pdf" }).click();

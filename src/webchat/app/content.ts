@@ -76,7 +76,7 @@ export const createContent = (options: ContentOptions): ((item: ChatItem) => Sho
 
   const renderers: { [T in Type]: Renderer<T> } = {
     text: ({ text }) => ({ nodes: formatted(text) }),
-    image: ({ media }) => attachments.image(media),
+    image: ({ media }, item) => attachments.image(media, item.key),
     video: ({ media }) => attachments.video(media),
     audio: ({ media }) => attachments.audio(media),
     document: ({ media }) => attachments.document(media),

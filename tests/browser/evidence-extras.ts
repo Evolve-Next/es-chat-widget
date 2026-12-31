@@ -77,7 +77,14 @@ const begin = async (page: Page, { network }: Visit) => {
 const lampPhoto = async (page: Page, visited: Visit, more: Record<string, unknown> = {}) => {
   const picture = await drawLamp(page);
   const { api } = visited.network;
-  const fields = { filename: "lamp.jpg", width: 640, height: 480, caption: "The *oak* lamp", ...more };
+  const fields = {
+    preview_id: give(api, "image/jpeg", picture).id,
+    filename: "lamp.jpg",
+    width: 640,
+    height: 480,
+    caption: "The *oak* lamp",
+    ...more,
+  };
   return { type: "image", image: give(api, "image/jpeg", picture, fields) };
 };
 const brief = (visited: Visit) => ({

@@ -23,17 +23,20 @@ export type FileView =
   | { state: "failed" };
 
 export interface Files {
+  /** A picture just sent from this tab, for its first display only. */
+  takePicture(key: string): Blob | undefined;
   /**
    * Shows one file, or its preview by `previewId`. `listener` hears the state now and each time it changes.
    *
    * @returns closes the viewer. The file stays in memory as long as anybody views it
    */
-  view(file: { id: string; available: boolean }, listener: (view: FileView) => void): () => void;
+  view(file: { id: string; available: boolean; download?: boolean }, listener: (view: FileView) => void): () => void;
   /** Loads a file again that `failed`. */
   retry(id: string): void;
 }
 
 interface Entry {
+  key: string | symbol;
   id: string;
   view: FileView;
   viewers: Set<(view: FileView) => void>;
@@ -48,7 +51,7 @@ const inlineKind = (type: string) => {
 
 /** The files of one conversation that are on the screen, each of them loaded once. */
 export class FileCache {
-  private _entries = new Map<string, Entry>();
+  private _entries = new Map<string | symbol, Entry>();
   private _session: Session;
   private _api: FilesApi;
   private _ports: MediaPorts;
@@ -64,11 +67,13 @@ export class FileCache {
     });
   }
 
-  view(id: string, listener: (view: FileView) => void): () => void {
-    let entry = this._entries.get(id);
+  view(id: string, listener: (view: FileView) => void, download = false): () => void {
+    // A save needs its own fresh permission, even while the original is on screen.
+    const key = download ? Symbol() : id;
+    let entry = this._entries.get(key);
     if (!entry) {
-      entry = { id, view: { state: "loading" }, viewers: new Set(), work: this._newWork() };
-      this._entries.set(id, entry);
+      entry = { key, id, view: { state: "loading" }, viewers: new Set(), work: this._newWork() };
+      this._entries.set(key, entry);
       void this._load(entry);
     }
     const { viewers } = entry;
@@ -115,8 +120,8 @@ export class FileCache {
   }
 
   private _drop(entry: Entry): void {
-    if (this._entries.get(entry.id) !== entry) return;
-    this._entries.delete(entry.id);
+    if (this._entries.get(entry.key) !== entry) return;
+    this._entries.delete(entry.key);
     entry.viewers.clear();
     entry.work.close();
     if (entry.view.state === "ready") this._ports.urls.revoke(entry.view.url);
@@ -132,10 +137,11 @@ const tell = (viewer: (view: FileView) => void, view: FileView) => {
 };
 
 /** What the screen gets: the files of the current conversation. */
-export const createFiles = (current: () => FileCache | null): Files => ({
-  view({ id, available }, listener) {
+export const createFiles = (current: () => FileCache | null, takePicture: Files["takePicture"]): Files => ({
+  takePicture,
+  view({ id, available, download }, listener) {
     const cache = available ? current() : null;
-    if (cache) return cache.view(id, listener);
+    if (cache) return cache.view(id, listener, download);
     tell(listener, { state: "unavailable" });
     return () => {};
   },

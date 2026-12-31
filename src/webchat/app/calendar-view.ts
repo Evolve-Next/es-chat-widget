@@ -19,6 +19,7 @@ export const createCalendarView = (
   onPick: (optionId: string) => void,
   say: (text: string) => void,
 ) => {
+  if (!months.length) return null;
   const days = months.flatMap((month, index) =>
     month.days.flatMap(({ date, option }) => (option ? [{ date, option, month: index }] : [])),
   );

@@ -60,7 +60,15 @@ export const createMedia = (options: {
   };
 
   const uploads = createUploads({ isEnabled: features.uploads, queue: () => now()?.queue ?? null, chat });
-  const files = createFiles(() => now()?.files ?? null);
+  const files = createFiles(
+    () => now()?.files ?? null,
+    (key) => {
+      const pictures = now()?.queue.pictures;
+      const picture = pictures?.get(key);
+      pictures?.delete(key);
+      return picture;
+    },
+  );
   const voice = createVoice({
     allowed: () => (features.voice && uploads.refresh() ? sessions.current : null),
     upload: (file) => uploads.addVoice(file),
