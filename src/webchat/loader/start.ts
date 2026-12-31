@@ -165,6 +165,7 @@ export const startWebChat = async ({
       embed: { widgetKey, apiBase },
       setUnread,
       remove() {
+        dispose();
         removeHost();
         log("Hidden: the API says that Web chat is not for this page.");
       },
@@ -202,23 +203,28 @@ export const startWebChat = async ({
       }
     }
     // The WhatsApp chat box may have opened while app.js was loading
-    if (!frame.classList.contains("blocked")) show(panel, mayTakeFocus);
+    if (!isGone && !frame.classList.contains("blocked")) show(panel, mayTakeFocus);
   });
 
-  guardKeys(container, (event) => panel?.handleKey(event));
+  const stopKeys = guardKeys(container, (event) => panel?.handleKey(event));
   const restoreFocus = followFocus(host.element);
   const onAttach = () => {
     readDirection();
     panel?.reattached?.();
     restoreFocus();
   };
-  const removeHost = keepOnPage(host.element, onAttach, () => {
+  const stopPlacement = watchPlacement(place);
+  const dispose = () => {
     isGone = true;
+    stopPlacement();
+    stopKeys();
+  };
+  const removeHost = keepOnPage(host.element, onAttach, () => {
+    dispose();
     if (panel?.unmount) panel.unmount();
     else panel?.hide();
     log("Hidden: the page keeps removing the chat.");
   });
-  watchPlacement(place);
   place();
   // Unread messages show before the chat is opened. If this fails, opening the chat tries again
   if (isReturning()) load().catch(() => {});

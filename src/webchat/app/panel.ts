@@ -319,7 +319,7 @@ export const mountPanel = (
   const setModal = () => panel.setAttribute("aria-modal", String(phone.matches));
   phone.addEventListener("change", setModal);
   setModal();
-  followVisualViewport(panel, phone);
+  const stopViewport = followVisualViewport(panel, phone);
 
   const activeElement = () => (panel.getRootNode() as ShadowRoot).activeElement;
   /** Where focus goes when what had it is gone. On a phone the message field would bring up the keyboard. */
@@ -406,8 +406,10 @@ export const mountPanel = (
     if (isElsewhere && field instanceof HTMLElement) field.focus({ preventScroll: true });
   };
 
+  let destroyed = false;
   let isDrawing = false;
   const draw = () => {
+    if (destroyed) return;
     isDrawing = false;
     // A reaction on its way shows at its message
     const state = { ...conversation.getState(), items: visibleItems(conversation.getState()) };
@@ -447,8 +449,14 @@ export const mountPanel = (
   conversation.subscribe(redraw);
   actions.subscribe(redraw);
   const destroy = () => {
+    if (destroyed) return;
+    destroyed = true;
+    phone.removeEventListener("change", setModal);
+    stopViewport?.();
     list.pause();
-    for (const part of [tools, uploads, actions, media, conversation]) part.destroy();
+    list.update([], false);
+    for (const part of [scroller, composer, notices, tools, uploads, actions, media, conversation]) part.destroy();
+    announcer.clear();
   };
   drawSound();
   strip.hidden = jump.hidden = true;

@@ -1,7 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { findEmbedScript } from "../../../src/core/embed";
+import { wireFixtures } from "../../../src/webchat/contract/fixtures";
 import { findLoaderScript, readEmbed } from "../../../src/webchat/loader/embed";
+import { fixtureSettingsSource } from "../../../src/webchat/loader/settings-source";
+import { startWebChat } from "../../../src/webchat/loader/start";
 
 const script = (src: string, data: Record<string, string> = {}) => {
   const element = document.createElement("script");
@@ -42,4 +45,33 @@ describe("findLoaderScript", () => {
     script("https://cdn.easysocial.in/webchat/v1/chat.js", { widgetKey: "wc_1" });
     expect(findEmbedScript()).toBeNull();
   });
+});
+
+it("the page gets its keyboard and resize listeners back when Web chat is switched off", async () => {
+  const added = vi.spyOn(window, "addEventListener");
+  const removed = vi.spyOn(window, "removeEventListener");
+  let remove: (() => void) | undefined;
+  try {
+    const host = await startWebChat({
+      widgetKey: "default",
+      apiBase: location.origin,
+      source: fixtureSettingsSource(wireFixtures),
+      loadApp: async () => ({
+        mountV1(frame) {
+          remove = frame.remove;
+          return { open() {}, hide() {}, handleKey() {} };
+        },
+      }),
+    });
+    host!.shadowRoot!.querySelector<HTMLButtonElement>(".launcher")!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    remove!();
+    expect(host!.isConnected).toBe(false);
+    for (const type of ["resize", "keydown", "keypress", "keyup"]) {
+      const listener = added.mock.calls.find(([name]) => name === type)!;
+      expect(removed).toHaveBeenCalledWith(...listener);
+    }
+  } finally {
+    vi.restoreAllMocks();
+  }
 });

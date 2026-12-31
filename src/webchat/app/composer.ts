@@ -7,6 +7,7 @@ import { glyph } from "./ui";
 export interface Composer {
   element: HTMLElement;
   focus(): void;
+  destroy(): void;
   /** @param limitedUntil milliseconds since 1970, if that is what to tell the Visitor now */
   update(isVerifying: boolean, limitedUntil: number | null): void;
   /** Puts a text that was not sent back into the field, before what is there. */
@@ -92,6 +93,7 @@ export const createComposer = ({ send, typing, say, above, before }: ComposerOpt
   let isVerifying = false;
   let noticeUntil = 0;
   let hasNotice = false;
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   let countdown: ReturnType<typeof setInterval> | undefined;
   const drawHint = () => {
     const wait = limitedUntil ? Math.ceil((limitedUntil - Date.now()) / 1000) : 0;
@@ -128,6 +130,10 @@ export const createComposer = ({ send, typing, say, above, before }: ComposerOpt
 
   return {
     element: form,
+    destroy() {
+      clearTimeout(noticeTimer);
+      clearInterval(countdown);
+    },
     focus: () => field.focus(),
     update(nextVerifying, nextLimit) {
       if (nextVerifying === isVerifying && nextLimit === limitedUntil) return;
@@ -135,7 +141,8 @@ export const createComposer = ({ send, typing, say, above, before }: ComposerOpt
         say(APP_TEXT.verifying);
         noticeUntil = Date.now() + NOTICE_MS;
         // Timers can be a moment early
-        setTimeout(drawHint, NOTICE_MS + 50);
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(drawHint, NOTICE_MS + 50);
       }
       const isNewLimit = nextLimit !== null && nextLimit !== limitedUntil;
       isVerifying = nextVerifying;

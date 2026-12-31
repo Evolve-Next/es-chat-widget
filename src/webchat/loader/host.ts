@@ -64,5 +64,9 @@ export const guardKeys = (element: HTMLElement, onKey: (event: KeyboardEvent) =>
     event.stopImmediatePropagation();
     if (event.type === "keydown") onKey(event);
   };
-  for (const type of ["keydown", "keypress", "keyup"] as const) window.addEventListener(type, guard, true);
+  const keys = ["keydown", "keypress", "keyup"] as const;
+  for (const type of keys) window.addEventListener(type, guard, true);
+  return () => {
+    for (const type of keys) window.removeEventListener(type, guard, true);
+  };
 };

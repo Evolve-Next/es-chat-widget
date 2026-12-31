@@ -2,6 +2,7 @@ import type { ChatItem, Conversation, ConversationState } from "../conversation"
 import type { MessageList } from "./messages";
 
 export interface Scroller {
+  destroy(): void;
   /** Runs `draw`, which shows `state`, and keeps the Visitor at the messages they are looking at. */
   update(state: ConversationState, draw: () => { mustSee: boolean }): void;
   /** Shows the first message that was not seen yet, or else the end. */
@@ -101,17 +102,24 @@ export const createScroller = (options: {
     if (view.scrollTop < TOP && isPlaced && state.hasOlder && !state.isLoadingOlder) conversation.loadOlder();
   });
   // The on-screen keyboard, a notice or a longer draft takes space from the messages
-  new ResizeObserver(() => {
+  let frame = 0;
+  const observer = new ResizeObserver(() => {
     if (!view.clientHeight) return;
     if (isAtEnd && state.items.length) toEnd();
     // Both can change the size again. In here the browser would report that to the page as an error
-    requestAnimationFrame(() => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
       look();
       options.onMove();
     });
-  }).observe(view);
+  });
+  observer.observe(view);
 
   return {
+    destroy() {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    },
     toNews,
     hasNewsBelow: () => isPlaced && state.unreadCount > 0 && !isAtEnd,
     opened() {

@@ -64,7 +64,12 @@ export const watchPlacement = (onChange: () => void, doc: Document = document) =
     if (widget) inside.observe(widget, { attributes: true, attributeFilter: ["class", "style"], subtree: true });
     onChange();
   };
-  watchPage(attach, doc);
+  const stop = watchPage(attach, doc);
   attach();
   window.addEventListener("resize", onChange);
+  return () => {
+    stop();
+    inside.disconnect();
+    window.removeEventListener("resize", onChange);
+  };
 };

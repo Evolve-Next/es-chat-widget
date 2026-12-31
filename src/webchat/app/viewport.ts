@@ -18,4 +18,9 @@ export const followVisualViewport = (panel: HTMLElement, phone: MediaQueryList) 
   viewport.addEventListener("scroll", fit);
   phone.addEventListener("change", fit);
   fit();
+  return () => {
+    viewport.removeEventListener("resize", fit);
+    viewport.removeEventListener("scroll", fit);
+    phone.removeEventListener("change", fit);
+  };
 };

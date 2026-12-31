@@ -7,6 +7,7 @@ import type { Status } from "./status";
 import { button } from "./ui";
 
 export interface Notices {
+  destroy(): void;
   /** Below the messages: what the Visitor has to know, or to decide. */
   element: HTMLElement;
   /** @returns whether something new is there that the Visitor should see now */
@@ -94,6 +95,7 @@ export const createNotices = (options: NoticesOptions): Notices => {
 
   return {
     element,
+    destroy: () => checked?.(),
     update(state, status) {
       const { phase, ended } = state;
       const drafts = ended?.drafts ?? [];

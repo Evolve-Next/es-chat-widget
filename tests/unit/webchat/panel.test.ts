@@ -642,3 +642,18 @@ it("a reset question from the first conversation cannot revoke the next one", as
     host.remove();
   }
 });
+
+it("a rate countdown ends when the panel is removed", () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const { panel, host } = setup(sampleConversation({ limitedUntil: Date.now() + 5000 }));
+  try {
+    expect(vi.getTimerCount()).toBe(1);
+    panel.unmount?.();
+    host.remove();
+    vi.advanceTimersByTime(60000);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+    host.remove();
+  }
+});
