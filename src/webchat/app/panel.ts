@@ -74,7 +74,13 @@ export const mountPanel = (
     image.addEventListener("error", () => image.remove(), { once: true });
     avatar.append(image);
   };
-  const newChatItem = button("menu-item", APP_TEXT.newChat, () => confirm.open());
+  // A failed first send can be reset even before the chat has a secret.
+  const resetTarget = () => conversation.secret() ?? conversation.getState().items[0]?.key;
+  let askedFor: string | undefined;
+  const newChatItem = button("menu-item", APP_TEXT.newChat, () => {
+    askedFor = resetTarget();
+    confirm.open();
+  });
   const soundItem = h("button", { className: "menu-item", attrs: { type: "button", role: "menuitemcheckbox" } }, [
     h("span", { text: APP_TEXT.sound }),
     h("span", { className: "switch" }),
@@ -242,6 +248,7 @@ export const mountPanel = (
     region: announcer.region(),
     behind,
     onConfirm() {
+      if (!askedFor || askedFor !== resetTarget()) return focusHome();
       // A text of the chat before this one, which is still asked about, was not meant
       const { ended } = conversation.getState();
       if (ended) composer.restore(ended.drafts.join("\n"));
@@ -413,6 +420,7 @@ export const mountPanel = (
     frame.setUnread?.(state.unreadCount);
     if (!isOpen) return;
 
+    if (confirm.isOpen && askedFor !== resetTarget()) confirm.close();
     const focus = activeElement();
     const status = statusOf(state);
     scroller.update(state, () => drawConversation(state, status));

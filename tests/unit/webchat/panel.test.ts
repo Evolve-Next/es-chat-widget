@@ -49,7 +49,7 @@ const setup = <C extends Conversation>(conversation: C, wire: unknown = wireFixt
   const submit = () => find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   const button = (text: string) => all("button").find((each) => each.textContent === text && !each.closest("[hidden]"));
   const said = () => all("[aria-live=polite] p").map((line) => line.textContent);
-  return { container, find, all, type, submit, button, said, frame, sound, panel, conversation };
+  return { host: element, container, find, all, type, submit, button, said, frame, sound, panel, conversation };
 };
 
 /** The panel on the real engine, with the API in memory. */
@@ -613,4 +613,32 @@ describe("the menu", () => {
     expect(find(".message")).toBeNull();
     expect(find(".confirm")!.hidden).toBe(true);
   });
+});
+
+it("a reset question from the first conversation cannot revoke the next one", async () => {
+  const world = new World();
+  const first = world.tab();
+  const other = world.tab();
+  const { host, panel, container } = setup(first.chat);
+  try {
+    first.chat.send("First conversation");
+    other.chat.open();
+    await world.advance(500);
+    container.querySelector<HTMLElement>('[aria-controls="menu"]')!.click();
+    container.querySelector<HTMLElement>("#menu button")!.click();
+    const question = container.querySelector<HTMLElement>(".confirm")!;
+    expect(question.hidden).toBe(false);
+    other.chat.reset();
+    await world.advance(500);
+    other.chat.send("Next conversation");
+    await world.advance(500);
+    expect(world.api.leads).toHaveLength(2);
+    expect(first.texts).toEqual(["Next conversation"]);
+    if (!question.hidden) question.querySelector<HTMLElement>(".primary")!.click();
+    await world.advance(500);
+    expect(world.api.leads[1]!.over).toBeNull();
+  } finally {
+    panel.unmount?.();
+    host.remove();
+  }
 });
