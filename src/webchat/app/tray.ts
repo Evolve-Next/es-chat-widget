@@ -35,6 +35,10 @@ const ACCEPT = [...new Set(FORMATS.flatMap(({ ending, type }) => [`.${ending}`, 
 
 export const createTray = (options: {
   uploads: Pick<Uploads, "add">;
+  /** Whether the chat is still the one that the files were picked for. */
+  isSameChat(): boolean;
+  /** It is not: the files go nowhere. */
+  onLost(): void;
   /** Sent, with the `blob:` address of each picture by the key of its upload. Whoever gets one revokes it. */
   onSent(keys: string[], pictures: Map<string, string>): void;
   /** It opened, or it is empty now. */
@@ -148,6 +152,11 @@ export const createTray = (options: {
   };
 
   const submit = () => {
+    // Another tab may have started a new chat just now, and nobody has told this one yet
+    if (!options.isSameChat()) {
+      close();
+      return options.onLost();
+    }
     if (!picked.every(({ caption }) => caption?.check() ?? true)) return;
     const { keys, refused: no } = uploads.add(
       picked.map(({ file, caption }) => ({ file, caption: caption?.value() ?? "" })),

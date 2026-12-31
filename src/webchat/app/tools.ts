@@ -94,6 +94,7 @@ export const createTools = (options: ToolsOptions): Tools => {
   sheet.hidden = true;
   /** The secret of the conversation that the files in the tray were picked for. */
   let owner: string | null = null;
+  const isSameChat = () => conversation.secret() === owner;
   let isReady = false;
   /** One of the three, or none. */
   let shown: { element: HTMLElement; focus(): void } | null = null;
@@ -126,7 +127,14 @@ export const createTools = (options: ToolsOptions): Tools => {
     conversation.checkAvailability();
   };
 
-  const tray = createTray({ uploads, onSent: options.onSent, onToggle: change, say });
+  const tray = createTray({
+    uploads,
+    isSameChat,
+    onLost: () => tell(APP_TEXT.filesNotSent),
+    onSent: options.onSent,
+    onToggle: change,
+    say,
+  });
   const recorder = createRecorder({
     voice,
     onChange: change,
@@ -147,6 +155,19 @@ export const createTools = (options: ToolsOptions): Tools => {
   location.subscribe((now) => now.phase === "refused" && tell(locationProblem(now.reason)));
   for (const part of [tray, recorder, locationSheet]) part.element.hidden = true;
 
+  /** The secret of the conversation that the note is about. */
+  let noted = conversation.secret();
+  /** Takes away a note that is not true any more. */
+  const reviewNote = (canUpload: boolean) => {
+    const secret = conversation.secret();
+    const isOther = secret !== noted;
+    noted = secret;
+    const note = problemText.textContent;
+    // What went down with the last chat is news in the next one
+    const isLoss = note === APP_TEXT.filesNotSent || note === APP_TEXT.recordingNotSent;
+    if ((isOther && !isLoss) || (canUpload && note === uploadProblem("UPLOADS_DISABLED"))) tell("");
+  };
+
   return {
     buttons: [microphone],
     problem,
@@ -165,11 +186,12 @@ export const createTools = (options: ToolsOptions): Tools => {
         menu.element.remove();
       } else if (!menu.element.isConnected) microphone.before(menu.element);
       microphone.hidden = !(canUpload && features.voice);
+      reviewNote(canUpload);
       if (!tray.isOpen) return;
-      const isSameChat = isActive && conversation.secret() === owner;
-      if (canUpload && isSameChat) return;
+      const isOurs = isActive && isSameChat();
+      if (canUpload && isOurs) return;
       tray.close();
-      tell(isSameChat ? uploadProblem("UPLOADS_DISABLED") : APP_TEXT.filesNotSent);
+      tell(isOurs ? uploadProblem("UPLOADS_DISABLED") : APP_TEXT.filesNotSent);
     },
     clicked(event) {
       if (!event.composedPath().includes(menu.element)) menu.close();
