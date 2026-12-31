@@ -831,8 +831,8 @@ code {
     border-radius: 0;
     box-shadow: none;
 
-    // Hides the page above and below the chat while the on-screen keyboard is there. Safari shows it between the two, and
-    // paints no shadow outside of the visible part
+    // Hides the page above and below the chat, where Safari shows it behind its own bars. Known limit, seen on iOS 27.3: with
+    // the on-screen keyboard, the page still shows between the two. Safari paints nothing there that is fixed to the screen
     &::before {
       content: "";
       position: fixed;
