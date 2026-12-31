@@ -132,7 +132,12 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
       holder.className = `bubble fly${row.classList.contains("long") ? " long" : ""}`;
       lay(holder, to.left, to.top, to.width, to.height);
 
-      const x = getComputedStyle(said).direction === "rtl" ? from.right - to.right : from.left - to.left;
+      const range = document.createRange();
+      range.selectNodeContents(holder);
+      const content = range.getBoundingClientRect();
+      const text = content.width > 0 ? content : to;
+      const rawX = getComputedStyle(said).direction === "rtl" ? from.right - text.right : from.left - text.left;
+      const x = Math.min(Math.max(rawX, Math.min(0, to.left - text.left)), Math.max(0, to.right - text.right));
       const y = from.top + from.height / 2 - (to.top + to.height / 2);
 
       said.style.opacity = "0";

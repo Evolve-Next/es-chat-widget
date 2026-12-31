@@ -463,15 +463,16 @@ test("starters, choices and calendar days use --heading colour; top fade clears 
 
   await starters.first().click();
   await expect(sent).toContainText("Sent");
-  // Non-fresh conversation has top fade mask, and pinned heading sits completely below the 16 px fade
+  // Non-fresh conversation has a 28 px top fade mask, and pinned heading sits completely below it
   const mask = await host.locator(".conversation").evaluate((el) => {
     const s = getComputedStyle(el);
     return s.maskImage || s.webkitMaskImage;
   });
   expect(mask).toContain("linear-gradient");
+  expect(mask).toContain("28px");
   const viewTop = (await host.locator(".conversation").boundingBox())!.y;
   const headTop = (await sent.first().boundingBox())!.y;
-  expect(headTop - viewTop).toBeGreaterThanOrEqual(16);
+  expect(headTop - viewTop).toBeGreaterThanOrEqual(28);
 
   // Choices and calendar days match --heading
   api.say(api.lead, PROMPTS.buttons);
@@ -537,4 +538,36 @@ test("dark palette applies to the moving layer, and a team member name rises wit
   await ctrl.pauseNew(false);
   await ctrl.finishAll();
   await expect(sent.last().locator(".bubble")).toHaveText("Pro");
+});
+
+test("choosing a day on the right side of the calendar keeps travelling words inside a phone page in LTR and RTL", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAnimControl(page);
+  for (const rtl of [false, true]) {
+    const { network } = await visit(page, rtl ? { settings: "arabic", html: { attributes: 'dir="rtl"' } } : {});
+    const { api } = network;
+    const ctrl = animControl(page);
+    const { received, host } = await startChat(page, network);
+    api.say(api.lead, PROMPTS.date);
+    await expect(received.locator("button.day")).toHaveCount(4);
+
+    await ctrl.clearLog();
+    await ctrl.pauseNew(true);
+    // Day 15 is Friday (near the right edge of the 7-column calendar)
+    await received.getByRole("button", { name: "15, Date 15/01/2027" }).click();
+    const bounds = await host.locator(".panel").evaluate((panel) => {
+      const p = panel.getBoundingClientRect();
+      const fly = panel.querySelector<HTMLElement>(".flight .fly")!;
+      const range = document.createRange();
+      range.selectNodeContents(fly);
+      const t = range.getBoundingClientRect();
+      return { panelLeft: p.left, panelRight: p.right, textLeft: t.left, textRight: t.right };
+    });
+    expect(bounds.textLeft).toBeGreaterThanOrEqual(bounds.panelLeft - 1);
+    expect(bounds.textRight).toBeLessThanOrEqual(bounds.panelRight + 1);
+    await ctrl.pauseNew(false);
+    await ctrl.finishAll();
+  }
 });

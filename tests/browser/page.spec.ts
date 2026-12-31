@@ -311,3 +311,93 @@ test("send button stays in solid colour while empty, focuses field without sendi
   expect(new Set(menuLook.colors)).toEqual(new Set([menuLook.ink]));
   expect(new Set(menuLook.paddings)).toEqual(new Set(["14px"]));
 });
+
+test("polish details: closed screen, notice gap, WhatsApp button, upload bar, text buttons, business spacing, Turnstile wording", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const network = newNetwork();
+  network.api.business.isAvailable = false;
+  await visit(page, { network });
+  const { launcher, starters, unavailable, host } = chat(page);
+  await launcher.click();
+  await expect(unavailable).toBeVisible();
+  // 1. Closed on first screen: no starters, closed block edges match conversation text
+  await expect(starters).toHaveCount(0);
+  const edges = await host.locator(".panel").evaluate((panel) => {
+    const w = panel.querySelector("#welcome")!.getBoundingClientRect();
+    const u = panel.querySelector(".unavailable p")!.getBoundingClientRect();
+    const b = panel.querySelector(".unavailable .whatsapp-button")!.getBoundingClientRect();
+    return { wLeft: w.left, wRight: w.right, uLeft: u.left, uRight: u.right, bLeft: b.left, bRight: b.right };
+  });
+  expect(Math.abs(edges.uLeft - edges.wLeft)).toBeLessThanOrEqual(1);
+  expect(Math.abs(edges.uRight - edges.wRight)).toBeLessThanOrEqual(1);
+  expect(Math.abs(edges.bLeft - edges.wLeft)).toBeLessThanOrEqual(1);
+  expect(Math.abs(edges.bRight - edges.wRight)).toBeLessThanOrEqual(1);
+  // 3. WhatsApp button: not underlined, flex-centered
+  const wa = unavailable.locator(".whatsapp-button");
+  await expect(wa).toHaveCSS("text-decoration-line", "none");
+  await expect(wa).toHaveCSS("display", "flex");
+  await expect(wa).toHaveCSS("align-items", "center");
+  await expect(wa).toHaveCSS("justify-content", "center");
+
+  // 2. Notice below welcome (outdated) has clear spacing
+  const outdatedNet = newNetwork();
+  outdatedNet.api.refuseNext("GET /availability", "WIDGET_UPDATE_REQUIRED");
+  await visit(page, { network: outdatedNet });
+  await chat(page).launcher.click();
+  await expect(chat(page).host.locator(".outdated")).toBeVisible();
+  const welcomeGap = await chat(page)
+    .host.locator(".panel")
+    .evaluate((panel) => {
+      const w = panel.querySelector("#welcome")!.getBoundingClientRect();
+      const n = panel.querySelector(".outdated")!.getBoundingClientRect();
+      return n.top - w.bottom;
+    });
+  expect(welcomeGap).toBeGreaterThanOrEqual(20);
+
+  // 5, 6, 7. Business message spacing (~14 px), text button left edge, Turnstile wording
+  const chatNet = newNetwork();
+  chatNet.api.business.needsVerification = true;
+  await visit(page, { network: chatNet });
+  const parts = chat(page);
+  await parts.launcher.click();
+  await parts.field.fill("Hello");
+  await parts.field.press("Enter");
+  await expect(parts.host.locator(".check")).toHaveText(/Checked by Cloudflare Turnstile\s*Privacy terms/);
+  await expect(parts.sent).toContainText("Sent");
+
+  chatNet.api.say(chatNet.api.lead, "First business line.");
+  chatNet.api.say(chatNet.api.lead, "Second business line.");
+  await expect(parts.received).toHaveCount(2);
+  const gap = await parts.host.locator(".panel").evaluate((panel) => {
+    const [a, b] = panel.querySelectorAll(".message.business .bubble");
+    return b!.getBoundingClientRect().top - a!.getBoundingClientRect().bottom;
+  });
+  expect(gap).toBeGreaterThanOrEqual(12);
+  expect(gap).toBeLessThanOrEqual(16);
+
+  // 4 & 5. Upload progress bar (3 px flat, no border) and text button alignment
+  chatNet.storage = new Promise(() => {});
+  await parts.host.locator("input[type=file]").setInputFiles({
+    name: "doc.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4"),
+  });
+  const addMoreAlign = await parts.host.locator(".tray").evaluate((tray) => {
+    const fileLeft = tray.querySelector(".file")!.getBoundingClientRect().left;
+    const btn = tray.querySelector(".text-button")!;
+    const range = document.createRange();
+    range.selectNodeContents(btn);
+    return range.getBoundingClientRect().left - fileLeft;
+  });
+  expect(Math.abs(addMoreAlign)).toBeLessThanOrEqual(1);
+  await parts.host.getByRole("button", { name: "Send 1 file" }).click();
+  const bar = parts.host.getByRole("progressbar");
+  await expect(bar).toBeVisible();
+  const barStyle = await bar.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { height: s.height, borderTopWidth: s.borderTopWidth };
+  });
+  expect(barStyle).toEqual({ height: "3px", borderTopWidth: "0px" });
+});

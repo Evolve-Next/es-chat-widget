@@ -5,6 +5,7 @@
 // `content` twice: the second one, with what a screen reader says instead (nothing), is unknown to older browsers.
 
 .panel {
+  --gutter: 32px;
   position: fixed;
   top: 0;
   bottom: 0;
@@ -37,6 +38,7 @@
   }
 
   @media #{$phone} {
+    --gutter: 24px;
     [data-side] & {
       inset: var(--view-top, 0) 0 auto;
       width: 100%;
@@ -128,13 +130,13 @@ time,
   align-items: center;
   gap: 8px;
   padding-block: calc(14px + env(safe-area-inset-top, 0px)) 6px;
-  padding-inline: 32px 14px;
+  padding-inline: var(--gutter) 14px;
   // Dragging the header must not scroll the page behind
   touch-action: none;
 
   @media #{$phone} {
     padding-block: calc(8px + env(safe-area-inset-top, 0px)) 4px;
-    padding-inline: 24px 8px;
+    padding-inline: var(--gutter) 8px;
   }
 }
 
@@ -278,7 +280,7 @@ time,
 .conversation {
   flex: 1;
   min-height: 0;
-  padding: 0 32px;
+  padding: 0 var(--gutter);
   // Whole pixels, or what the Visitor reads creeps away while things change above it: browsers scroll by whole ones
   line-height: 27px;
   overflow: hidden auto;
@@ -289,10 +291,6 @@ time,
   &:focus-visible {
     outline-offset: -4px;
   }
-
-  @media #{$phone} {
-    padding-inline: 24px;
-  }
 }
 
 .inner {
@@ -300,7 +298,8 @@ time,
   flex-direction: column;
   align-items: stretch;
   min-height: 100%;
-  padding-bottom: 8px;
+  margin-inline: -8px;
+  padding: 0 8px 8px;
   overflow-x: clip;
 
   > * {
@@ -309,7 +308,7 @@ time,
 }
 
 .panel:not(.fresh) .conversation {
-  mask-image: linear-gradient(transparent, #000 16px);
+  mask-image: linear-gradient(transparent, #000 var(--fade, 28px));
 }
 
 .flight {
@@ -352,8 +351,12 @@ time,
 }
 
 // Blocks, not one flex box with a gap: that would measure every message again for each new one
-.messages:empty {
-  display: none;
+.messages {
+  padding-bottom: 20px;
+
+  &:empty {
+    display: none;
+  }
 }
 
 .room {
@@ -417,12 +420,16 @@ time,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 4px;
+  gap: 0 12px;
   max-width: 100%;
   padding: 0;
   color: var(--quiet);
   font-size: 12px;
   line-height: 18px;
+
+  &:empty {
+    display: none;
+  }
 }
 
 .reaction {
@@ -441,6 +448,7 @@ time,
   align-items: center;
   gap: 6px;
   min-height: 32px;
+  margin-inline-start: -6px;
   padding: 0 6px;
   border: 0;
   border-radius: 6px;
@@ -459,7 +467,7 @@ time,
 
 .older {
   align-self: center;
-  margin-top: 16px;
+  margin: 16px 0 0;
 }
 
 .loading-chat {
@@ -599,6 +607,10 @@ code {
 .notices {
   display: grid;
   gap: 12px;
+
+  .fresh & {
+    margin-top: 24px;
+  }
 }
 
 .warning {
@@ -614,7 +626,7 @@ code {
   display: none;
 }
 .unavailable {
-  padding: 12px 24px;
+  padding: 12px var(--gutter);
   max-height: 50%;
   overflow: auto;
   border-top: 1px solid var(--line);
@@ -667,9 +679,12 @@ code {
 }
 
 .whatsapp-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: var(--whatsapp);
   color: var(--on-scrim);
-  text-align: center;
+  text-decoration: none;
 }
 
 .jump {
@@ -786,9 +801,9 @@ code {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0 14px;
+  gap: 0 10px;
   margin: 0;
-  padding: 10px 32px calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 10px var(--gutter) calc(14px + env(safe-area-inset-bottom, 0px));
   color: var(--quiet);
   font-size: 12px;
   line-height: 16px;
@@ -799,7 +814,6 @@ code {
   }
 
   @media #{$phone} {
-    padding-inline: 24px;
     padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   }
 }
@@ -896,7 +910,12 @@ code {
     color: HighlightText;
   }
 
+  .progress {
+    border: 1px solid CanvasText;
+  }
+
   .progress::before {
+    forced-color-adjust: none;
     background: Highlight;
   }
 }

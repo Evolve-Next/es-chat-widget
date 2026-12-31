@@ -18,10 +18,13 @@
   white-space: nowrap;
 }
 .extra {
-  position: relative;
+  position: absolute;
+  top: 100%;
+  inset-inline-start: 0;
   display: flex;
   align-items: center;
   height: 20px;
+  background: var(--ground);
   opacity: 0;
   pointer-events: none;
 
@@ -31,9 +34,8 @@
     z-index: 1;
   }
   .visitor & {
-    position: absolute;
+    top: auto;
     bottom: 100%;
-    background: var(--ground);
   }
 }
 .emoji-line {
@@ -476,18 +478,18 @@ a.option {
 }
 
 .progress {
-  height: 6px;
+  height: 3px;
   margin-top: 8px;
   overflow: hidden;
-  border: 1px solid currentcolor;
-  border-radius: 3px;
+  border-radius: 2px;
+  background: var(--line);
 
   &::before {
     content: "";
     display: block;
     width: var(--done, 0);
     height: 100%;
-    background: currentcolor;
+    background: var(--accent);
   }
 }
 
@@ -727,8 +729,8 @@ a.option {
 }
 
 @media (max-width: 360px) {
-  .conversation {
-    padding-inline: 16px;
+  .panel {
+    --gutter: 16px;
   }
 
   .calendar {

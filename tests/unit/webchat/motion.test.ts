@@ -212,4 +212,58 @@ describe("createMotion", () => {
       stub.restore();
     }
   });
+
+  it("clamps horizontal travel so calendar words stay inside the page in LTR and RTL", () => {
+    mockMatchMedia({ value: false });
+    const stub = fakeAnimate();
+    try {
+      const panel = document.createElement("div");
+      const view = document.createElement("div");
+      const inner = document.createElement("div");
+      panel.append(view);
+      view.append(inner);
+      document.body.append(panel);
+      panel.getBoundingClientRect = () => rect(0, 0, 390, 844);
+      view.getBoundingClientRect = () => rect(0, 60, 390, 700);
+      const motion = createMotion(panel, view, inner, () => {});
+
+      const row = document.createElement("div");
+      row.className = "message visitor heading";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = "Date 15/01/2027";
+      bubble.getBoundingClientRect = () => rect(24, 90, 342, 31);
+      row.append(bubble);
+      inner.append(row);
+
+      // Simulate rendered text width of 180 px inside the 342 px column
+      const origRange = document.createRange.bind(document);
+      let textRect = rect(24, 90, 180, 31);
+      vi.spyOn(document, "createRange").mockImplementation(() => {
+        const r = origRange();
+        r.getBoundingClientRect = () => textRect;
+        return r;
+      });
+
+      // LTR: day button on the far right (322..366) -> clamped to max x = 366 - 204 = 162
+      const rightDay = document.createElement("button");
+      rightDay.getBoundingClientRect = () => rect(322, 300, 44, 44);
+      motion.pick(rightDay);
+      motion.fly(row, "ltr-day", 0);
+      expect(stub.created.at(-1)!.frames[0]!.transform).toBe("translate(162px, 216.5px)");
+      motion.stop(false, true);
+
+      // RTL: text is right-aligned (186..366), day button on the far left (24..68) -> clamped to min x = 24 - 186 = -162
+      bubble.style.direction = "rtl";
+      textRect = rect(186, 90, 180, 31);
+      const leftDay = document.createElement("button");
+      leftDay.getBoundingClientRect = () => rect(24, 300, 44, 44);
+      motion.pick(leftDay);
+      motion.fly(row, "rtl-day", 0);
+      expect(stub.created.at(-1)!.frames[0]!.transform).toBe("translate(-162px, 216.5px)");
+      motion.stop(false, true);
+    } finally {
+      stub.restore();
+    }
+  });
 });

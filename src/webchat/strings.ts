@@ -128,6 +128,8 @@ export const APP_TEXT = {
   reconnecting: "Reconnecting…",
   connected: "Connected again",
   verifying: "Checking your request with Cloudflare Turnstile.",
+  turnstileChecked: "Checked by Cloudflare Turnstile",
+  turnstileTerms: "Privacy terms",
   turnstilePrivacy: "Cloudflare's privacy terms",
   limited: (wait: number) =>
     `Too many messages at once. You can go on in ${wait > 90 ? `${Math.ceil(wait / 60)} minutes` : seconds(wait)}.`,

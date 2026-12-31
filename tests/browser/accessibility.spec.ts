@@ -178,7 +178,7 @@ test("everything works by keyboard alone", async ({ page }) => {
   await starters.first().focus();
   await page.keyboard.press("Space");
   await expect(unavailable).toBeVisible();
-  await expect(starters).toHaveCount(4);
+  await expect(starters).toHaveCount(0);
 
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

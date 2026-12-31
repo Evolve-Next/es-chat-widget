@@ -447,7 +447,7 @@ export const mountPanel = (
       items.some(({ sender }) => sender === "visitor"),
     );
     panel.classList.toggle("fresh", !items.length);
-    starterGroup.hidden = phase !== "welcome" || !starters.length;
+    starterGroup.hidden = phase !== "welcome" || !starters.length || status === "unavailable";
     const isStarting = items.some(({ status }) => status === "sending");
     for (const button of starters) button.setAttribute("aria-disabled", String(isStarting));
     loading.hidden = phase !== "loading" || items.length > 0;

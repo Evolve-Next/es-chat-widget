@@ -131,7 +131,7 @@ describe("sending", () => {
     expect(find(".status")!.textContent).toBe("Sent");
   });
 
-  it("keeps the draft and the starters, and says so, when the business is unavailable", async () => {
+  it("keeps the draft, hides the starters, and says so, when the business is unavailable", async () => {
     const { find, type, submit, world, said } = live();
     world.api.business.isAvailable = false;
     await world.advance(1000);
@@ -140,7 +140,7 @@ describe("sending", () => {
     submit();
     await settle();
     expect(field.value).toBe("Hello");
-    expect(find(".starters")!.hidden).toBe(false);
+    expect(find(".starters")!.hidden).toBe(true);
     const log = find(".unavailable")!;
     expect(log.closest('[role="log"]')).toBeNull();
     expect(find(".composer")!.hidden).toBe(true);
@@ -149,6 +149,11 @@ describe("sending", () => {
     expect(log.textContent).not.toContain("Hello");
     expect(said()).toContain("We're currently unavailable.");
     expect(world.api.leads).toEqual([]);
+    world.api.business.isAvailable = true;
+    log.querySelector("button")!.click();
+    await world.advance(1000);
+    await settle();
+    expect(find(".starters")!.hidden).toBe(false);
   });
 
   it("a text that is refused only when it arrives stays, with a way to send it again", async () => {
