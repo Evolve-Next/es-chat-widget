@@ -183,3 +183,17 @@ test("a large page font size or odd page CSS does not change the button", async 
   expect(await snapshot(oddLauncher)).toEqual(await snapshot(cleanLauncher));
   await clean.close();
 });
+
+test("the website's console stays empty, also when the chat opens again and again", async ({ page }) => {
+  const said: string[] = [];
+  page.on("console", (message) => said.push(message.text()));
+  await visit(page);
+  const { launcher, close, dialog } = chat(page);
+  for (let time = 0; time < 3; time++) {
+    await launcher.click();
+    await expect(dialog).toBeVisible();
+    await close.click();
+    await expect(dialog).toBeHidden();
+  }
+  expect(said).toEqual([]);
+});

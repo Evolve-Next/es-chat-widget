@@ -11,7 +11,8 @@ export const readWebsite = (backgrounds: Uint8ClampedArray[], scheme: string, pr
 export const websiteIsDark = () => {
   const root = getComputedStyle(document.documentElement);
   const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
+  // Without it, Chromium writes a warning into the website's console
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const pixels = ctx
     ? [getComputedStyle(document.body), root].map((style, x) => {
         ctx.fillStyle = style.backgroundColor;
