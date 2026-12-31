@@ -404,3 +404,12 @@ it("nothing is heard after destroy", async () => {
   await world.advance(1000);
   expect(heard).toEqual([]);
 });
+
+it("the Visitor can submit a rating queued behind a refused text", async () => {
+  const id = await ask("csat");
+  world.api.refuseNext("POST /messages", "CHAT_UNAVAILABLE");
+  me.chat.send("Hello again");
+  expect(actions.choose(id, "opt_114a")).not.toBeNull();
+  await world.advance(500);
+  expect(itemOf(id).content).toMatchObject({ state: "answered", selectedOptionId: "opt_114a" });
+});

@@ -213,7 +213,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       store,
       scope,
       tab,
-      host: { identity: obtainIdentity, accepted, over, unavailable: () => unavailable(), missing: lookFor, changed },
+      host: { identity: obtainIdentity, accepted, over, unavailable, missing: lookFor, changed },
     });
     return {
       scope,
@@ -649,10 +649,18 @@ export const createConversation = (options: ConversationOptions): Conversation =
   }
 
   async function askUnread(identity: Identity, scope: Scope): Promise<void> {
+    const before = store.seen(identity.id);
     const answer = await scope.settle(api.unread(identity.secret));
     if (answer.ok && !isOpen) {
       const { lastMessageId, unreadCount: inAll } = answer.value;
       const seen = store.seen(identity.id);
+      if (
+        seen.last !== before.last ||
+        seen.read !== before.read ||
+        seen.unread !== before.unread ||
+        seen.polledAt !== before.polledAt
+      )
+        return pollUnread();
       // The API may not have heard yet what the Visitor read here. Without a new message, this browser knows better.
       // With one, there is at least that
       const unreadCount = Math.min(inAll, lastMessageId === seen.last ? seen.unread : Math.max(inAll - seen.untold, 1));
@@ -669,12 +677,15 @@ export const createConversation = (options: ConversationOptions): Conversation =
 
   // Availability
 
+  let availabilityVersion = 0;
   let cancelAvailability = () => {};
   function checkAvailability(): void {
     const { opened, identity } = session;
     if (!opened || stopped) return;
     cancelAvailability();
+    const version = ++availabilityVersion;
     void opened.settle(api.availability(identity?.accepted ? identity.secret : null)).then((answer) => {
+      if (version !== availabilityVersion || opened !== session.opened) return;
       if (answer.ok) return availability(answer.value);
       if (!["transient", "refused"].includes(answer.verdict)) return over(answer);
       if (!isAvailable()) recheckAvailability(answer.retryAfterMs);
@@ -682,6 +693,8 @@ export const createConversation = (options: ConversationOptions): Conversation =
   }
 
   function availability({ retryAfterMs, ...answer }: AvailabilityAnswer): void {
+    availabilityVersion++;
+    cancelAvailability();
     capabilities = answer;
     if (!isAvailable()) recheckAvailability(retryAfterMs);
     changed();
@@ -698,10 +711,12 @@ export const createConversation = (options: ConversationOptions): Conversation =
     });
   }
 
-  function unavailable(): void {
+  function unavailable(): Capabilities {
+    availabilityVersion++;
     capabilities = { ...capabilities, canStart: false, canSend: false };
     recheckAvailability();
     changed();
+    return capabilities;
   }
 
   const isAvailable = () => (session.identity?.accepted ? capabilities.canSend : capabilities.canStart);

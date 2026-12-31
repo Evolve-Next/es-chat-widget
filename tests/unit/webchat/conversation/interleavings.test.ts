@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ConversationState } from "../../../../src/webchat/conversation";
 import type { FakeLead, ServerSocket } from "../../../webchat/fake-api";
-import { NO_ROUTE } from "../../../webchat/fake-api";
+import { examples, NO_ROUTE } from "../../../webchat/fake-api";
 import type { Tab } from "../../../webchat/world";
 import { KEY, ORIGIN, seeded, World } from "../../../webchat/world";
 
@@ -530,3 +530,68 @@ describe("two tabs in any order of events", () => {
     },
   );
 });
+
+it(
+  "a Visitor keeps ordered history, reactions, availability and the shared badge across slow replies",
+  { timeout: 400_000 },
+  async () => {
+    for (const seed of SEEDS) {
+      const random = seeded(seed);
+      const delay = () => 100 + Math.floor(random() * 500);
+      const world = new World({ random });
+      const tab = world.tab();
+      tab.chat.send("First");
+      await world.advance(500);
+      const lead = world.api.lead;
+      tab.reload();
+      tab.chat.open();
+      await world.advance(11 + Math.floor(random() * 18));
+      const burst = 31 + Math.floor(random() * 36);
+      for (let i = 0; i < burst; i++) world.api.say(lead, String(i));
+      await world.advance(2000);
+      const ids = () => tab.state.items.map(({ id }) => id);
+      expect(ids(), String(seed)).toEqual(lead.messages.slice(1).map(({ id }) => id));
+
+      tab.chat.loadOlder();
+      world.latency = delay;
+      await world.advance(12);
+      world.latency = () => 10;
+      const first = lead.messages[0]!.id;
+      const last = random() < 0.5 ? "👍" : "🙏";
+      world.api.react(lead, first, "❤️");
+      await world.advance(Math.floor(random() * 150));
+      world.api.react(lead, first, last);
+      await world.advance(800);
+      expect(ids(), String(seed)).toEqual(lead.messages.map(({ id }) => id));
+      expect(tab.state.items[0]!.reactions.business, String(seed)).toBe(last);
+
+      world.api.business.isAvailable = false;
+      tab.chat.checkAvailability();
+      world.latency = delay;
+      await world.advance(12);
+      world.latency = () => 10;
+      world.api.business.isAvailable = true;
+      if (random() < 0.5) tab.chat.checkAvailability();
+      else
+        world.api.signal(lead, {
+          event: "availability.changed",
+          data: examples("availability").decision_example!.payload,
+        });
+      await world.advance(800);
+      expect(tab.state.isAvailable, String(seed)).toBe(true);
+
+      // Let the next minimised tab poll immediately.
+      await world.advance(30_000);
+      const other = world.tab();
+      await world.advance(1);
+      world.latency = delay;
+      await world.advance(12);
+      world.latency = () => 10;
+      if (random() < 0.5) tab.chat.markViewed(lead.messages.at(-1)!.id);
+      else world.api.say(lead, "More");
+      await world.advance(800);
+      expect(other.state.unreadCount, String(seed)).toBe(world.api.unread(lead));
+      expect(world.api.violations).toEqual([]);
+    }
+  },
+);

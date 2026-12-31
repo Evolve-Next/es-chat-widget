@@ -1,6 +1,7 @@
 import type { AcceptedAnswer, Failure, Submission } from "../contract/visitor";
 import type { Answer, OutgoingRequest, VisitorApi } from "../contract/visitor-api";
 import { backoff, MAX_RETRIES } from "./backoff";
+import type { Capabilities } from "./message";
 import type { Ports } from "./ports";
 import type { Scope } from "./scope";
 import { Pause } from "./scope";
@@ -38,7 +39,7 @@ export interface OutboxHost {
   accepted(send: Outgoing): void;
   /** The conversation is over, or Web chat is. The host closes or halts this outbox. */
   over(failure: Failure): void;
-  unavailable(): void;
+  unavailable(): Capabilities;
   /** Sends of ours that somebody took out of storage: another tab that finished them, or the website. */
   missing(sends: Outgoing[]): void;
   changed(): void;
@@ -386,13 +387,17 @@ export class Outbox {
           proof = await this._prove(answer.siteKey);
           if (!proof) return this._fail(send, "VERIFICATION_FAILED");
           break;
-        case "unavailable":
-          // The next ones would be refused as well
+        case "unavailable": {
+          const { canReact, canSubmitCsat } = this._host.unavailable();
           for (const other of this.sends) {
+            const { submission } = other;
+            if (submission.type === "reaction" && canReact) continue;
+            if (submission.type === "interactive" && submission.interactive.type === "csat_reply" && canSubmitCsat)
+              continue;
             if (other !== send && !other.accepted && other.owner === this._tab) this._fail(other, answer.code);
           }
-          this._fail(send, answer.code);
-          return this._host.unavailable();
+          return this._fail(send, answer.code);
+        }
         case "expired":
         case "revoked":
         case "credential":

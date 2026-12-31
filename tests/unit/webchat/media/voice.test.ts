@@ -314,3 +314,21 @@ describe("the end of the conversation", () => {
     expect(me.voice.open).toBe(0);
   });
 });
+
+it("a late answer from before the first send leaves the recording running", async () => {
+  const page = me;
+  page.tab.chat.open();
+  // Only the reply to GET /availability without a credential is slow.
+  world.latency = () => 3000;
+  await world.advance(11);
+  world.latency = () => 10;
+  page.tab.chat.send("Hello");
+  await world.advance(500);
+  page.media.voice.start();
+  await world.advance(1000);
+  expect(page.media.voice.getState().phase).toBe("recording");
+  await world.advance(2000);
+  expect(world.api.violations).toEqual([]);
+  expect(page.media.voice.getState().phase).toBe("recording");
+  page.media.destroy();
+});
