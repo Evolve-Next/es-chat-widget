@@ -170,6 +170,24 @@ describe("the Visitor socket", () => {
     const { events } = connect(`http://127.0.0.1:${PORT}`);
     await expect.poll(() => asked, PATIENCE).toBe(1);
     io.engine.close();
-    await expect.poll(() => events.length, PATIENCE).toBe(1);
+    await expect
+      .poll(() => events, PATIENCE)
+      .toEqual([["refused", expect.objectContaining({ verdict: "transient", code: "NETWORK", retryAfterMs: 0 })]]);
   });
+
+  it.each<Transport>(["websocket", "polling"])(
+    "the API closes a connection that it does not understand, without a word (%s): as if nobody answered, once",
+    async (transport) => {
+      const server = await serve([transport], undefined, { connectTimeout: 100 });
+      // The namespace never lets it in, and the server closes what has not joined one in time
+      server.namespace.use(() => {});
+      const { events } = connect(server.url);
+      await expect.poll(() => events.length, PATIENCE).toBe(1);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(events).toEqual([
+        ["refused", expect.objectContaining({ verdict: "transient", code: "NETWORK", retryAfterMs: 0 })],
+      ]);
+      expect(server.auths).toHaveLength(1);
+    },
+  );
 });
