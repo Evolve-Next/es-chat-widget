@@ -69,8 +69,6 @@ export class Outbox {
   private _halted = false;
   private _connection: Pause;
   private _retry: Pause;
-  /** The API asked for patience until then. */
-  private _notBefore = 0;
   private _last = 0;
   /** What was in storage once. When it is missing there, another tab finished it. */
   private _saved = new Set<string>();
@@ -129,7 +127,7 @@ export class Outbox {
    * @param isBackOnline then the wait before a retry has lost its reason too. The time that the API asked for passes
    */
   resume(isBackOnline = false): void {
-    for (const send of this._ports.clock.now() < this._notBefore ? [] : this.sends) {
+    for (const send of this.sends) {
       if (send.failure && send.resumes && this._mayTake(send)) this._reopen(send);
     }
     if (isBackOnline) this._retry.wake();
@@ -326,6 +324,11 @@ export class Outbox {
 
   /** Sends one until it is accepted, refused, or somebody else's. */
   private async _deliver(send: Outgoing): Promise<void> {
+    if (send.retry) {
+      const remaining = leaseLeft(send.retry, this._ports.clock.now());
+      if (remaining) await this._scope.sleep(remaining);
+      send.retry = null;
+    }
     let proof: string | null = null;
     for (let failures = 0; this._isOpen(send);) {
       if (!this._ports.page.state().online) {
@@ -368,7 +371,7 @@ export class Outbox {
         case "transient": {
           // A proof works once: the repeated request goes without, as it may have been accepted already
           proof = null;
-          this._notBefore = answer.retryAfterMs && this._ports.clock.now() + answer.retryAfterMs;
+          send.retry = answer.retryAfterMs ? this._lease(answer.retryAfterMs) : null;
           if (++failures > MAX_RETRIES) return this._fail(send, answer.code, true);
           const wait = Math.max(backoff(failures, this._ports.random), answer.retryAfterMs);
           if (answer.code === "MESSAGE_RATE_LIMITED") this.limitedUntil = this._ports.clock.now() + wait;
@@ -376,6 +379,7 @@ export class Outbox {
           this._save(send);
           this._host.changed();
           await this._retry.sleep(wait, answer.retryAfterMs);
+          send.retry = null;
           this.limitedUntil = 0;
           this._host.changed();
           break;

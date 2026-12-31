@@ -33,13 +33,17 @@ export interface PendingSend {
   resumes: boolean;
   /** The tab that sends it, and since and until when the others leave it to that tab. */
   owner: string;
+  /** The API's wait survives release and renewal of the tab's lease. */
+  retry?: { leasedAt: number; leaseUntil: number } | null;
   leasedAt: number;
   leaseUntil: number;
 }
 
 /** How long the others still leave `send` alone. Not at all when it was leased in the future: the clock was set back. */
-export const leaseLeft = ({ leasedAt, leaseUntil }: PendingSend, now: number): number =>
-  leasedAt > now ? 0 : Math.max(leaseUntil - now, 0);
+export const leaseLeft = (
+  { leasedAt, leaseUntil }: Pick<PendingSend, "leasedAt" | "leaseUntil">,
+  now: number,
+): number => (leasedAt > now ? 0 : Math.max(leaseUntil - now, 0));
 
 /** How the API ended a conversation. */
 export type End = "expired" | "revoked";

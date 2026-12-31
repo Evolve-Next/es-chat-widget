@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { createActions } from "../../../../src/webchat/actions";
 import type { Submission } from "../../../../src/webchat/contract/visitor";
 import { examples, without } from "../../../webchat/fake-api";
 import { KEY, ORIGIN, World } from "../../../webchat/world";
@@ -457,4 +458,43 @@ it("asks for nothing that names the Visitor outside the Authorization header", a
     expect(headers["x-widget-key"]).toBe(KEY);
   }
   expect(world.api.lead.origin).toBe(ORIGIN);
+});
+
+it("the Visitor can still react when the chat refuses a queued text", async () => {
+  const tab = world.tab();
+  tab.chat.open();
+  tab.chat.send("Hello");
+  await world.advance(500);
+  const message = world.api.say(world.api.lead, "Answer");
+  await world.advance(100);
+  const actions = createActions(tab.chat);
+  world.api.business.isAvailable = false;
+  tab.chat.send("Billable");
+  expect(actions.react(message.id, "👍")).toBe(true);
+  await world.advance(500);
+  expect(tab.state.isAvailable).toBe(false);
+  expect(tab.state.capabilities.canReact).toBe(true);
+  expect(world.api.violations).toEqual([]);
+  expect(tab.state.items.find(({ id }) => id === message.id)!.reactions.visitor).toBe("👍");
+});
+
+it("the Visitor’s text waits for the remaining retry delay after a reload", async () => {
+  const tab = world.tab();
+  world.api.refuseNext("POST /conversations", "SERVICE_UNAVAILABLE_with_retry_after");
+  tab.chat.send("Hello");
+  await world.advance(500);
+  tab.reload();
+  await world.advance(1000);
+  expect(world.api.count("POST /conversations")).toBe(1);
+});
+
+it.each([-3600000, 3600000])("a clock adjustment of %i does not strand a waiting text", async (shift) => {
+  const tab = world.tab();
+  world.api.refuseNext("POST /conversations", "SERVICE_UNAVAILABLE_with_retry_after");
+  tab.chat.send("Hello");
+  await world.advance(500);
+  world.clock.skip(shift);
+  tab.reload();
+  await world.advance(5500);
+  expect(world.api.lead.messages).toHaveLength(1);
 });

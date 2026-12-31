@@ -477,3 +477,35 @@ describe("read state", () => {
     for (const tab of [one, other]) expect(tab.state.unreadCount).toBe(0);
   });
 });
+
+it("the badge keeps newer news from another tab when a slow poll returns", async () => {
+  const one = world.tab();
+  one.chat.open();
+  one.chat.send("Hello");
+  await world.advance(500);
+  const two = world.tab();
+  await world.advance(1);
+  world.latency = () => 1000;
+  await world.advance(20);
+  world.latency = () => 10;
+  world.api.say(world.api.lead, "Unread");
+  await world.advance(500);
+  expect(two.state.unreadCount).toBe(1);
+  await world.advance(1000);
+  expect(world.api.unread(world.api.lead)).toBe(1);
+  expect(two.state.unreadCount).toBe(1);
+});
+
+it("another tab sends a waiting text only once the requested delay has passed", async () => {
+  const first = await talking();
+  const other = world.tab();
+  world.api.refuseNext("POST /messages", "SERVICE_UNAVAILABLE_with_retry_after");
+  first.chat.send("Wait");
+  await world.advance(500);
+  first.close();
+  await world.advance(4000);
+  expect(world.api.count("POST /messages")).toBe(1);
+  await world.advance(1000);
+  expect(world.api.count("POST /messages")).toBe(2);
+  expect(other.state.items.at(-1)?.status).toBe("sent");
+});
