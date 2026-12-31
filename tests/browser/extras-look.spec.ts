@@ -140,7 +140,7 @@ const problems = (page: Page) =>
       const { left, right, width, height } = element.getBoundingClientRect();
       const label = `${element.tagName} ${element.className} ${element.textContent!.slice(0, 20)}`;
       if (left < frame.left - 1 || right > frame.right + 1) found.push(`outside: ${label}`);
-      // The links and small buttons of W1 and W2 inside a line of text are theirs
+      // The older links and small buttons inside a line of text are theirs
       if (!element.matches("button, input, .option") || element.matches(".jump")) continue;
       if (element.matches(".text-button:not(.upload *, .sheet *, .file-gone *), p")) continue;
       if (Math.round(Math.min(width, height)) < (element.matches("p, input") ? 1 : 44)) found.push(`small: ${label}`);
