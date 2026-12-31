@@ -216,6 +216,8 @@ test("choosing from a scrolled 10-row list closes other rows and headings on a c
   const view = host.locator(".conversation");
   const seventh = received.getByRole("button", { name: /Support 2/ });
   await seventh.scrollIntoViewIfNeeded();
+  // A scroll ends every movement, and the browser tells of it with the next frame. No finger taps before that
+  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
 
   await ctrl.clearLog();
   await ctrl.pauseNew(true);
