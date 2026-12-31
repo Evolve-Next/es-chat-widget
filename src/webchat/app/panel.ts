@@ -287,7 +287,7 @@ export const mountPanel = (
   panel.hidden = true;
 
   const primary = paint(settings.primaryColor, DEFAULT_SETTINGS.primaryColor);
-  const bubble = paint(settings.businessBubbleColor, DEFAULT_SETTINGS.businessBubbleColor);
+  const bubble = paint(settings.businessBubbleColor ?? "#F1F3F6", "#F1F3F6");
   const own = paint(settings.visitorBubbleColor, DEFAULT_SETTINGS.primaryColor);
   /** A bubble that nearly has the colour of the panel gets a thin line around it. */
   const edge = (background: string) => (contrast(background, "#ffffff") < 1.1 ? "#d1d5db" : "transparent");

@@ -100,7 +100,7 @@ describe("readSettings", () => {
       avatarUrl: appearance.avatar_url,
       primaryColor: appearance.primary_color,
       visitorBubbleColor: visitor_bubble_color ?? appearance.primary_color,
-      businessBubbleColor: business_bubble_color ?? DEFAULT_SETTINGS.businessBubbleColor,
+      businessBubbleColor: business_bubble_color ?? null,
       side: appearance.position,
       welcomeMessage: welcome.message,
       starters: welcome.starters,
@@ -116,7 +116,7 @@ describe("readSettings", () => {
       visitorBubbleColor: "#1D4ED8",
       businessBubbleColor: "#F3F4F6",
     });
-    const defaults = { visitorBubbleColor: "#2563EB", businessBubbleColor: DEFAULT_SETTINGS.businessBubbleColor };
+    const defaults = { visitorBubbleColor: "#2563EB", businessBubbleColor: null };
     expect(readSettings(examples.minimal.payload)).toMatchObject(defaults);
     expect(readSettings(examples.decision_example.payload)).toMatchObject(defaults);
     const branded = { enabled: true, appearance: { primary_color: "#0F766E", visitor_bubble_color: null } };
@@ -146,6 +146,7 @@ describe("readSettings", () => {
     expect(readSettings({ enabled: true, something_new: 1 })).toEqual({
       ...DEFAULT_SETTINGS,
       visitorBubbleColor: DEFAULT_SETTINGS.primaryColor,
+      businessBubbleColor: null,
       avatarUrl: null,
       side: "right",
       starters: [],

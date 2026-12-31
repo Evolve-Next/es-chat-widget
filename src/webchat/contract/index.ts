@@ -105,7 +105,7 @@ export const readSettings = (payload: unknown): WebChatSettings | null => {
     ...launcher,
     avatarUrl: httpsUrl(wire.appearance?.avatar_url),
     visitorBubbleColor: text(wire.appearance?.visitor_bubble_color) || launcher.primaryColor,
-    businessBubbleColor: text(wire.appearance?.business_bubble_color) || DEFAULT_SETTINGS.businessBubbleColor,
+    businessBubbleColor: text(wire.appearance?.business_bubble_color) || null,
     welcomeMessage: text(wire.welcome?.message) || DEFAULT_SETTINGS.welcomeMessage,
     starters: starters.map(text).filter(Boolean).slice(0, 4),
     whatsappUrl: wire.whatsapp?.enabled === true ? httpsUrl(wire.whatsapp.url) : null,
