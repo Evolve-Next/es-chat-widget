@@ -161,8 +161,8 @@ for (const side of ["right", "left"] as const) {
     else expect(box.x).toBeCloseTo(0, 0);
     expect(box.y + box.height).toBeLessThan(800);
 
-    const radius = await launcher.evaluate((element) => getComputedStyle(element).borderRadius);
-    expect(radius).toBe(side === "right" ? "24px 0px 0px 24px" : "0px 24px 24px 0px");
+    // The corners change with a short movement: this waits for its end
+    await expect(launcher).toHaveCSS("border-radius", side === "right" ? "24px 0px 0px 24px" : "0px 24px 24px 0px");
     expect(errors).toEqual([]);
   });
 }
