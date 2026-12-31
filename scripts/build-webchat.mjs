@@ -21,9 +21,23 @@ rmSync(new URL(`../${outDir}`, import.meta.url), { recursive: true, force: true 
 /**
  * Parts of Socket.IO that Web chat never uses. Its third transport, WebTransport, is not switched on in
  * `live-socket.ts`. Binary data does not exist in the contract: every frame is JSON, and files go over HTTP
- * (`contract.test.ts` checks that).
+ * (`contract.test.ts` checks that). Its long-polling uses its own transport for `fetch` instead of the larger one for
+ * XMLHttpRequest, and the browser's `URL` and `URLSearchParams` replace its parsers for old browsers.
  */
 const UNUSED = {
+  "/engine.io-client/build/esm/contrib/parseqs.js":
+    "export const encode = (query) => String(new URLSearchParams(query)); export const decode = undefined;",
+  "/engine.io-client/build/esm/transports/polling-xhr.js": 'export { Fetch as XHR } from "./polling-fetch.js";',
+  "/engine.io-client/build/esm/contrib/parseuri.js": `export const parse = (text) => {
+      const { protocol, hostname, port, pathname, search } = new URL(text);
+      return { protocol: protocol.slice(0, -1), host: hostname, port, path: pathname, query: search.slice(1) };
+    };`,
+  "/socket.io-client/build/esm/url.js": `import { parse } from "engine.io-client";
+    export const url = (uri, path) => {
+      const parts = parse(uri);
+      const href = new URL(uri).origin;
+      return { ...parts, source: uri, id: href + path, href };
+    };`,
   "/engine.io-client/build/esm/transports/webtransport.js": "export const WT = undefined;",
   "/engine.io-parser/build/esm/encodePacket.browser.js": `import { PACKET_TYPES } from "./commons.js";
     export const encodePacket = ({ type, data }, supportsBinary, callback) => callback(PACKET_TYPES[type] + (data || ""));
@@ -55,6 +69,17 @@ const withoutUnusedParts = () => {
 };
 /** The loader has no socket. */
 const hasSocket = (context) => [...context.getModuleIds()].some((id) => id.includes("/engine.io-client/"));
+
+/**
+ * Long names of our own properties that become short ones in app.js. Only names that stay inside it: never one that is
+ * stored, sent, handed to the loader or written as a string, because each build shortens them in its own way.
+ */
+const OWN_NAMES = `
+  addPictures brandName businessBubbleColor businessName businessTyping canChoose checkAvailability
+  confirmNewChat declineNewChat focusHome getState hasNewsBelow hasOlder isAvailable isInSight isLoadingOlder
+  isMemoryOnly isMuted isResetIncomplete isVerifying limitedUntil loadOlder markViewed menuButton menuItems
+  onClosed onLost onSent onStuck onToggle privacyUrl setMuted toNews unreadCount visitorBubbleColor whatsappUrl
+`;
 
 /** The licences of the packages in app.js. The file has to name each of them. */
 const NOTICES = "https://github.com/Evolve-Next/es-chat-widget/blob/master/THIRD-PARTY-NOTICES.md";
@@ -96,8 +121,11 @@ await run("src/webchat/app/index.ts", "app.js", "es", {
   minify: {
     compress: true,
     mangle: true,
-    // Private names, ours and those of Socket.IO. Kept: one that it sends, and two that it writes as strings
-    mangleProps: { include: /^_[a-zA-Z]/, reserved: ["_placeholder", "_destroy", "_reconnecting"] },
+    // Private names, ours and those of Socket.IO, and `OWN_NAMES`. Kept: one that it sends, and two that it writes as strings
+    mangleProps: {
+      include: new RegExp(`^(_[a-zA-Z].*|${OWN_NAMES.trim().split(/\s+/).join("|")})$`),
+      reserved: ["_placeholder", "_destroy", "_reconnecting"],
+    },
     codegen: true,
   },
 });
