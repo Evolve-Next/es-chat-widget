@@ -149,7 +149,7 @@ export const mountPanel = (
     edit({ key, content }: ChatItem) {
       if (content.type === "text") composer.restore(content.text);
       conversation.discard(key);
-      composer.focus();
+      focusHome();
     },
   });
   const typing = h("p", { className: "typing", attrs: { dir: "ltr" } }, [
@@ -216,7 +216,7 @@ export const mountPanel = (
     geolocation,
     menuItems: present([newChatItem, soundItem, whatsappLink("menu-item", false)]),
     onChange() {
-      composer.element.hidden = tools.isOpen;
+      composer.element.hidden = tools.isOpen || !notices.closed.hidden;
       redraw();
     },
     focusHome: () => focusHome(),
@@ -249,7 +249,8 @@ export const mountPanel = (
     before: tools.buttons,
   });
 
-  const behind = () => present([header, strip, view, jump, tools.sheet, composer.element, foot, composer.check]);
+  const behind = () =>
+    present([header, strip, view, jump, notices.closed, tools.sheet, composer.element, foot, composer.check]);
   const confirm = createConfirm({
     region: announcer.region(),
     behind,
@@ -278,6 +279,7 @@ export const mountPanel = (
       strip,
       view,
       jump,
+      notices.closed,
       tools.sheet,
       composer.element,
       foot,
@@ -321,7 +323,8 @@ export const mountPanel = (
   const activeElement = () => activeIn(panel);
   /** Where focus goes when what had it is gone. On a phone the message field would bring up the keyboard. */
   const focusHome = (touchTarget: HTMLElement = view) => {
-    if (tools.isOpen) tools.focus();
+    if (!notices.closed.hidden) notices.closed.querySelector("button")!.focus();
+    else if (tools.isOpen) tools.focus();
     else if (phone.matches || window.matchMedia("(pointer: coarse)").matches)
       touchTarget.focus({ preventScroll: true });
     else composer.focus();
@@ -434,6 +437,8 @@ export const mountPanel = (
     newChatItem.hidden = state.phase === "welcome" && !state.items.length;
     soundItem.hidden = state.phase === "welcome";
     tools.update(state);
+    tools.sheet.hidden = !tools.isOpen || !notices.closed.hidden;
+    composer.element.hidden = tools.isOpen || !notices.closed.hidden;
     composer.update(state.isVerifying, status === "limited" ? state.limitedUntil : null);
     drawStrip(state, status);
     news.update(state);

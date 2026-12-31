@@ -181,7 +181,7 @@ export const createTools = (options: ToolsOptions): Tools => {
       return shown !== null;
     },
     focus: () => shown?.focus(),
-    update({ phase, ended, capabilities }) {
+    update({ phase, ended, capabilities, isAvailable }) {
       const isActive = phase === "active" && !ended;
       const canUpload = isActive && uploads.getState().isAllowed;
       fileItem.hidden = !canUpload;
@@ -194,7 +194,7 @@ export const createTools = (options: ToolsOptions): Tools => {
       reviewNote(canUpload);
       if (!tray.isOpen) return;
       const isOurs = isActive && isSameChat();
-      if (canUpload && isOurs) return;
+      if ((canUpload || !isAvailable) && isOurs) return;
       tray.close();
       tell(isOurs ? uploadProblem("UPLOADS_DISABLED") : APP_TEXT.filesNotSent);
     },

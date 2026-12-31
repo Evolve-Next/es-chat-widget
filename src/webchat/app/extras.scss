@@ -676,9 +676,7 @@ a.option {
 
 .refused li {
   display: grid;
-  padding: 8px 10px;
-  border: 1px solid var(--wrong);
-  border-radius: 10px;
+  padding-block: 8px;
   color: var(--wrong);
   font-size: 13px;
 }
@@ -691,10 +689,7 @@ a.option {
 
 .field.words {
   width: 100%;
-  padding: 9px 14px;
-  border: 1px solid var(--rim);
-  border-radius: 10px;
-  background: var(--raised);
+  border-bottom: 1px solid var(--rim);
 
   &:focus {
     border-color: var(--accent);

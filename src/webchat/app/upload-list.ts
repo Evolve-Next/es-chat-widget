@@ -84,7 +84,7 @@ export const createUploadList = (options: {
     } else {
       const hadFocus = meta.contains(activeIn(meta));
       const isFailed = state === "failed";
-      const again = button("text-button", APP_TEXT.retry, () => {
+      const again = button("text-button retry", APP_TEXT.retry, () => {
         // Before that the API would only refuse it again
         if (retryAt && Date.now() < retryAt) say(problemOf(upload));
         else uploads.retry(key);

@@ -560,13 +560,20 @@ code {
   }
 }
 
+.panel:has(.unavailable) .retry {
+  display: none;
+}
+.unavailable {
+  padding: 12px 24px;
+  max-height: 55%;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.unavailable,
 .card {
   display: grid;
   gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--raised);
 
   p,
   h2 {

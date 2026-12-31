@@ -166,7 +166,7 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
     }
     nodes.push(h("span", { className: "failure", text: APP_TEXT.failures[failure ?? ""] ?? APP_TEXT.status.failed }));
     if (!canAct) return nodes;
-    if (item.canRetry) nodes.push(textButton(APP_TEXT.retry, () => options.retry(key)));
+    if (item.canRetry) nodes.push(button("text-button retry", APP_TEXT.retry, () => options.retry(key)));
     if (item.content.type === "text") nodes.push(textButton(APP_TEXT.edit, () => options.edit(item)));
     else nodes.push(textButton(APP_TEXT.remove, () => options.remove(key)));
     const whatsapp = failure === "VERIFICATION_FAILED" ? options.whatsapp() : null;

@@ -141,7 +141,9 @@ describe("sending", () => {
     await settle();
     expect(field.value).toBe("Hello");
     expect(find(".starters")!.hidden).toBe(false);
-    const log = find('[role="log"]')!;
+    const log = find(".unavailable")!;
+    expect(log.closest('[role="log"]')).toBeNull();
+    expect(find(".composer")!.hidden).toBe(true);
     expect(log.textContent).toContain("We're currently unavailable.");
     expect(log.querySelector("a")!.href).toBe("https://wa.me/919876543210");
     expect(log.textContent).not.toContain("Hello");
@@ -160,6 +162,10 @@ describe("sending", () => {
     expect(find(".unavailable")).not.toBeNull();
     expect(find(".message .failure")!.textContent).toBe("Not sent");
     world.api.business.isAvailable = true;
+    button("Try again")!.click();
+    await world.advance(1000);
+    await settle();
+    expect(find(".unavailable")).toBeNull();
     button("Try again")!.click();
     await world.advance(1000);
     await settle();
