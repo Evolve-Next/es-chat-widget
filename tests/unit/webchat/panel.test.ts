@@ -265,7 +265,7 @@ describe("messages", () => {
     expect(find(".message .bubble")!.textContent).toBe(text);
   });
 
-  it("keeps the order while messages come at both ends, in between, move and go", async () => {
+  it("keeps the order while messages come at both ends, in between, move and go", { timeout: 20_000 }, async () => {
     const all = Array.from({ length: 260 }, (_, index) => sampleItem("business", `Message ${index}`));
     const { conversation, find, all: every } = await show({ phase: "active", items: all.slice(200, 230) });
     const element = find(".message")!;

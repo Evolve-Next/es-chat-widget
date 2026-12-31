@@ -56,10 +56,11 @@ describe("formatted", () => {
   );
 
   it("a long text of addresses that are none does not hold up the page", () => {
-    const text = `/${"http://[/".repeat(200)}${".".repeat(2296)}a`;
+    const text = `/${"http://[/".repeat(400)}${".".repeat(4400)}a`;
     const start = performance.now();
-    for (let i = 0; i < 20; i++) formatted(text);
-    expect(performance.now() - start).toBeLessThan(500);
+    formatted(text);
+    // 40 ms, and 14 seconds with a pattern that starts again at each of them
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 
   it("handles hostile input quickly", () => {

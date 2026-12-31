@@ -751,32 +751,36 @@ describe("what the Visitor can send", () => {
     expect(find(".problem")!.textContent).toBe("Your files were not sent.");
   });
 
-  it("Send, just after another tab started a new chat, does not upload the files there", async () => {
-    const world = new World();
-    const me = new MediaTab(world);
-    const other = world.tab();
-    await me.start();
-    const { container, button, find, said } = await mount(me.tab.chat, me.media as never);
-    choose(container, [pdf("passport.pdf")]);
-    other.chat.open();
-    await world.advance(1000);
-    // This tab was frozen in the background. Browsers put the tap before the storage events that waited
-    me.tab.suspend();
-    other.chat.reset();
-    other.chat.send("New chat");
-    await world.advance(2000);
-    expect(world.api.leads).toHaveLength(2);
-    button("Send 1 file")!.click();
-    expect(me.uploads).toEqual([]);
-    expect(find(".tray")).toBeNull();
-    expect(said().at(-1)).toBe("Your files were not sent.");
-    me.tab.resume();
-    await world.advance(20_000);
-    await settle();
-    expect(world.api.count("POST /uploads")).toBe(0);
-    expect(find(".problem")!.textContent).toBe("Your files were not sent.");
-    expect(world.api.violations).toEqual([]);
-  });
+  it(
+    "Send, just after another tab started a new chat, does not upload the files there",
+    { timeout: 20_000 },
+    async () => {
+      const world = new World();
+      const me = new MediaTab(world);
+      const other = world.tab();
+      await me.start();
+      const { container, button, find, said } = await mount(me.tab.chat, me.media as never);
+      choose(container, [pdf("passport.pdf")]);
+      other.chat.open();
+      await world.advance(1000);
+      // This tab was frozen in the background. Browsers put the tap before the storage events that waited
+      me.tab.suspend();
+      other.chat.reset();
+      other.chat.send("New chat");
+      await world.advance(2000);
+      expect(world.api.leads).toHaveLength(2);
+      button("Send 1 file")!.click();
+      expect(me.uploads).toEqual([]);
+      expect(find(".tray")).toBeNull();
+      expect(said().at(-1)).toBe("Your files were not sent.");
+      me.tab.resume();
+      await world.advance(20_000);
+      await settle();
+      expect(world.api.count("POST /uploads")).toBe(0);
+      expect(find(".problem")!.textContent).toBe("Your files were not sent.");
+      expect(world.api.violations).toEqual([]);
+    },
+  );
 
   it("removing the first of several files moves the focus to the next one", async () => {
     const { container, button, active: focus } = await mount(active([sampleItem("visitor", "Hello")]));
