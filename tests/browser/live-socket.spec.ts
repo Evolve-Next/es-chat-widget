@@ -43,6 +43,9 @@ const closeServer = (server: ReturnType<typeof createServer>): Promise<void> =>
 
 const ALLOWED_HEADERS = ["authorization", "x-widget-key", "content-type"];
 
+// Its real waits, such as the one before a new connection, can add up to more than half a minute on a busy machine
+test.beforeEach(() => test.slow());
+
 const startLiveRig = async () => {
   const origins: string[] = [];
   const api = new FakeApi({ now: Date.now, keys: [WIDGET_KEY], origins });

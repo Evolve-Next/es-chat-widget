@@ -313,17 +313,17 @@ test("right to left: sides follow the page, and each text its own direction", as
   const [panel, theirs, ours] = await Promise.all(
     [dialog, received.first(), sent.locator(".bubble")].map(async (part) => (await part.boundingBox())!),
   );
-  // Both business text and visitor headings align to the inline-start edge (right in RTL)
+  // Every message takes the whole width, and its text begins at its own edge
   expect(panel!.x + panel!.width - (theirs!.x + theirs!.width)).toBeLessThanOrEqual(40);
   expect(panel!.x + panel!.width - (ours!.x + ours!.width)).toBeLessThanOrEqual(40);
   await expect(received.first()).toHaveCSS("direction", "rtl");
   await expect(received.last()).toHaveCSS("direction", "ltr");
-  // The time and status start at the right edge, with the time itself read left to right.
+  // The time and status start at the edge of their message, here the left one, with the time itself read left to right
   await sent.locator(".bubble").click();
   await expect(sent.locator(".extra")).toHaveCSS("opacity", "1");
   for (const selector of ["time", ".status"]) {
     const box = (await sent.locator(selector).boundingBox())!;
-    expect(box.x + box.width).toBeCloseTo(ours!.x + ours!.width, 0);
+    expect(box.x).toBeCloseTo(ours!.x, 0);
   }
   const [digits, half] = await sent.locator("time").evaluate((time) => {
     const at = (start: number, end: number) => {

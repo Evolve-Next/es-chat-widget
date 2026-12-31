@@ -101,17 +101,27 @@ test("a date: only the offered weeks across months, also with the arrow keys", a
 
 test("right to left: the arrow keys follow the emoji on the screen", async ({ page }) => {
   const { network } = await visit(page, { settings: "arabic", html: { attributes: 'dir="rtl"' } });
-  const { host } = await startChat(page, network);
-  network.api.say(network.api.lead, "Hi!");
-  await host.locator(".business .bubble").click();
-  await host.getByRole("button", { name: "React" }).click();
+  const { host, received } = await startChat(page, network);
   const at = async () => (await host.locator(".emoji:focus").boundingBox())!.x;
-  const first = await at();
-  await page.keyboard.press("ArrowLeft");
-  await expect(host.getByRole("button", { name: "Heart" })).toBeFocused();
-  expect(await at()).toBeLessThan(first);
-  await page.keyboard.press("ArrowRight");
-  await expect(host.getByRole("button", { name: "Thumbs up" })).toBeFocused();
+  // They stand in the direction of the message
+  for (const [text, forward, back] of [
+    ["مرحباً!", "ArrowLeft", "ArrowRight"],
+    ["Hi!", "ArrowRight", "ArrowLeft"],
+  ] as const) {
+    network.api.say(network.api.lead, text);
+    await expect(received.last()).toHaveText(text);
+    await received.last().click();
+    await host.getByRole("button", { name: "React" }).last().click();
+    const first = await at();
+    await page.keyboard.press(forward);
+    await expect(host.getByRole("button", { name: "Heart" })).toBeFocused();
+    const second = await at();
+    if (forward === "ArrowLeft") expect(second).toBeLessThan(first);
+    else expect(second).toBeGreaterThan(first);
+    await page.keyboard.press(back);
+    await expect(host.getByRole("button", { name: "Thumbs up" })).toBeFocused();
+    await page.keyboard.press("Escape");
+  }
 });
 
 test("two tabs choose: the first answer wins, the other one hears that it was too late", async ({ context }) => {

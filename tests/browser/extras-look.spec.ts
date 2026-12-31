@@ -329,11 +329,15 @@ test.describe("a wide font, 360 px, the longest words", () => {
 
 test("right to left: files and choices follow, the calendar and a recording do not", async ({ page }) => {
   const { host, received, network } = await reach(page, STATES["open choices"]!, LOOKS["arabic, right to left"]);
-  expect(await received.last().evaluate((bubble) => getComputedStyle(bubble.closest(".message")!).direction)).toBe(
-    "rtl",
-  );
+  const { api } = network;
+  const direction = () => received.last().evaluate((bubble) => getComputedStyle(bubble.closest(".message")!).direction);
+  // The text of the question decides, not the page
+  expect(await direction()).toBe("ltr");
+  api.say(api.lead, { ...PROMPTS.list, interactive: { ...PROMPTS.list.interactive, body: { text: "أي قسم؟" } } });
+  await expect(received.last()).toContainText("أي قسم؟");
+  expect(await direction()).toBe("rtl");
   await expect(host.locator(".calendar")).toHaveCSS("direction", "ltr");
-  network.api.say(network.api.lead, giveSound(network.api));
+  api.say(api.lead, giveSound(api));
   await expect(received.last().locator(".player")).toHaveCSS("direction", "ltr");
   const attach = (await host.getByRole("button", { name: "Chat menu" }).boundingBox())!;
   const send = (await host.getByRole("button", { name: "Send message" }).boundingBox())!;
