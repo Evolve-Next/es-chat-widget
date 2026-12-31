@@ -56,18 +56,23 @@ loads the app when the Visitor opens the chat.
 **Public settings** (`WebChatSettings`): name, colours, side, welcome message, starters, links and texts of one
 business's Web chat. The **settings source** (`SettingsSource`) loads them: from the API, or from fixtures.
 
-**Launcher**: the round button that opens the chat. Same word as for the Widget; each product has its own.
+**Launcher**: the corner tab ("Ask us" + speech mark) that opens the chat and shortens to the mark after 160 px of
+scrolling. Same word as for the Widget; each product has its own.
 
-**Panel**: the open chat: header, menu, conversation, composer, attribution. Fills the screen on a phone.
+**Panel**: the open chat: full-height 460 px column on desktop (full screen on a phone), with top line (name and close),
+conversation, composer (with "+" menu) and foot line.
 
-**Welcome message**: the business's first text in an empty conversation. Supports WhatsApp-style formatting.
+**Welcome message**: the business's first text in an empty conversation, set in large type above the starters. Supports
+WhatsApp-style formatting.
 
-**Starter**: one of up to four buttons under the welcome message. Choosing it sends its label as a text.
+**Starter**: one of up to four rows under the welcome message, in the Visitor colour. Choosing it fades the others and
+sends its label as a heading.
 
-**Composer**: the message field and its send button.
+**Composer**: the message field, "+" menu button, optional microphone button and send button.
 
-**Unavailable state**: shown while the business takes no messages: the business's own text, "Try again" and, if enabled,
-"Continue on WhatsApp". A typed text stays in the composer.
+**Unavailable state**: shown in place of the message field while the business takes no messages: the business's own text,
+"Try again" and, if enabled, "Continue on WhatsApp". Starters hide on the first screen; a typed draft stays in the
+composer.
 
 **Notice**: something below the messages that the Visitor has to know or decide: unavailable, expired, storage blocked, an
 incomplete reset, an update. The **strip** under the header is about the connection.
@@ -103,5 +108,12 @@ message and leaves the list. A **selection** is what the Visitor picked at once,
 
 **Voice note**: a recording made in the chat. Any other sound is an audio file.
 
-**Prompt**: a message of the business that asks for one answer: reply buttons, a list, a date or a rating (CSAT). **Open**
-until it is **answered** or **closed**. A **stale** answer came too late.
+**Prompt**: a message of the business that asks for one answer inline in the text: reply buttons, a list, a date
+calendar (offered weeks only) or a rating (CSAT). **Open** until it is **answered** or **closed** (afterwards only its
+words remain). A **stale** answer came too late.
+
+**Team member name**: optional first name (`sender_name`) shown in quiet type above consecutive replies written by a
+person when the business enables it.
+
+**Color scheme** (`appearance.color_scheme`): `auto` (matches the host website's background on each opening), `light`, or
+`dark`.

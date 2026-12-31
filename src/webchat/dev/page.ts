@@ -15,6 +15,10 @@ const embed = (src: string, data: Record<string, string> = {}) => {
 };
 
 if (has("rtl")) document.documentElement.dir = "rtl";
+if (has("dark")) {
+  document.body.style.background = "#16181a";
+  document.body.style.color = "#f3f4f6";
+}
 if (has("whatsapp")) embed("/dist/es.chat.min.js?t=default", { nudge: "3", nudgeText: "Hey there! Need assistance?" });
 if (has("built")) embed("/dist-webchat/webchat/v1/chat.js", { widgetKey: settings });
 else {
@@ -50,7 +54,11 @@ links(
 );
 links(
   "options",
-  Object.entries({ built: "built files", rtl: "right to left", whatsapp: "WhatsApp widget beside it" }).map(
-    ([name, label]) => [label, toggle(name, has(name) ? null : "1"), has(name)],
-  ),
+  Object.entries({
+    built: "built files",
+    dark: "dark page",
+    person: "person's name",
+    rtl: "right to left",
+    whatsapp: "WhatsApp widget beside it",
+  }).map(([name, label]) => [label, toggle(name, has(name) ? null : "1"), has(name)]),
 );

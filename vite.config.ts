@@ -72,11 +72,17 @@ const mockWebchatApi = (): Plugin => ({
           origin: "dev",
           ...(text ? { body: JSON.parse(text) as unknown } : {}),
         });
+        const withPerson = new URL(String(headers.referer ?? "http://local")).searchParams.get("person") === "1";
         for (const lead of fake.leads) {
           const last = lead.messages.at(-1);
           if (last?.sender !== "visitor" || answered.has(last.id)) continue;
           answered.add(last.id);
-          setTimeout(() => fake.say(lead, "Thanks! This is the dev server, so nobody else reads this."), 3000);
+          const reply = {
+            type: "text",
+            text: { body: "Thanks! This is the dev server, so nobody else reads this." },
+            ...(withPerson && { sender_name: "Maya" }),
+          };
+          setTimeout(() => fake.say(lead, reply), 3000);
         }
         for (const violation of fake.violations.splice(0)) server.config.logger.error(violation);
       }
