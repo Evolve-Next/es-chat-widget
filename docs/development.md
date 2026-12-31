@@ -57,7 +57,7 @@ src/
   webchat/            Web chat, see below
 stories/              Storybook stories (inline mount + fixtures)
 tests/unit            mount / config / embed behaviour; webchat/ for Web chat
-tests/dist            public file contract (4 files, no maps, classic script, size budget); Web chat files (gzip: chat.js under 6 KB, app.js under 64 KB) and hosting/
+tests/dist            public file contract (4 files, no maps, classic script, size budget); Web chat files (gzip: chat.js under 6 KB, app.js under 65 KB) and hosting/
 tests/browser         Web chat in real browsers (Playwright)
 reference/v0          the pre-Vite files as served on 2026-11-29, for compare.html
 ```

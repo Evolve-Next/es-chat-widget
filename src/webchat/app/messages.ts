@@ -66,18 +66,19 @@ const sameMeta = (item: ChatItem, other: ChatItem) =>
 const isReplyContent = ({ content }: ChatItem) =>
   content.type === "reply" || (content.type === "outgoing" && content.submission.type === "interactive");
 
-const isHeadingContent = (item: ChatItem) =>
-  item.sender === "visitor" &&
-  (item.content.type === "text" ||
-    isReplyContent(item) ||
-    (item.content.type === "outgoing" && item.content.submission.type === "text"));
-
-const headingWords = (item: ChatItem, body: HTMLElement): string => {
-  const { content } = item;
-  if (content.type === "text") return content.text;
-  if (content.type === "reply") return content.title;
-  if (content.type === "outgoing" && content.submission.type === "text") return content.submission.text.body;
-  return body.textContent ?? "";
+const headingLength = ({ sender, content }: ChatItem, body: HTMLElement): number | null => {
+  if (sender !== "visitor") return null;
+  const text =
+    content.type === "text"
+      ? content.text
+      : content.type === "reply"
+        ? content.title
+        : content.type === "outgoing" && content.submission.type === "text"
+          ? content.submission.text.body
+          : content.type === "outgoing" && content.submission.type === "interactive"
+            ? (body.textContent ?? "")
+            : null;
+  return text === null ? null : [...text].length;
 };
 
 /** Only the time for today, else with the date: a chat can go on for weeks. */
@@ -197,13 +198,8 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
         rows.delete(key);
       }
       // Everything strictly before the latest Visitor message gets the quiet past colour
-      let turnIndex = -1;
-      for (let index = items.length - 1; index >= 0; index--) {
-        if (items[index]!.sender === "visitor") {
-          turnIndex = index;
-          break;
-        }
-      }
+      let turnIndex = items.length - 1;
+      while (turnIndex >= 0 && items[turnIndex]!.sender !== "visitor") turnIndex--;
       // There can be thousands of rows: each does something only when it has to
       let previous: Element | null = null;
       for (const [index, item] of items.entries()) {
@@ -214,11 +210,11 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
           row.shown?.close?.();
           row.shown = options.render(item);
           row.body.replaceChildren(...row.shown.nodes);
-          if (item.sender === "visitor") {
-            const heading = isHeadingContent(item);
-            row.element.classList.toggle("heading", heading);
+          const length = headingLength(item, row.body);
+          if (length !== null) {
+            row.element.classList.add("heading");
             row.element.classList.toggle("reply", isReplyContent(item));
-            row.element.classList.toggle("long", heading && [...headingWords(item, row.body)].length > LONG_HEADING);
+            row.element.classList.toggle("long", length > LONG_HEADING);
           }
         } else {
           row.shown.update?.(item);

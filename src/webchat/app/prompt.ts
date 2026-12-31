@@ -49,30 +49,30 @@ export const createPrompt = (first: ChatItem, content: PromptContent, options: P
     return element;
   };
 
-  let groupLabel: string = APP_TEXT.answers;
-  let children: Node[];
-  if (question.kind === "list") {
-    // The business's label for the list button is not shown; it names the group of rows for assistive tech
-    groupLabel = question.button || APP_TEXT.choose;
-    children = question.sections.map(({ title, options: rows }) => {
-      const id = `section-${++nextSectionId}`;
-      return h("div", { className: "section", attrs: { role: "group", ...(title && { "aria-labelledby": id }) } }, [
-        ...(title ? [h("h3", { attrs: { id, dir: "auto" }, text: title })] : []),
-        ...rows.map(optionRow),
-      ]);
-    });
-  } else if (question.kind === "date_picker") {
-    groupLabel = APP_TEXT.chooseDate;
-    children = [createCalendarView(months!, question.timeZone, choose)!.element];
-  } else {
-    children = question.options.map(optionRow);
-  }
+  const groupLabel =
+    question.kind === "list"
+      ? question.button || APP_TEXT.choose
+      : question.kind === "date_picker"
+        ? APP_TEXT.chooseDate
+        : APP_TEXT.answers;
+  const buildChoices = (): Node[] => {
+    if (question.kind === "list") {
+      return question.sections.map(({ title, options: rows }) => {
+        const id = `section-${++nextSectionId}`;
+        return h("div", { className: "section", attrs: { role: "group", ...(title && { "aria-labelledby": id }) } }, [
+          ...(title ? [h("h3", { attrs: { id, dir: "auto" }, text: title })] : []),
+          ...rows.map(optionRow),
+        ]);
+      });
+    }
+    if (question.kind === "date_picker") return [createCalendarView(months!, question.timeZone, choose)!.element];
+    return question.options.map(optionRow);
+  };
 
-  const group = h(
-    "div",
-    { className: `choices ${question.kind}`, attrs: { role: "group", "aria-label": groupLabel } },
-    children,
-  );
+  const group = h("div", {
+    className: `choices ${question.kind}`,
+    attrs: { role: "group", "aria-label": groupLabel },
+  });
   const notice = h("p", { className: "choice-notice", attrs: { lang: "en" } });
   notice.hidden = true;
 
@@ -82,7 +82,9 @@ export const createPrompt = (first: ChatItem, content: PromptContent, options: P
     choice = actions.choice(item);
     const { canChoose = false, selectedOptionId = null, notice: problem = null, state = "closed" } = choice ?? {};
     const hadFocus = !group.hidden && group.contains(activeIn(group));
-    // Choices show only while they can be chosen; an answered or closed question shows only its words
+    // Choices exist in the DOM only while they can be chosen; an answered or closed question shows only its words
+    if (canChoose && !group.childElementCount) group.replaceChildren(...buildChoices());
+    else if (!canChoose && group.childElementCount) group.replaceChildren();
     group.hidden = !canChoose;
     notice.hidden = !problem;
     notice.textContent = problem ? TEXT_OF[problem] : "";

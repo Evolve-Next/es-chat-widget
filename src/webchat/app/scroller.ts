@@ -57,6 +57,10 @@ export const createScroller = (options: {
     view.scrollTop = Math.max(0, top);
     if (view.scrollTop !== before) expectedTop = view.scrollTop;
   };
+  const setRoom = (px: number) => {
+    const height = `${Math.max(0, Math.round(px))}px`;
+    if (room.style.height !== height) room.style.height = height;
+  };
   const measure = () => {
     isAtEnd = view.scrollHeight - view.scrollTop - view.clientHeight < END;
     position = view.scrollTop;
@@ -70,13 +74,10 @@ export const createScroller = (options: {
   /** Sizes the spacer so `head` can sit at `MARGIN` from the top while answers grow into the space below it. */
   const sizeRoom = () => {
     const head = headElement();
-    if (!head || !view.clientHeight) {
-      if (room.style.height !== "0px") room.style.height = "0px";
-      return;
-    }
-    const used = room.getBoundingClientRect().top - head.getBoundingClientRect().top;
-    const height = `${Math.max(0, Math.round(view.clientHeight - used - MARGIN - BOTTOM_PAD))}px`;
-    if (room.style.height !== height) room.style.height = height;
+    if (!head || !view.clientHeight) return setRoom(0);
+    setRoom(
+      view.clientHeight - (room.getBoundingClientRect().top - head.getBoundingClientRect().top) - MARGIN - BOTTOM_PAD,
+    );
   };
   const pinHead = () => {
     const head = headElement();
@@ -101,6 +102,11 @@ export const createScroller = (options: {
   };
   /** The first message whose top is in view. */
   const firstInView = (items: ChatItem[]) => items[countAbove(items, view.getBoundingClientRect().top, "top")];
+  const keepAnchor = (anchor: ChatItem | undefined, anchorTop: number | null) => {
+    const top = topOf(anchor);
+    if (top !== null && anchorTop !== null && Math.abs(top - anchorTop) > 0.5)
+      setScrollTop(view.scrollTop + top - anchorTop);
+  };
 
   const toEnd = () => {
     setScrollTop(view.scrollHeight);
@@ -110,9 +116,11 @@ export const createScroller = (options: {
     isPinned = false;
     const received = state.items.filter(({ sender }) => sender === "business");
     const first = state.unreadCount ? received[Math.max(received.length - state.unreadCount, 0)] : undefined;
+    const wasTop = topOf(first);
     toEnd();
     const top = topOf(first);
-    if (top === null || top >= MARGIN) return;
+    // If the first unread message was already at the top (e.g. a single long answer), stay at the end
+    if (top === null || top >= MARGIN || (wasTop !== null && wasTop <= MARGIN + 80)) return;
     setScrollTop(view.scrollTop + top - MARGIN);
     measure();
   };
@@ -133,12 +141,8 @@ export const createScroller = (options: {
   view.addEventListener("scroll", () => {
     // A hidden chat has no size, and its position is lost
     if (!view.clientHeight) return;
-    if (expectedTop !== null && Math.abs(view.scrollTop - expectedTop) <= 2) {
-      expectedTop = null;
-    } else {
-      expectedTop = null;
-      isPinned = false;
-    }
+    if (expectedTop === null || Math.abs(view.scrollTop - expectedTop) > 2) isPinned = false;
+    expectedTop = null;
     measure();
     look();
     options.onMove();
@@ -148,19 +152,15 @@ export const createScroller = (options: {
   let frame = 0;
   const observer = new ResizeObserver(() => {
     if (!view.clientHeight) return;
-    if (isPinned && headElement()) {
-      pinHead();
-    } else if (isAtEnd && state.items.length) {
+    if (isPinned && headElement()) pinHead();
+    else if (isAtEnd && state.items.length) {
       sizeRoom();
       toEnd();
     } else if (state.items.length) {
       const anchor = firstInView(state.items);
       const anchorTop = topOf(anchor);
       sizeRoom();
-      const top = topOf(anchor);
-      if (top !== null && anchorTop !== null && Math.abs(top - anchorTop) > 0.5) {
-        setScrollTop(view.scrollTop + (top - anchorTop));
-      }
+      keepAnchor(anchor, anchorTop);
     }
     // Both can change the size again. In here the browser would report that to the page as an error
     cancelAnimationFrame(frame);
@@ -180,36 +180,29 @@ export const createScroller = (options: {
     toNews,
     hasNewsBelow: () => isPlaced && state.unreadCount > 0 && !isAtEnd,
     opened() {
-      isPlaced = false;
-      isPinned = false;
-      headKey = null;
-      expectedTop = null;
-      room.style.height = "0px";
+      isPlaced = isPinned = false;
+      headKey = expectedTop = null;
+      setRoom(0);
     },
     uncovered: look,
-    restore() {
-      setScrollTop(position);
-    },
+    restore: () => setScrollTop(position),
     update(next, draw) {
       const before = state;
-      // What the Visitor looks at: the first message that is in view
       const anchor = isAtEnd || isPinned ? undefined : firstInView(before.items);
       const anchorTop = topOf(anchor);
-      const prevLast = before.items[before.items.length - 1];
       const last = next.items[next.items.length - 1];
-      const isNewLast = Boolean(last && last.key !== prevLast?.key);
+      const isNewLast = Boolean(last && last.key !== before.items[before.items.length - 1]?.key);
       const isOwnNew = isNewLast && last?.status === "sending";
-      const isVisitorNew = isNewLast && last?.sender === "visitor";
       state = next;
       const { mustSee } = draw();
 
       if (!state.items.length) {
         headKey = null;
         isPinned = false;
-        if (room.style.height !== "0px") room.style.height = "0px";
+        setRoom(0);
         if (mustSee) toEnd();
       } else {
-        if (isOwnNew || (isVisitorNew && isPlaced && (isAtEnd || isPinned))) {
+        if (isOwnNew || (isNewLast && last?.sender === "visitor" && isPlaced && (isAtEnd || isPinned))) {
           const previous = state.items[state.items.length - 2];
           headKey = last!.replyTo && previous?.id === last!.replyTo ? previous.key : last!.key;
           isPinned = true;
@@ -218,16 +211,15 @@ export const createScroller = (options: {
           isPinned = false;
         }
 
+        sizeRoom();
         if (isOwnNew) {
           isPlaced = state.phase !== "loading";
           pinHead();
         } else if (!isPlaced && options.isInSight()) {
           isPinned = false;
-          sizeRoom();
           toNews();
           isPlaced = state.phase !== "loading";
         } else if (mustSee) {
-          sizeRoom();
           if (isPinned && room.style.height !== "0px") pinHead();
           else {
             isPinned = false;
@@ -236,12 +228,9 @@ export const createScroller = (options: {
         } else if (isPinned) {
           pinHead();
         } else if (isAtEnd) {
-          sizeRoom();
           toNews();
         } else {
-          sizeRoom();
-          const top = topOf(anchor);
-          if (top !== null && anchorTop !== null) setScrollTop(view.scrollTop + (top - anchorTop));
+          keepAnchor(anchor, anchorTop);
         }
       }
       measure();

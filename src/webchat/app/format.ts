@@ -1,4 +1,5 @@
 import { h } from "../../core/dom";
+import { NEW_TAB } from "./ui";
 
 /** WhatsApp-style markers and the element each one becomes. */
 const MARKERS: Record<string, "strong" | "em" | "s"> = { "*": "strong", _: "em", "~": "s" };
@@ -13,7 +14,7 @@ export const link = (address: string, text = address): Node | null => {
   try {
     const url = new URL(address);
     if (!SAFE_PROTOCOLS.includes(url.protocol)) return null;
-    return h("a", { attrs: { href: url.href, target: "_blank", rel: "noopener noreferrer" }, text });
+    return h("a", { attrs: { href: url.href, ...NEW_TAB }, text });
   } catch {
     return null;
   }

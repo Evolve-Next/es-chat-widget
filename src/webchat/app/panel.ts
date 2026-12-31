@@ -25,16 +25,12 @@ import type { Sound } from "./sound";
 import type { Status } from "./status";
 import { statusOf } from "./status";
 import { createTools } from "./tools";
-import { button, glyph, iconButton, newTabNote } from "./ui";
+import { activeIn, button, glyph, iconButton, NEW_TAB, newTabNote, trapTab } from "./ui";
 import { createUploadList } from "./upload-list";
 import { followVisualViewport, PHONE_QUERY } from "./viewport";
 
 const newTabLink = (className: string, label: string, href: string, children: Node[] = []) =>
-  h("a", { className, attrs: { href, target: "_blank", rel: "noopener noreferrer" } }, [
-    ...children,
-    h("span", { text: label }),
-    newTabNote(),
-  ]);
+  h("a", { className, attrs: { href, ...NEW_TAB } }, [...children, h("span", { text: label }), newTabNote()]);
 
 const OPEN_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 
@@ -112,10 +108,14 @@ export const mountPanel = (
     ...formatted(settings.welcomeMessage),
   ]);
   const intro = h("div", { className: "intro" }, [welcome]);
+  let starterUsed = false;
   const starters = settings.starters.map((label) => {
     const starter = button("starter", "", () => {
       // A second tap while the first message is on its way would start with two
-      if (starter.getAttribute("aria-disabled") !== "true") send(label);
+      if (starter.getAttribute("aria-disabled") !== "true" && send(label)) {
+        starterUsed = true;
+        focusHome();
+      }
     });
     starter.lang = business.lang;
     starter.dir = business.dir;
@@ -133,7 +133,6 @@ export const mountPanel = (
   const reactions = createReactions({ actions, say });
   /** A picture, on the whole screen. */
   const viewer = createOverlay({
-    className: "viewer",
     region: announcer.region(),
     behind: () => [panel],
     focusHome: () => focusHome(),
@@ -289,11 +288,19 @@ export const mountPanel = (
   );
   panel.hidden = true;
 
-  const palette = createPalette(settings.primaryColor, settings.visitorBubbleColor, settings.businessBubbleColor);
-  for (const [token, value] of Object.entries(palette)) {
-    panel.style.setProperty(`--${token}`, value);
-    viewer.element.style.setProperty(`--${token}`, value);
-  }
+  const applyPalette = (isDark: boolean) => {
+    const palette = createPalette(
+      settings.primaryColor,
+      isDark,
+      settings.visitorBubbleColor,
+      settings.businessBubbleColor,
+    );
+    for (const [token, value] of Object.entries(palette)) {
+      panel.style.setProperty(`--${token}`, value);
+      viewer.element.style.setProperty(`--${token}`, value);
+    }
+  };
+  applyPalette(false);
 
   panel.addEventListener("click", (event) => {
     tools.clicked(event);
@@ -311,11 +318,12 @@ export const mountPanel = (
   setModal();
   const stopViewport = followVisualViewport(panel, phone);
 
-  const activeElement = () => (panel.getRootNode() as ShadowRoot).activeElement;
+  const activeElement = () => activeIn(panel);
   /** Where focus goes when what had it is gone. On a phone the message field would bring up the keyboard. */
-  const focusHome = () => {
+  const focusHome = (touchTarget: HTMLElement = view) => {
     if (tools.isOpen) tools.focus();
-    else if (phone.matches || window.matchMedia("(pointer: coarse)").matches) view.focus({ preventScroll: true });
+    else if (phone.matches || window.matchMedia("(pointer: coarse)").matches)
+      touchTarget.focus({ preventScroll: true });
     else composer.focus();
   };
 
@@ -419,6 +427,7 @@ export const mountPanel = (
 
     if (confirm.isOpen && !isAskedFor()) confirm.close();
     const focus = activeElement();
+    const hadStarters = !starterGroup.hidden;
     const status = statusOf(state);
     scroller.update(state, () => drawConversation(state, status));
     drawJump();
@@ -432,7 +441,12 @@ export const mountPanel = (
     const now = activeElement();
     // The last older messages are here: they are what the Visitor went for
     if (focus === older && older.hidden) view.focus({ preventScroll: true });
-    else if (focus && (!now || (panel.contains(now) && now.closest("[hidden]")))) focusHome();
+    else if (
+      (focus && (!now || (panel.contains(now) && now.closest("[hidden]")))) ||
+      (starterUsed && hadStarters && starterGroup.hidden && (!now || now === panel || now === view))
+    )
+      focusHome();
+    if (starterGroup.hidden) starterUsed = false;
   };
   // Several changes often come at once
   const redraw = () => {
@@ -457,46 +471,31 @@ export const mountPanel = (
   draw();
 
   /** Keeps Tab inside the chat while it covers the whole screen. */
-  const keepFocus = (event: KeyboardEvent) => {
-    const stops = [
-      ...panel.querySelectorAll<HTMLElement>("a[href], button, input, textarea, video, [tabindex='0']"),
-    ].filter(
-      (element) => element.tabIndex >= 0 && !element.matches(":disabled") && element.getClientRects().length > 0,
-    );
-    // Not the event's target: the menu may just have closed and moved focus to its button
-    const target = activeElement();
-    const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
-    if (target !== edge && target !== panel) return;
-    if (target === panel && !event.shiftKey) return;
-    event.preventDefault();
-    (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
-  };
+  const keepFocus = (event: KeyboardEvent) =>
+    trapTab(panel, "a[href], button, input, textarea, video, [tabindex='0']", event, true);
 
   const openMotion = (from?: DOMRect) => {
     openAnim?.cancel();
     openAnim = null;
     if (reduced.matches || typeof panel.animate !== "function") return;
+    let frames: Keyframe[] = [{ opacity: 0 }, { opacity: 1 }];
+    let duration = 200;
+    let easing = "ease-out";
     if (from && from.width > 0 && from.height > 0) {
       const box = panel.getBoundingClientRect();
-      const top = Math.max(0, from.top - box.top);
-      const right = Math.max(0, box.right - from.right);
-      const bottom = Math.max(0, box.bottom - from.bottom);
-      const left = Math.max(0, from.left - box.left);
-      const isLeft = frame.container.dataset.side === "left";
-      const radius = phone.matches ? "0px" : isLeft ? "0 28px 0 0" : "28px 0 0 0";
-      openAnim = panel.animate(
-        [
-          {
-            clipPath: `inset(${top}px ${right}px ${bottom}px ${left}px round ${radius})`,
-            backgroundColor: "var(--solid)",
-          },
-          { clipPath: `inset(0 0 0 0 round ${radius})`, backgroundColor: "var(--ground)" },
-        ],
-        { duration: 420, easing: OPEN_EASING },
-      );
-    } else {
-      openAnim = panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
+      const inset = [from.top - box.top, box.right - from.right, box.bottom - from.bottom, from.left - box.left]
+        .map((n) => `${Math.max(0, n)}px`)
+        .join(" ");
+      const r = phone.matches ? "0" : frame.container.dataset.side === "left" ? "0 28px 0 0" : "28px 0 0 0";
+      frames = [
+        { clipPath: `inset(${inset} round ${r})`, backgroundColor: "var(--solid)" },
+        { clipPath: `inset(0 round ${r})`, backgroundColor: "var(--ground)" },
+      ];
+      duration = 420;
+      easing = OPEN_EASING;
     }
+    openAnim = panel.animate(frames, { duration, easing });
+    openAnim.finished?.catch(() => {});
   };
 
   return {
@@ -513,9 +512,7 @@ export const mountPanel = (
       openMotion(from);
       if (!takeFocus) return;
       // On a phone the message field would bring up the keyboard, over the welcome and the starters
-      if (tools.isOpen) tools.focus();
-      else if (phone.matches || window.matchMedia("(pointer: coarse)").matches) panel.focus();
-      else composer.focus();
+      focusHome(panel);
     },
     hide() {
       isOpen = false;

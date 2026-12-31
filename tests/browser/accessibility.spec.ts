@@ -84,7 +84,7 @@ test("the suite's axe check notices unreadable text", async ({ page }) => {
   expect((await findings(page)).map(([id]) => id)).toContain("color-contrast");
 });
 
-test("code in a bubble is readable on the default blue", async ({ page }) => {
+test("code in a message is readable on a ground derived from the default blue", async ({ page }) => {
   const settings = {
     ...wireFixtures.formatted,
     appearance: { ...wireFixtures.formatted.appearance, business_bubble_color: "#2563EB" },
@@ -92,24 +92,19 @@ test("code in a bubble is readable on the default blue", async ({ page }) => {
   await visit(page, { settings });
   await chat(page).launcher.click();
   const colours = await chat(page)
-    .host.locator(".bubble")
-    .evaluate((bubble) => {
-      // Paint both layers to get the colour that is really behind the text
-      const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
-      for (const element of [bubble, bubble.querySelector("code")!]) {
-        context.fillStyle = getComputedStyle(element).backgroundColor;
-        context.fillRect(0, 0, 1, 1);
-      }
-      const hex =
+    .host.locator(".panel")
+    .evaluate((panel) => {
+      const code = panel.querySelector(".bubble code")!;
+      const hex = (rgb: string) =>
         "#" +
-        [...context.getImageData(0, 0, 1, 1).data]
-          .slice(0, 3)
-          .map((c) => c.toString(16).padStart(2, "0"))
+        rgb
+          .match(/^rgb\((\d+), (\d+), (\d+)\)$/)!
+          .slice(1)
+          .map((c) => Number(c).toString(16).padStart(2, "0"))
           .join("");
-      return { hex, text: getComputedStyle(bubble).color };
+      return { ground: hex(getComputedStyle(panel).backgroundColor), text: hex(getComputedStyle(code).color) };
     });
-  expect(colours.text).toBe("rgb(255, 255, 255)");
-  expect(contrast(colours.hex, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(colours.ground, colours.text)).toBeGreaterThanOrEqual(4.5);
 });
 
 // #767676 is the hardest case: only just readable on white (4.54:1), so nothing darkens it
@@ -144,33 +139,29 @@ test("everything works by keyboard alone", async ({ page }) => {
   await expect(dialog).toBeVisible();
   await expect(field).toBeFocused();
 
-  // Back through the starters, the privacy link and the conversation to the menu
+  // Back through the "+" menu, the starters, the conversation and the close button
   const back: (string | null)[] = [];
-  for (let step = 0; step < 8; step++) {
+  for (let step = 0; step < 7; step++) {
     await page.keyboard.press("Shift+Tab");
     back.push(await focused(page));
   }
   expect(back).toEqual([
+    "Chat menu",
     "Get support",
     "Talk to sales",
     "Book a demo",
     "View pricing",
-    "Privacy Policy (opens in a new tab)",
     "Conversation",
     "Close chat",
-    "Chat menu",
   ]);
 
+  await menuButton.focus();
   await page.keyboard.press("Enter");
   await expect(menu).toBeVisible();
   await expect(menuButton).toHaveAttribute("aria-expanded", "true");
   expect(await focused(page)).toContain("Continue on WhatsApp");
   await page.keyboard.press("ArrowDown");
-  expect(await focused(page)).toContain("Privacy Policy");
-  await page.keyboard.press("ArrowDown");
   expect(await focused(page)).toContain("Continue on WhatsApp");
-  await page.keyboard.press("End");
-  expect(await focused(page)).toContain("Privacy Policy");
 
   // Escape closes one thing at a time
   await page.keyboard.press("Escape");
@@ -214,20 +205,21 @@ test("has the names, roles and description a screen reader needs", async ({ page
     - region "Web chat":
       - dialog "Acme Support":
         - heading "Acme Support" [level=2]
-        - button "Chat menu"
         - button "Close chat"
         - group "Conversation":
           - text: Hello! How can we help you?
-          - link "Privacy Policy (opens in a new tab)"
           - group "Suggested messages":
             - button "View pricing"
             - button "Book a demo"
             - button "Talk to sales"
             - button "Get support"
           - log "Messages"
+        - button "Chat menu"
         - textbox "Message"
         - button "Send message" [disabled]
-        - paragraph: Powered by EasySocial
+        - paragraph:
+          - text: Powered by EasySocial
+          - link "Privacy Policy (opens in a new tab)"
   `);
 });
 
@@ -253,11 +245,10 @@ test("follows the direction of the page, and of each text", async ({ page }) => 
     [dialog, close, send, field].map(async (part) => (await part.boundingBox())!),
   );
   // Position is what the business chose, whatever the direction
-  expect(panel!.x).toBe(20);
+  expect(panel!.x).toBe(0);
   expect(closing!.x - panel!.x).toBeLessThan(20);
   expect(sending!.x).toBeLessThan(typing!.x);
-  expect(await host.locator(".header").evaluate((e) => getComputedStyle(e).padding)).toBe("12px 16px 12px 8px");
-  await expect(host.locator(".bubble")).toHaveCSS("border-bottom-right-radius", "4px");
+  expect(await host.locator(".header").evaluate((e) => getComputedStyle(e).padding)).toBe("14px 32px 6px 14px");
   await expect(host.locator(".attribution")).toHaveCSS("direction", "ltr");
   const direction = (selector: string) => host.locator(selector).evaluate((e) => getComputedStyle(e).direction);
   expect(await direction(".bubble")).toBe("rtl");
@@ -286,7 +277,7 @@ test("keeps its outlines in forced colours", async ({ page, browserName }) => {
   };
   expect(await launcher.evaluate(hasVisibleBorder)).toBe(true);
   await launcher.click();
-  for (const part of [dialog, starters.first(), menuButton, host.locator(".bubble")]) {
+  for (const part of [dialog, starters.first(), menuButton, host.locator(".composer-box")]) {
     expect(await part.evaluate(hasVisibleBorder)).toBe(true);
   }
 });
@@ -410,7 +401,7 @@ test("the labels of the menu start at the same place, with and without an icon",
       return range.getBoundingClientRect().x;
     }),
   );
-  expect(starts).toHaveLength(4);
+  expect(starts).toHaveLength(5);
   expect(new Set(starts.map(Math.round)).size).toBe(1);
   // Each on one line
   for (const item of await menu.locator(".menu-item").all()) expect((await item.boundingBox())!.height).toBe(44);
@@ -420,26 +411,13 @@ for (const [side, field] of [
   ["business", "business_bubble_color"],
   ["visitor", "visitor_bubble_color"],
 ] as const) {
-  test(`a bubble of the ${side} in the colour of the panel still has an edge`, async ({ page }) => {
+  test(`white ${side} colour stays readable on the page`, async ({ page }) => {
     const settings = {
       ...wireFixtures.default,
       appearance: { ...wireFixtures.default.appearance, [field]: "#FFFFFF" },
     };
     const { network } = await visit(page, { settings });
-    const { host, sent } = await startChat(page, network);
-    const bubble = side === "business" ? host.locator("#welcome") : sent.locator(".bubble");
-    const edge = await bubble.evaluate((element) => {
-      const { borderTopColor, backgroundColor, boxShadow } = getComputedStyle(element);
-      return { borderTopColor, backgroundColor, boxShadow };
-    });
-    expect(edge.backgroundColor).toBe("rgb(255, 255, 255)");
-    expect(edge).not.toEqual({
-      borderTopColor: "rgba(0, 0, 0, 0)",
-      backgroundColor: "rgb(255, 255, 255)",
-      boxShadow: "none",
-    });
-    // And one with a colour of its own needs none
-    const other = side === "business" ? sent.locator(".bubble") : host.locator("#welcome");
-    await expect(other).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    await startChat(page, network);
+    expect(await findings(page)).toEqual([]);
   });
 }

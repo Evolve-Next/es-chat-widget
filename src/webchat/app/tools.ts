@@ -7,7 +7,7 @@ import type { LocationShare } from "../actions";
 import { createLocation, locationProblem } from "../actions";
 import type { Features } from "../contract/features";
 import type { Conversation, ConversationState } from "../conversation";
-import { CLOSE_PATH, MIC_PATH, PLUS_PATH } from "../icons";
+import { CLOSE_PATH, MIC_PATH } from "../icons";
 import type { Media } from "../media";
 import { uploadProblem, voiceProblem } from "../media";
 import { APP_TEXT } from "../strings";
@@ -71,11 +71,7 @@ export const createTools = (options: ToolsOptions): Tools => {
     tell("");
     location.ask();
   });
-  const menu = createMenu([fileItem, locationItem, ...options.menuItems], {
-    id: "menu",
-    label: APP_TEXT.menu,
-    path: PLUS_PATH,
-  });
+  const menu = createMenu([fileItem, locationItem, ...options.menuItems]);
   const microphone = iconButton("icon-button", APP_TEXT.recordVoice, MIC_PATH, () => {
     tell("");
     voice.start();

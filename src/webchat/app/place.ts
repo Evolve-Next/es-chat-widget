@@ -2,7 +2,7 @@ import { h } from "../../core/dom";
 import { mapsLink } from "../actions";
 import { PIN_PATH } from "../icons";
 import { APP_TEXT } from "../strings";
-import { glyph, newTabNote } from "./ui";
+import { glyph, NEW_TAB, newTabNote } from "./ui";
 
 /**
  * A drawn map with a pin: a real one would tell a map service who looks at which place. It is the same for every place, so
@@ -14,7 +14,7 @@ export const mapPicture = () => h("div", { className: "map", attrs: { "aria-hidd
 export const openInMaps = (place: { latitude: number; longitude: number }): HTMLElement | null => {
   const href = mapsLink(place);
   if (!href) return null;
-  return h("a", { className: "option", attrs: { href, target: "_blank", rel: "noopener noreferrer", lang: "en" } }, [
+  return h("a", { className: "option", attrs: { href, ...NEW_TAB, lang: "en" } }, [
     h("span", { text: APP_TEXT.openInMaps }),
     newTabNote(),
   ]);

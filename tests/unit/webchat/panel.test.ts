@@ -255,7 +255,7 @@ describe("messages", () => {
         selectedOptionId: null,
         ...words,
       },
-      "Choose a planGood",
+      "Choose a plan",
     ],
     ["an answer", { type: "reply", kind: "list_reply", optionId: "a", title: "Sales" }, "Sales"],
     ["an unknown type", { type: "unknown" }, "This message cannot be displayed. Please refresh the chat."],
@@ -321,6 +321,17 @@ describe("messages", () => {
     expect(find(".message .bubble")).toBe(bubble);
     expect(bubble.firstChild).toBe(text);
     expect(all(".message")).toHaveLength(2);
+  });
+
+  it("counts the 90-character heading limit in Unicode characters, including emoji", async () => {
+    const at90 = sampleItem("visitor", "🙂".repeat(90));
+    const at91 = sampleItem("visitor", "🙂".repeat(91));
+    const { all } = await show({ phase: "active", items: [at90, at91] });
+    const [first, second] = all(".message.visitor");
+    expect(first!.classList.contains("heading")).toBe(true);
+    expect(first!.classList.contains("long")).toBe(false);
+    expect(second!.classList.contains("heading")).toBe(true);
+    expect(second!.classList.contains("long")).toBe(true);
   });
 
   it("puts a text that was refused for good back into the field", async () => {
@@ -397,8 +408,9 @@ describe("the last chat has ended", () => {
   });
 
   it("a text that is still asked about goes into the field when the Visitor resets the next chat", async () => {
-    const { all, find } = await show({ phase: "active", items: talk, ended });
-    all(".menu-item")[0]!.click();
+    const { all, find, button } = await show({ phase: "active", items: talk, ended });
+    find('[aria-label="Chat menu"]')!.click();
+    button("Start new chat")!.click();
     all(".confirm .primary")[0]!.click();
     await settle();
     expect(find<HTMLTextAreaElement>("textarea")!.value).toBe("Is it on its way?");
@@ -584,11 +596,17 @@ describe("the menu", () => {
     conversation.set({ phase: "active", items: [sampleItem("visitor", "Hello")] });
     await settle();
     const items = all("#menu .menu-item:not([hidden])");
-    expect(items.map((item) => item.textContent)).toEqual(["Start new chat", "Sound for new messages"]);
-    expect(items[1]!.getAttribute("aria-checked")).toBe("true");
-    items[1]!.click();
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Photo, video or file",
+      "Location",
+      "Start new chat",
+      "Sound for new messages",
+    ]);
+    const soundToggle = items.find((item) => item.getAttribute("role") === "menuitemcheckbox")!;
+    expect(soundToggle.getAttribute("aria-checked")).toBe("true");
+    soundToggle.click();
     expect(sound.setMuted).toHaveBeenCalledWith(true);
-    expect(items[1]!.getAttribute("aria-checked")).toBe("false");
+    expect(soundToggle.getAttribute("aria-checked")).toBe("false");
   });
 
   it("sound is allowed by the first message", async () => {
@@ -606,18 +624,25 @@ describe("the menu", () => {
 
   it("asks before it starts a new chat", async () => {
     const { all, find, button } = await show({ phase: "active", items: [sampleItem("visitor", "Hello")] });
-    all(".menu-item")[0]!.click();
+    find('[aria-label="Chat menu"]')!.click();
+    button("Start new chat")!.click();
     expect(find(".confirm")!.hidden).toBe(false);
     button("Cancel")!.click();
     await settle();
     expect(find(".message")).not.toBeNull();
-    all(".menu-item")[0]!.click();
+    find('[aria-label="Chat menu"]')!.click();
+    button("Start new chat")!.click();
     all(".confirm .primary")[0]!.click();
     await settle();
     expect(find(".message")).toBeNull();
     expect(find(".confirm")!.hidden).toBe(true);
   });
 });
+
+const startNewChatIn = (container: HTMLElement) => {
+  container.querySelector<HTMLElement>('[aria-controls="menu"]')!.click();
+  [...container.querySelectorAll<HTMLElement>("#menu button")].find((b) => b.textContent === "Start new chat")!.click();
+};
 
 it("a reset question from the first conversation cannot revoke the next one", async () => {
   const world = new World();
@@ -628,8 +653,7 @@ it("a reset question from the first conversation cannot revoke the next one", as
     first.chat.send("First conversation");
     other.chat.open();
     await world.advance(500);
-    container.querySelector<HTMLElement>('[aria-controls="menu"]')!.click();
-    container.querySelector<HTMLElement>("#menu button")!.click();
+    startNewChatIn(container);
     const question = container.querySelector<HTMLElement>(".confirm")!;
     expect(question.hidden).toBe(false);
     other.chat.reset();
@@ -655,8 +679,7 @@ it("the reset question stays when the first message of the same conversation is 
     world.latency = () => 1000;
     tab.chat.send("First message");
     await world.advance(100);
-    container.querySelector<HTMLElement>('[aria-controls="menu"]')!.click();
-    container.querySelector<HTMLElement>("#menu button")!.click();
+    startNewChatIn(container);
     const question = container.querySelector<HTMLElement>(".confirm")!;
     expect(tab.chat.secret()).toBeNull();
     await world.advance(5000);
@@ -679,8 +702,7 @@ it("the reset question stays when another tab delivers the first message", async
   world.lose("request", "POST /conversations", 1);
   first.chat.send("First message");
   await world.advance(15);
-  container.querySelector<HTMLElement>('[aria-controls="menu"]')!.click();
-  container.querySelector<HTMLElement>("#menu button")!.click();
+  startNewChatIn(container);
   const question = container.querySelector<HTMLElement>(".confirm")!;
   expect(question.hidden).toBe(false);
   // This tab sleeps, and another one takes over
@@ -705,8 +727,7 @@ it("a tap on the reset question of a tab that has not heard of the next conversa
   const { container, panel, host } = setup(first.chat);
   first.chat.send("First conversation");
   await world.advance(500);
-  container.querySelector<HTMLElement>('[aria-controls="menu"]')!.click();
-  container.querySelector<HTMLElement>("#menu button")!.click();
+  startNewChatIn(container);
   first.suspend();
   other.chat.open();
   await world.advance(500);

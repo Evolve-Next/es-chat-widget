@@ -129,7 +129,7 @@ test("long history: older pages without a jump, at the end only if the Visitor i
 
   // Up to the top by hand: the older page comes in above, and what is in view stays where it is. Measured with the chat
   // at rest and before the page arrives
-  await expectBox(dialog, { x: 880, y: 140, width: 380, height: 640 });
+  await expectBox(dialog, { x: 820, y: 0, width: 460, height: 800 });
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
   await page.route(/\/webchat\/messages\?.*before=/, async (route) => {
@@ -252,7 +252,7 @@ test("the keyboard reaches retry, the menu and the question before a reset", asy
   await field.press("Enter");
   await expect(sent.last()).toContainText("This message was not accepted");
   // Back over what else can be sent
-  for (const stop of ["Record a voice message", "Attach", "Edit"]) {
+  for (const stop of ["Record a voice message", "Chat menu", "Edit"]) {
     await page.keyboard.press("Shift+Tab");
     expect(await focused(page)).toBe(stop);
   }
@@ -263,6 +263,9 @@ test("the keyboard reaches retry, the menu and the question before a reset", asy
 
   await menuButton.focus();
   await page.keyboard.press("Enter");
+  expect(await focused(page)).toBe("Photo, video or file");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
   expect(await focused(page)).toBe("Start new chat");
   await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("menuitemcheckbox")).toBeFocused();
@@ -273,6 +276,8 @@ test("the keyboard reaches retry, the menu and the question before a reset", asy
   await expect(host.locator("[role=menuitemcheckbox]")).toHaveAttribute("aria-checked", "false");
 
   await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Space");
   const question = host.getByRole("alertdialog", { name: "Start a new chat?" });
   await expect(question).toBeVisible();
@@ -287,6 +292,8 @@ test("the keyboard reaches retry, the menu and the question before a reset", asy
   await expect(message).toHaveCount(1);
 
   await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
@@ -306,8 +313,9 @@ test("right to left: sides follow the page, and each text its own direction", as
   const [panel, theirs, ours] = await Promise.all(
     [dialog, received.first(), sent.locator(".bubble")].map(async (part) => (await part.boundingBox())!),
   );
-  expect(panel!.x + panel!.width - (theirs!.x + theirs!.width)).toBeLessThan(20);
-  expect(ours!.x - panel!.x).toBeLessThan(20);
+  // Both business text and visitor headings align to the inline-start edge (right in RTL)
+  expect(panel!.x + panel!.width - (theirs!.x + theirs!.width)).toBeLessThanOrEqual(40);
+  expect(panel!.x + panel!.width - (ours!.x + ours!.width)).toBeLessThanOrEqual(40);
   await expect(received.first()).toHaveCSS("direction", "rtl");
   await expect(received.last()).toHaveCSS("direction", "ltr");
   // The time comes first, read from the right, then the dot and the status; "10:35 AM" is not turned around

@@ -15,7 +15,7 @@ import type { Overlay } from "./overlay";
 import { coordinates, locationCard } from "./place";
 import { createPrompt } from "./prompt";
 import type { Shown } from "./shown";
-import { glyph, newTabNote } from "./ui";
+import { glyph, NEW_TAB, newTabNote } from "./ui";
 
 type ShownContent = ChatItem["content"];
 type Type = ShownContent["type"];
@@ -88,10 +88,7 @@ export const createContent = (options: ContentOptions): ((item: ChatItem) => Sho
       const attrs = { dir: "auto" };
       const text = h("span", { attrs, text: label });
       const link = href
-        ? h("a", { className: "option", attrs: { href, target: "_blank", rel: "noopener noreferrer" } }, [
-            text,
-            newTabNote(),
-          ])
+        ? h("a", { className: "option", attrs: { href, ...NEW_TAB } }, [text, newTabNote()])
         : h("p", {}, [text]);
       return { nodes: [...line(header, "prompt-header"), ...line(body), link, ...line(footer, "prompt-footer")] };
     },

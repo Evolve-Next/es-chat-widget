@@ -13,7 +13,6 @@ const start = async (page: Page, network = newNetwork()) => {
     ...parts,
     api,
     network,
-    chooser: parts.host.locator(".chooser"),
     answers: () => api.lead.messages.filter(({ sender, type }) => sender === "visitor" && type === "interactive"),
     finish() {
       expect(errors).toEqual([]);
@@ -26,22 +25,17 @@ for (const [kind, title, reply] of [
   ["buttons", "Basic", "button_reply"],
   ["csat", "Good", "csat_reply"],
 ] as const) {
-  test(`${kind}: one answer, by keyboard, marked for good, and typing goes on`, async ({ page }) => {
+  test(`${kind}: one answer, by keyboard, stands once, and typing goes on`, async ({ page }) => {
     const { api, received, sent, field, answers, finish } = await start(page);
     const prompt = api.say(api.lead, PROMPTS[kind]);
-    const options = received.locator(".option");
+    const options = received.locator(".choice");
     await expect(options).toHaveCount(kind === "csat" ? 5 : 3);
     const choice = received.getByRole("button", { name: title });
     await choice.focus();
     await page.keyboard.press("Enter");
     await expect(sent.last()).toContainText(title);
-    await expect(received.locator(".option.chosen")).toHaveText(`${title} (chosen)`);
-    // Focus stays, although nothing can be chosen any more
-    await expect(received.locator(".option.chosen")).toBeFocused();
-    for (const option of await options.all()) {
-      await expect(option).toHaveAttribute("aria-disabled", "true");
-      await option.click({ force: true });
-    }
+    await expect(received.locator(".choice:visible")).toHaveCount(0);
+    await expect(field).toBeFocused();
     await expect(sent.last()).toContainText("Sent");
     expect(answers()).toHaveLength(1);
     expect(answers()[0]).toMatchObject({
@@ -53,104 +47,57 @@ for (const [kind, title, reply] of [
     await expect(sent.last()).toContainText("One more question");
     await page.reload();
     await chat(page).launcher.click();
-    await expect(received.locator(".option.chosen")).toHaveText(`${title} (chosen)`);
+    await expect(received.locator(".choice:visible")).toHaveCount(0);
+    await expect(sent.filter({ hasText: title })).toHaveCount(1);
     finish();
   });
 }
 
-test("a list: sections and rows over the chat, all by keyboard", async ({ page }) => {
-  const { api, received, chooser, dialog, sent, answers, finish } = await start(page);
+test("a list: sections and rows inline in the text, all by keyboard", async ({ page }) => {
+  const { api, received, sent, field, answers, finish } = await start(page);
   api.say(api.lead, PROMPTS.list);
-  const opener = received.getByRole("button", { name: "Departments" });
-  await opener.focus();
-  await page.keyboard.press("Enter");
-  await expect(chooser.getByRole("heading")).toHaveText(["Departments", "Before you buy", "After you bought"]);
-  await expect(chooser.locator(".row")).toHaveText(["SalesPlans and pricing", "Demo", "Support", "Returns"]);
+  const group = received.getByRole("group", { name: "Departments" });
+  await expect(group).toBeVisible();
+  await expect(received.getByRole("button", { name: "Departments" })).toHaveCount(0);
+  await expect(group.getByRole("heading")).toHaveText(["Before you buy", "After you bought"]);
+  await expect(group.locator(".choice")).toHaveText(["SalesPlans and pricing", "Demo", "Support", "Returns"]);
+  await group.locator(".choice").first().focus();
   expect(await focused(page)).toBe("SalesPlans and pricing");
-  await page.keyboard.press("Escape");
-  await expect(chooser).toBeHidden();
-  await expect(dialog).toBeVisible();
-  await expect(opener).toBeFocused();
-  await page.keyboard.press("Enter");
   for (let index = 0; index < 2; index++) await page.keyboard.press("Tab");
   expect(await focused(page)).toBe("Support");
   await page.keyboard.press("Enter");
   await expect(sent.last()).toContainText("Support");
-  await expect(received.locator(".option.chosen")).toHaveText("Support (chosen)");
-  await opener.click({ force: true });
-  await expect(chooser).toBeHidden();
+  await expect(group).toBeHidden();
+  await expect(field).toBeFocused();
   expect(answers()).toHaveLength(1);
   finish();
 });
 
-test("a date: only the offered days, also with the arrow keys and into the next month", async ({ page }) => {
-  const { api, received, chooser, sent, answers, finish } = await start(page);
+test("a date: only the offered weeks across months, also with the arrow keys", async ({ page }) => {
+  const { api, received, sent, answers, finish } = await start(page);
   api.say(api.lead, PROMPTS.date);
-  await received.getByRole("button", { name: "Choose a date" }).click();
-  await expect(chooser.locator(".month")).toHaveText("January 2027");
-  await expect(chooser.locator(".day")).toHaveText(["7", "8", "15"]);
+  const calendar = received.locator(".calendar");
+  await expect(calendar.locator(".month")).toHaveText(["January 2027", "February 2027"]);
+  await expect(calendar.locator("button.day")).toHaveText(["7", "8", "15", "1"]);
+  await expect(calendar.locator("tbody tr")).toHaveCount(3);
+  await calendar.locator("button.day").first().focus();
   expect(await focused(page)).toBe("7, Date 07/01/2027");
   await page.keyboard.press("ArrowDown");
-  await expect(chooser.getByRole("button", { name: "15, Date 15/01/2027" })).toBeFocused();
+  await expect(calendar.getByRole("button", { name: "15, Date 15/01/2027" })).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(chooser.locator(".month")).toHaveText("February 2027");
-  await chooser.getByRole("button", { name: "Previous month" }).click();
+  await expect(calendar.getByRole("button", { name: "1, Date 01/02/2027" })).toBeFocused();
+  // ArrowRight at the last offered day keeps focus there
+  await page.keyboard.press("ArrowRight");
+  await expect(calendar.getByRole("button", { name: "1, Date 01/02/2027" })).toBeFocused();
   // A day that is not offered is no button
-  await chooser.getByRole("gridcell", { name: "9", exact: true }).click({ force: true });
-  await expect(chooser).toBeVisible();
-  await chooser.getByRole("button", { name: "8, Date 08/01/2027" }).click();
+  await calendar.getByRole("gridcell", { name: "9", exact: true }).click({ force: true });
+  await expect(calendar).toBeVisible();
+  await calendar.getByRole("button", { name: "8, Date 08/01/2027" }).click();
   await expect(sent.last()).toContainText("Date 08/01/2027");
-  await expect(received.locator(".option.chosen")).toHaveText("Date 08/01/2027 (chosen)");
+  await expect(calendar).toBeHidden();
   expect(answers()[0]).toMatchObject({ interactive: { date_reply: { id: "opt_20270108" } } });
   finish();
 });
-
-for (const [name, key] of [
-  ["last", "Next month"],
-  ["first", "Previous month"],
-]) {
-  test(`calendar: focus stays in the dialog at the ${name} month, and Escape still closes it`, async ({ page }) => {
-    const { api, received, host } = await start(page);
-    api.say(api.lead, PROMPTS.date);
-    await received.getByRole("button", { name: "Choose a date" }).click();
-    const button = host.locator(".chooser").getByRole("button", { name: key });
-    if (key === "Previous month") await host.locator(".chooser").getByRole("button", { name: "Next month" }).click();
-    await button.focus();
-    await page.keyboard.press("Enter");
-    await expect(host.locator(".month")).toHaveText(key === "Next month" ? "February 2027" : "January 2027");
-    // Two frames: the browser takes focus away from what became invisible when it draws
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    expect.soft(await focused(page)).not.toBeNull();
-    await page.keyboard.press("Escape");
-    await expect(host.locator(".chooser")).toBeHidden({ timeout: 2000 });
-  });
-}
-
-for (const [name, prompt, opener] of [
-  ["list", PROMPTS.list, "Departments"],
-  ["calendar", PROMPTS.date, "Choose a date"],
-] as const) {
-  test(`${name}: Tab goes around inside, in both directions`, async ({ page }) => {
-    const { api, received, chooser, finish } = await start(page);
-    api.say(api.lead, prompt);
-    await received.getByRole("button", { name: opener }).click();
-    await expect(chooser).toBeVisible();
-    for (const key of ["Tab", "Shift+Tab"]) {
-      const first = await focused(page);
-      const seen: (string | null)[] = [];
-      do {
-        await page.keyboard.press(key);
-        seen.push(await focused(page));
-        expect(
-          await chooser.evaluate((element) => element.contains((element.getRootNode() as ShadowRoot).activeElement)),
-        ).toBe(true);
-      } while (seen.at(-1) !== first && seen.length < 10);
-      expect(seen.at(-1)).toBe(first);
-      expect(seen).toContain("Close");
-    }
-    finish();
-  });
-}
 
 test("right to left: the arrow keys follow the emoji on the screen", async ({ page }) => {
   const { network } = await visit(page, { settings: "arabic", html: { attributes: 'dir="rtl"' } });
@@ -187,9 +134,9 @@ test("two tabs choose: the first answer wins, the other one hears that it was to
   await first.received.getByRole("button", { name: "Pro" }).click();
   await expect(first.sent.last()).toContainText("Sent");
   release();
-  for (const { received } of [first, second]) {
-    await expect(received.locator(".option.chosen")).toHaveText("Pro (chosen)");
-    await expect(received.locator(".option[aria-disabled=true]")).toHaveCount(3);
+  for (const { received, sent } of [first, second]) {
+    await expect(received.locator(".choice:visible")).toHaveCount(0);
+    await expect(sent.last()).toContainText("Pro");
   }
   await expect(second.received).toContainText("This option is no longer available. Please use the latest options.");
   await expect(first.received).not.toContainText("no longer available");
@@ -197,7 +144,7 @@ test("two tabs choose: the first answer wins, the other one hears that it was to
   first.finish();
 });
 
-test("a list that is open when another tab answers closes", async ({ context }) => {
+test("a list hides in another tab when this tab answers", async ({ context }) => {
   const network = newNetwork();
   const { api } = network;
   const [one, two] = [await context.newPage(), await context.newPage()];
@@ -206,11 +153,12 @@ test("a list that is open when another tab answers closes", async ({ context }) 
   const second = chat(two);
   await second.launcher.click();
   api.say(api.lead, PROMPTS.list);
-  for (const { received } of [first, second]) await received.getByRole("button", { name: "Departments" }).click();
-  await first.chooser.getByRole("button", { name: "Demo" }).click();
-  await expect(second.host.locator(".chooser")).toBeHidden();
-  await expect(second.received.locator(".option.chosen")).toHaveText("Demo (chosen)");
-  await expect(second.received.getByRole("button", { name: "Departments" })).toBeFocused();
+  await expect(second.received.getByRole("button", { name: "Demo" })).toBeVisible();
+  await second.received.getByRole("button", { name: "Demo" }).focus();
+  await first.received.getByRole("button", { name: "Demo" }).click();
+  await expect(second.received.locator(".choice:visible")).toHaveCount(0);
+  await expect(second.sent.last()).toContainText("Demo");
+  await expect(second.field).toBeFocused();
   first.finish();
 });
 
@@ -221,10 +169,11 @@ test("a choice without a connection waits, and a typed answer is a text", async 
   await field.press("Enter");
   await expect(sent.last()).toContainText("Sent");
   expect(answers()).toEqual([]);
-  await expect(received.getByRole("button", { name: "Pro" })).toHaveAttribute("aria-disabled", "false");
+  await expect(received.getByRole("button", { name: "Pro" })).toBeVisible();
   network.lose("response", "POST /messages");
   await received.getByRole("button", { name: "Pro" }).click();
-  await expect(received.locator(".option.chosen")).toHaveText("Pro (chosen)");
+  await expect(received.locator(".choice:visible")).toHaveCount(0);
+  await expect(sent.last()).toContainText("Pro");
   await expect(sent.last()).toContainText("Sent", { timeout: 15_000 });
   expect(answers()).toHaveLength(1);
   finish();

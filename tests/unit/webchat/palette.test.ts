@@ -216,15 +216,16 @@ const SAMPLES = [
   "#000000",
 ] as const;
 
-const expectReadable = (palette: Palette, label: string) => {
+const expectReadable = (palette: Palette, isDark: boolean, label: string) => {
   const grounds = [palette.ground, palette.raised, palette.well];
-  // Ground always stays light (OKLCH lightness at least 0.955)
-  expect(toLch(palette.ground)[0], `${label} ground lightness`).toBeGreaterThanOrEqual(0.955);
+  // Light mode ground stays light (OKLCH L >= 0.955); dark mode stays dark
+  if (isDark) expect(toLch(palette.ground)[0], `${label} ground lightness`).toBeLessThanOrEqual(0.25);
+  else expect(toLch(palette.ground)[0], `${label} ground lightness`).toBeGreaterThanOrEqual(0.955);
 
   // Text: at least 4.5 to 1
   expect(contrast(palette.solid, palette["on-solid"]), `${label} on-solid`).toBeGreaterThanOrEqual(4.5);
   expect(contrast(palette["warn-ink"], palette["warn-bg"]), `${label} warn`).toBeGreaterThanOrEqual(4.5);
-  expect(contrast(palette["on-whatsapp"], palette.whatsapp), `${label} whatsapp`).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(palette["on-scrim"], palette.whatsapp), `${label} whatsapp`).toBeGreaterThanOrEqual(4.5);
   expect(contrast(palette["on-scrim"], palette.scrim), `${label} scrim`).toBeGreaterThanOrEqual(4.5);
   for (const surface of grounds) {
     expect(contrast(palette.ink, surface), `${label} ink on ${surface}`).toBeGreaterThanOrEqual(4.5);
@@ -235,47 +236,57 @@ const expectReadable = (palette: Palette, label: string) => {
   }
 
   // Icons and edges: at least 3 to 1
+  if (isDark)
+    expect(contrast(palette.solid, palette.ground), `${label} solid on dark ground`).toBeGreaterThanOrEqual(3);
   for (const surface of [palette.ground, palette.raised]) {
     expect(contrast(palette.rim, surface), `${label} rim on ${surface}`).toBeGreaterThanOrEqual(3);
-    expect(contrast(palette.whatsapp, surface), `${label} whatsapp icon on ${surface}`).toBeGreaterThanOrEqual(3);
+    expect(contrast(palette["whatsapp-icon"], surface), `${label} whatsapp icon on ${surface}`).toBeGreaterThanOrEqual(
+      3,
+    );
   }
   expect(contrast(palette.wrong, palette.map), `${label} map pin`).toBeGreaterThanOrEqual(3);
   expect(contrast(palette["scrim-line"], palette.scrim), `${label} scrim-line`).toBeGreaterThanOrEqual(3);
 };
 
 describe("createPalette", () => {
-  it("meets text (4.5) and icon/edge (3) contrast for all 192 primary colours", () => {
-    expect(COLOURS).toHaveLength(192);
-    for (const primary of COLOURS) {
-      expectReadable(createPalette(primary), `primary=${primary}`);
-    }
-  });
+  for (const isDark of [false, true]) {
+    const mode = isDark ? "dark" : "light";
 
-  it("stays readable when light, middle, strong, black and white colours are used for visitor and business", () => {
-    for (const primary of ["#2563eb", "#ffcb00", "#000000", "#ffffff", "#f1090d"]) {
-      for (const visitor of SAMPLES) {
-        for (const business of SAMPLES) {
-          expectReadable(
-            createPalette(primary, visitor, business),
-            `primary=${primary} visitor=${visitor} business=${business}`,
-          );
+    it(`meets text (4.5) and icon/edge (3) contrast for all 192 primary colours (${mode})`, () => {
+      expect(COLOURS).toHaveLength(192);
+      for (const primary of COLOURS) {
+        expectReadable(createPalette(primary, isDark), isDark, `${mode} primary=${primary}`);
+      }
+    });
+
+    it(`stays readable for light, middle, strong, black and white visitor and business colours (${mode})`, () => {
+      for (const primary of ["#2563eb", "#ffcb00", "#000000", "#ffffff", "#f1090d"]) {
+        for (const visitor of SAMPLES) {
+          for (const business of SAMPLES) {
+            expectReadable(
+              createPalette(primary, isDark, visitor, business),
+              isDark,
+              `${mode} primary=${primary} visitor=${visitor} business=${business}`,
+            );
+          }
         }
       }
-    }
-  });
+    });
+  }
 
   it("derives the ground from primary when business colour is null, and tints it when set", () => {
-    const derived = createPalette("#2563eb", null, null);
-    const warm = createPalette("#2563eb", null, "#f59a05");
+    const derived = createPalette("#2563eb", false, null, null);
+    const warm = createPalette("#2563eb", false, null, "#f59a05");
     expect(derived.ground).not.toBe(warm.ground);
     expect(toLch(warm.ground)[0]).toBeGreaterThanOrEqual(0.955);
   });
 
   it("uses visitor colour for headings and falls back cleanly on invalid inputs", () => {
-    const custom = createPalette("#2563eb", "#009456", null);
-    const plain = createPalette("#2563eb", null, null);
+    const custom = createPalette("#2563eb", false, "#009456", null);
+    const plain = createPalette("#2563eb", false, null, null);
     expect(custom.heading).not.toBe(plain.heading);
-    expectReadable(createPalette("not-a-colour", "bad", "also-bad"), "invalid");
-    expectReadable(createPalette("#0a8", "#f00", "#000"), "short hex");
+    expectReadable(createPalette("not-a-colour", false, "bad", "also-bad"), false, "invalid light");
+    expectReadable(createPalette("not-a-colour", true, "bad", "also-bad"), true, "invalid dark");
+    expectReadable(createPalette("#0a8", false, "#f00", "#000"), false, "short hex");
   });
 });

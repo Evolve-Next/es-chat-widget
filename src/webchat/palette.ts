@@ -5,85 +5,95 @@ import { DEFAULT_LAUNCHER } from "./settings";
 type Lch = [lightness: number, chroma: number, hue: number];
 
 const parseHex = (colour: string | null | undefined): string | null => {
-  if (!colour) return null;
-  const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour.trim());
+  const match = colour && /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour.trim());
   if (!match?.[1]) return null;
   const hex = match[1].length === 3 ? match[1].replace(/./g, "$&$&") : match[1];
   return `#${hex.toLowerCase()}`;
 };
 
-const toLinear = (part: number) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4);
-const fromLinear = (part: number) => (part <= 0.0031308 ? part * 12.92 : 1.055 * part ** (1 / 2.4) - 0.055);
+const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const fromLinear = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
 /** Converts a 6-digit hex colour into OKLCH `[L, C, H]`. */
 export const toLch = (hex: string): Lch => {
-  const [r, g, b] = [1, 3, 5].map((at) => toLinear(parseInt(hex.slice(at, at + 2), 16) / 255)) as Lch;
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
-  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(A, B), Math.atan2(B, A)];
+  const [r, g, b] = [1, 3, 5].map((i) => toLinear(parseInt(hex.slice(i, i + 2), 16) / 255)) as Lch;
+  const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0514 * b);
+  const m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b);
+  const s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+  const A = 1.978 * l - 2.4286 * m + 0.4506 * s;
+  const B = 0.0259 * l + 0.7828 * m - 0.8087 * s;
+  return [0.2105 * l + 0.7936 * m - 0.0041 * s, Math.hypot(A, B), Math.atan2(B, A)];
 };
 
 const toRgb = ([L, C, H]: Lch) => {
   const A = C * Math.cos(H);
   const B = C * Math.sin(H);
-  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
-  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
-  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  const l = (L + 0.3963 * A + 0.2158 * B) ** 3;
+  const m = (L - 0.1056 * A - 0.0639 * B) ** 3;
+  const s = (L - 0.0895 * A - 1.2915 * B) ** 3;
   return [
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+    4.0767 * l - 3.3077 * m + 0.231 * s,
+    -1.2684 * l + 2.6098 * m - 0.3413 * s,
+    -0.0042 * l - 0.7034 * m + 1.7076 * s,
   ];
 };
 
 /** Reduces chroma until sRGB can display the colour, keeping the hue. */
 const toHex = ([L, C, H]: Lch): string => {
   let chroma = C;
-  while (chroma > 0.002 && toRgb([L, chroma, H]).some((part) => part < -0.001 || part > 1.001)) chroma *= 0.94;
-  return `#${toRgb([L, chroma, H])
-    .map((part) => Math.round(Math.min(1, Math.max(0, fromLinear(Math.max(0, part)))) * 255))
-    .map((part) => part.toString(16).padStart(2, "0"))
+  let rgb = toRgb([L, chroma, H]);
+  while (chroma > 0.002 && rgb.some((p) => p < -0.001 || p > 1.001)) rgb = toRgb([L, (chroma *= 0.94), H]);
+  return `#${rgb
+    .map((p) =>
+      Math.round(clamp01(fromLinear(Math.max(0, p))) * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
     .join("")}`;
 };
 
-/** Moves lightness along `direction` until `colour` meets `wanted` contrast on every one of `grounds`. */
-const readable = ([L, C, H]: Lch, grounds: string[], wanted: number, direction: 1 | -1): string => {
+/** Moves lightness along `step` until `colour` meets `wanted` contrast on every one of `grounds`. */
+const readable = ([L, C, H]: Lch, grounds: string[], wanted: number, step = -0.01): string => {
   let light = L;
   let hex = toHex([light, C, H]);
-  while (grounds.some((ground) => contrast(hex, ground) < wanted) && (direction > 0 ? light < 1 : light > 0)) {
-    light = Math.min(1, Math.max(0, light + 0.01 * direction));
-    hex = toHex([light, C, H]);
+  while (grounds.some((g) => contrast(hex, g) < wanted) && (step > 0 ? light < 1 : light > 0)) {
+    hex = toHex([(light = clamp01(light + step)), C, H]);
   }
   return hex;
 };
 
-/** Builds the light palette for the open chat from the business's colours. */
-export const createPalette = (primary: string, visitor?: string | null, business?: string | null) => {
+/** Builds the light or dark palette for the open chat from the business's colours. */
+export const createPalette = (primary: string, isDark = false, visitor?: string | null, business?: string | null) => {
   const brand = parseHex(primary) ?? DEFAULT_LAUNCHER.primaryColor.toLowerCase();
   const [L, C, H] = toLch(brand);
-  const button = paint(brand, DEFAULT_LAUNCHER.primaryColor);
+  const tint = (l: number, s: number, m: number, c = C, h = H): Lch => [l, Math.min(c * s, m), h];
+  const step = isDark ? 0.01 : -0.01;
 
   const groundSource = parseHex(business);
   const [gL, gC, gH] = groundSource ? toLch(groundSource) : [L, C, H];
-  // The page ground always stays light (OKLCH L >= 0.955) so text can reach 4.5 in several strengths
-  const ground = groundSource
-    ? toHex([Math.max(gL, 0.96), gL >= 0.96 ? Math.min(gC, 0.014) : Math.min(gC * 0.14, 0.014), gH])
-    : toHex([0.992, Math.min(C * 0.02, 0.004), H]);
-  const groundL = toLch(ground)[0];
-  const raised = "#ffffff";
-  const well = toHex([Math.min(groundL - 0.025, 0.958), Math.min(gC * 0.07, 0.012), gH]);
-  const line = toHex([Math.min(groundL - 0.08, 0.895), Math.min(gC * 0.1, 0.018), gH]);
+  const groundL = groundSource ? Math.max(gL, 0.96) : 0.992;
+  // In light mode the ground stays light (OKLCH L >= 0.955); in dark mode the business colour gives only its hue
+  const ground = toHex(
+    isDark
+      ? tint(0.2, 0.1, 0.014, gC, gH)
+      : groundSource
+        ? [groundL, Math.min(gL >= 0.96 ? gC : gC * 0.14, 0.014), gH]
+        : tint(0.992, 0.02, 0.004),
+  );
+  const raised = isDark ? toHex(tint(0.245, 0.12, 0.018, gC, gH)) : "#ffffff";
+  const well = toHex(
+    tint(isDark ? 0.29 : Math.min(groundL - 0.025, 0.958), isDark ? 0.16 : 0.07, isDark ? 0.026 : 0.012, gC, gH),
+  );
+  const line = toHex(
+    tint(isDark ? 0.37 : Math.min(groundL - 0.08, 0.895), isDark ? 0.16 : 0.1, isDark ? 0.026 : 0.018, gC, gH),
+  );
   const grounds = [ground, raised, well];
 
+  const button = paint(isDark ? readable([L, C, H], [ground], 3, 0.01) : brand, DEFAULT_LAUNCHER.primaryColor);
   const headingSource = parseHex(visitor);
-  const headingLch = headingSource ? toLch(headingSource) : ([L, C, H] as Lch);
-
-  const warnBg = toHex([0.96, 0.055, 1.65]);
-  const scrim = toHex([0.21, Math.min(C * 0.04, 0.01), H]);
-  const map = toHex([0.91, 0.024, 2.5]);
+  const scrim = toHex(tint(0.21, 0.04, 0.01));
+  const map = isDark ? "#233026" : "#dbe7dc";
 
   return {
     solid: button.background,
@@ -93,20 +103,21 @@ export const createPalette = (primary: string, visitor?: string | null, business
     well,
     line,
     /** Edge of interactive controls: 3 to 1 (WCAG 1.4.11). */
-    rim: readable([0.7, Math.min(C * 0.3, 0.04), H], [ground, raised], 3, -1),
-    ink: readable([0.24, Math.min(C * 0.2, 0.03), H], grounds, 4.5, -1),
-    quiet: readable([0.53, Math.min(C * 0.2, 0.025), H], grounds, 4.5, -1),
-    accent: readable([L, C, H], grounds, 4.5, -1),
-    heading: readable(headingLch, grounds, 4.5, -1),
-    wrong: readable([0.52, 0.17, 0.45], [...grounds, map], 4.5, -1),
-    "warn-bg": warnBg,
-    "warn-line": toHex([0.85, 0.13, 1.55]),
-    "warn-ink": readable([0.38, 0.1, 1.05], [warnBg], 4.5, -1),
-    whatsapp: readable([0.52, 0.145, 2.55], ["#ffffff", ...grounds], 4.5, -1),
-    "on-whatsapp": "#ffffff",
+    rim: readable(tint(isDark ? 0.5 : 0.7, 0.3, 0.04), [ground, raised], 3, step),
+    ink: readable(tint(isDark ? 0.95 : 0.24, isDark ? 0.05 : 0.2, isDark ? 0.008 : 0.03), grounds, 4.5, step),
+    quiet: readable(tint(isDark ? 0.7 : 0.53, 0.2, 0.025), grounds, 4.5, step),
+    accent: readable([L, C, H], grounds, 4.5, step),
+    heading: readable(headingSource ? toLch(headingSource) : [L, C, H], grounds, 4.5, step),
+    wrong: readable([isDark ? 0.7 : 0.52, 0.17, 0.45], [...grounds, map], 4.5, step),
+    "warn-bg": isDark ? "#3b2c0a" : "#fef3c7",
+    "warn-line": isDark ? "#785712" : "#fcd34d",
+    "warn-ink": isDark ? "#fde68a" : "#78350f",
+    whatsapp: "#146c36",
+    "whatsapp-icon": isDark ? "#4ade80" : "#146c36",
     scrim,
     "on-scrim": "#ffffff",
-    "scrim-line": readable([0.45, Math.min(C * 0.06, 0.015), H], [scrim], 3, 1),
+    "scrim-line": readable(tint(0.45, 0.06, 0.015), [scrim], 3, 0.01),
+    shade: isDark ? "rgb(0 0 0 / 50%)" : "rgb(0 0 0 / 26%)",
     map,
   };
 };

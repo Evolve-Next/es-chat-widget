@@ -1,7 +1,8 @@
 import { h } from "../../core/dom";
 import { TEXT_LIMIT } from "../contract";
+import { DOWN_PATH } from "../icons";
 import { APP_TEXT } from "../strings";
-import { glyph } from "./ui";
+import { glyph, NEW_TAB } from "./ui";
 
 export interface Composer {
   element: HTMLElement;
@@ -35,7 +36,6 @@ export interface ComposerOptions {
  */
 export const isComposing = (event: KeyboardEvent) => event.isComposing || event.keyCode === 229;
 
-const ARROW_PATH = "M11 20V7.8l-5 5L4.6 11.4 12 4l7.4 7.4-1.4 1.4-5-5V20h-2Z";
 const MAX_HEIGHT = 132;
 /** The counter shows from here on. */
 const NEAR_LIMIT = TEXT_LIMIT - 200;
@@ -56,13 +56,13 @@ export const createComposer = ({ send, typing, say, onCheck, above, before }: Co
     },
   });
   const button = h("button", { className: "send", attrs: { type: "submit", "aria-label": APP_TEXT.send } }, [
-    glyph(ARROW_PATH),
+    glyph(DOWN_PATH),
   ]);
   const hint = h("p", { className: "hint" });
   const counter = h("p", { className: "hint", attrs: { id: "counter" } });
   const box = h("div", { className: "composer-box" }, [...before, field, button]);
   const form = h("form", { className: "composer" }, [above, hint, counter, box]);
-  const check = h("p", { className: "foot check" });
+  const check = h("p", { className: "check" });
   hint.hidden = counter.hidden = check.hidden = true;
 
   /** Characters as the API counts them, not UTF-16 units. */
@@ -109,7 +109,7 @@ export const createComposer = ({ send, typing, say, onCheck, above, before }: Co
       check.replaceChildren(
         h("span", { text: APP_TEXT.verifying }),
         h("a", {
-          attrs: { href: TURNSTILE_PRIVACY, target: "_blank", rel: "noopener noreferrer" },
+          attrs: { href: TURNSTILE_PRIVACY, ...NEW_TAB },
           text: APP_TEXT.turnstilePrivacy,
         }),
       );

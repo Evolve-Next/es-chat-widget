@@ -1,17 +1,13 @@
 import { h } from "../../core/dom";
 import { CLOSE_PATH } from "../icons";
 import { APP_TEXT } from "../strings";
-import { activeIn, iconButton } from "./ui";
+import { activeIn, iconButton, trapTab } from "./ui";
 
 export interface OverlayContent {
   title: string;
   /** Next to the button that closes it. */
   actions?: HTMLElement[];
   body: Node[];
-  /** Gets focus first. The button that closes it, if there is none. */
-  focus?: HTMLElement | null;
-  /** @returns true when it used the key */
-  handleKey?: (event: KeyboardEvent) => boolean;
   onClose?: () => void;
 }
 
@@ -30,7 +26,6 @@ export interface Overlay {
  * chat, Tab stays inside, and focus goes back to where it came from.
  */
 export const createOverlay = (options: {
-  className: string;
   /** Speaks up inside it. */
   region: HTMLElement;
   /** What it covers, out of reach as long as it is open. */
@@ -39,7 +34,7 @@ export const createOverlay = (options: {
   focusHome: () => void;
   onClosed: () => void;
 }): Overlay => {
-  const title = h("h2", { attrs: { id: `${options.className}-title`, dir: "auto" } });
+  const title = h("h2", { attrs: { id: "viewer-title", dir: "auto" } });
   const closer = iconButton("icon-button", APP_TEXT.closeOverlay, CLOSE_PATH, () => close());
   const head = h("div", { className: "overlay-head" });
   const body = h("div", { className: "overlay-body" });
@@ -47,11 +42,11 @@ export const createOverlay = (options: {
     "div",
     {
       className: "overlay-box",
-      attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": `${options.className}-title` },
+      attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": "viewer-title" },
     },
     [head, body, options.region],
   );
-  const element = h("div", { className: options.className }, [box]);
+  const element = h("div", { className: "viewer" }, [box]);
   element.hidden = true;
   let opener: HTMLElement | null = null;
   let shown: OverlayContent | null = null;
@@ -77,10 +72,6 @@ export const createOverlay = (options: {
     opener?.focus({ preventScroll: true });
     if (!opener || activeIn(element) !== opener) options.focusHome();
   };
-  // Beside the box is the way out too
-  element.addEventListener("click", (event) => {
-    if (event.target === element) close();
-  });
 
   return {
     element,
@@ -95,24 +86,16 @@ export const createOverlay = (options: {
       head.replaceChildren(title, ...(content.actions ?? []), closer);
       body.replaceChildren(...content.body);
       cover(true);
-      (content.focus ?? closer).focus();
+      closer.focus();
     },
     close,
     handleKey(event) {
       if (element.hidden) return false;
-      if (shown?.handleKey?.(event)) return true;
       if (event.key === "Escape") {
         event.preventDefault();
         close();
       } else if (event.key === "Tab") {
-        const stops = [...box.querySelectorAll<HTMLElement>("button, a[href]")].filter(
-          (stop) => stop.tabIndex >= 0 && stop.getClientRects().length > 0,
-        );
-        const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
-        const active = activeIn(element);
-        if (active !== edge && active !== null && box.contains(active)) return true;
-        event.preventDefault();
-        (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+        trapTab(box, "button, a[href]", event);
       }
       return true;
     },

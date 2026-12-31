@@ -73,7 +73,7 @@ for (const [name, viewport, attributes] of [
         };
       });
     const { texts, gaps, widths, sizes } = await look();
-    expect(gaps).toEqual([10]);
+    expect(gaps).toEqual([14]);
     expect(widths).toHaveLength(1);
     expect(sizes.length).toBeGreaterThan(2);
     const extra = [60, 90, 120].map((count) => long(count * 100 + 7));

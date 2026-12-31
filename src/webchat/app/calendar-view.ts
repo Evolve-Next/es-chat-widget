@@ -2,11 +2,10 @@ import { h } from "../../core/dom";
 import type { Calendar } from "../actions";
 import { APP_TEXT } from "../strings";
 
-/** A Sunday. */
-const SUNDAY = Date.UTC(2023, 0, 1);
 const DAY_MS = 86_400_000;
-const inEnglish = (time: number, options: Intl.DateTimeFormatOptions) =>
-  new Date(time).toLocaleString("en", { ...options, timeZone: "UTC" });
+const WEEKDAYS = "Sun Mon Tue Wed Thu Fri Sat".split(" ");
+const monthTitle = (year: number, month: number) =>
+  new Date(Date.UTC(year, month - 1, 1)).toLocaleString("en", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /**
  * Every offered month in the text, showing only the weeks that have an offered day, followed by the time zone line.
@@ -14,20 +13,16 @@ const inEnglish = (time: number, options: Intl.DateTimeFormatOptions) =>
  */
 export const createCalendarView = (months: Calendar[], timeZone: string, onPick: (optionId: string) => void) => {
   if (!months.length) return null;
-  const weekdayNames = Array.from({ length: 7 }, (_, index) =>
-    inEnglish(SUNDAY + index * DAY_MS, { weekday: "short" }),
-  );
 
   let isFirst = true;
   const blocks: HTMLElement[] = [];
   for (const month of months) {
-    const first = Date.UTC(month.year, month.month - 1, 1);
-    const title = inEnglish(first, { month: "long", year: "numeric" });
+    const title = monthTitle(month.year, month.month);
     const offeredWeeks = [
       ...new Set(
         month.days.flatMap(({ day, option }) => (option ? [Math.floor((day + month.firstWeekday - 1) / 7)] : [])),
       ),
-    ].sort((a, b) => a - b);
+    ];
 
     const rows = offeredWeeks.map((week) => {
       const cells = Array.from({ length: 7 }, (_, column) => {
@@ -62,7 +57,7 @@ export const createCalendarView = (months: Calendar[], timeZone: string, onPick:
       h(
         "tr",
         {},
-        weekdayNames.map((name) => h("th", { attrs: { scope: "col" }, text: name })),
+        WEEKDAYS.map((name) => h("th", { attrs: { scope: "col" }, text: name })),
       ),
     ]);
     const table = h("table", { attrs: { role: "grid", "aria-label": title } }, [head, h("tbody", {}, rows)]);

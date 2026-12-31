@@ -20,12 +20,14 @@ test("fills the screen and keeps focus inside", async ({ page }) => {
   await field.fill("Hi");
   await send.focus();
   await page.keyboard.press("Tab");
-  expect(await focused(page)).toBe("Chat menu");
+  expect(await focused(page)).toBe("Privacy Policy (opens in a new tab)");
+  await page.keyboard.press("Tab");
+  expect(await focused(page)).toBe("Close chat");
   await page.keyboard.press("Shift+Tab");
-  expect(await focused(page)).toBe("Send message");
+  expect(await focused(page)).toBe("Privacy Policy (opens in a new tab)");
   await dialog.focus();
   await page.keyboard.press("Shift+Tab");
-  expect(await focused(page)).toBe("Send message");
+  expect(await focused(page)).toBe("Privacy Policy (opens in a new tab)");
 
   await page.keyboard.press("Escape");
   await expect(launcher).toBeFocused();
@@ -126,7 +128,7 @@ test.describe("swiping", () => {
     await expect(chat(page).launcher).toBeVisible();
     expect(await swipeUp(page, 195, 500)).toBeGreaterThan(100);
   });
-  for (const part of [".conversation", ".header", ".composer", ".attribution"]) {
+  for (const part of [".conversation", ".header", ".composer", ".foot"]) {
     test(`a swipe on ${part} does not scroll the page behind the full-screen chat`, async ({ page }) => {
       await visit(page, { settings: "minimal", html: tall });
       await chat(page).launcher.tap();

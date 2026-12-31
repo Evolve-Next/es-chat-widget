@@ -53,20 +53,22 @@ for (const size of [
           await page.locator(".es-chat-dismiss").click();
           await expect(launcher).toBeVisible();
 
-          // Ours open: theirs stays in reach, except behind a chat that fills a phone
+          // Ours open: full height column covers the button on the same side, stays apart from the opposite side
           await launcher.click();
           await expect(dialog).toBeVisible();
           if (isPhone) {
             await expectBox(dialog, { x: 0, y: 0, ...size });
           } else {
-            await expectApart(dialog, theirs);
             const [box] = await boxes(dialog);
-            expect(box!.y).toBeGreaterThanOrEqual(0);
-            await theirs.click();
-            await expect(theirBox).toHaveClass(/es-show/);
-            if (whatsapp === "right") await expect(dialog).toBeHidden();
-            else await expectApart(dialog, theirBox);
-            await page.locator(".es-chat-dismiss").click();
+            expect(box!.y).toBe(0);
+            expect(box!.height).toBe(size.height);
+            if (whatsapp === "left") {
+              await expectApart(dialog, theirs);
+              await theirs.click();
+              await expect(theirBox).toHaveClass(/es-show/);
+              await expectApart(dialog, theirBox);
+              await page.locator(".es-chat-dismiss").click();
+            }
           }
           if (await dialog.isVisible()) await close.click();
           await expect(launcher).toBeVisible();

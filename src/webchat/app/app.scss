@@ -14,20 +14,11 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--line);
+  border-bottom: 0;
   border-radius: 28px 0 0;
   background: var(--ground);
   color: var(--ink);
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial,
-    sans-serif;
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent),
-    0 0 80px -8px color-mix(in srgb, var(--ink) 42%, transparent);
+  box-shadow: 0 0 80px -8px var(--shade);
   overscroll-behavior: contain;
 
   &:focus {
@@ -37,13 +28,11 @@
   [data-side="right"] & {
     right: 0;
     border-right: 0;
-    border-bottom: 0;
   }
 
   [data-side="left"] & {
     left: 0;
     border-left: 0;
-    border-bottom: 0;
     border-radius: 0 28px 0 0;
   }
 
@@ -63,6 +52,7 @@
 button,
 textarea {
   margin: 0;
+  color: inherit;
   font: inherit;
   letter-spacing: inherit;
 }
@@ -75,6 +65,11 @@ button {
 
 a {
   color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 // Our own texts are English, also on a page that reads from right to left: each keeps its full stop at its end
@@ -91,7 +86,15 @@ time,
 .card h2,
 .card p,
 .warning p,
-.foot span {
+.foot span,
+.file-gone,
+.file-problem,
+.file-facts,
+.sheet-line,
+.sheet-problem,
+.choice-notice,
+.problem span,
+.unsent p {
   unicode-bidi: plaintext;
 }
 
@@ -107,16 +110,12 @@ time,
 // Top line
 
 .header {
-  position: relative;
-  z-index: 1;
   display: flex;
   flex: none;
   align-items: center;
   gap: 8px;
   padding-block: calc(14px + env(safe-area-inset-top, 0px)) 6px;
   padding-inline: 32px 14px;
-  background: var(--ground);
-  color: var(--ink);
   // Dragging the header must not scroll the page behind
   touch-action: none;
 
@@ -173,8 +172,6 @@ time,
     color: var(--ink);
   }
 
-  @include focus-ring;
-
   &:focus-visible {
     outline-offset: -4px;
   }
@@ -200,8 +197,7 @@ time,
   border: 1px solid var(--line);
   border-radius: 18px;
   background: var(--raised);
-  color: var(--ink);
-  box-shadow: 0 16px 40px -8px rgb(0 0 0 / 26%);
+  box-shadow: 0 16px 40px -8px var(--shade);
 }
 
 .menu-item {
@@ -214,7 +210,6 @@ time,
   border: 0;
   border-radius: 12px;
   background: none;
-  color: inherit;
   text-align: start;
   text-decoration: none;
 
@@ -222,8 +217,6 @@ time,
   &:focus {
     background: var(--well);
   }
-
-  @include focus-ring;
 
   &:focus-visible {
     outline-offset: -2px;
@@ -239,7 +232,7 @@ time,
     width: 20px;
     height: 20px;
     margin-inline-start: -30px;
-    color: var(--whatsapp);
+    color: var(--whatsapp-icon);
   }
 }
 
@@ -299,8 +292,6 @@ time,
   // scroller.ts does it, the same in every browser
   overflow-anchor: none;
 
-  @include focus-ring;
-
   &:focus-visible {
     outline-offset: -4px;
   }
@@ -329,7 +320,6 @@ time,
 
 .welcome {
   padding: 24px 0 0;
-  color: var(--ink);
   font-size: 34px;
   font-weight: 600;
   line-height: 40px;
@@ -367,7 +357,6 @@ time,
   line-height: 27px;
 
   &.visitor {
-    align-items: flex-start;
     margin-top: 40px;
 
     &.reply {
@@ -447,8 +436,6 @@ time,
   text-decoration: underline;
   text-underline-offset: 2px;
 
-  @include focus-ring;
-
   svg {
     width: 16px;
     height: 16px;
@@ -478,12 +465,16 @@ time,
 
 .bubble:not(.welcome) {
   width: 100%;
-  color: var(--ink);
 }
 
 .bubble,
 .card,
-.starter {
+.starter,
+.choice,
+.file-name,
+a.option,
+.viewer .overlay-head h2,
+.viewer .caption {
   overflow-wrap: anywhere;
 }
 
@@ -523,7 +514,9 @@ code {
   text-decoration: underline;
   text-underline-offset: 2px;
 
-  @include focus-ring(currentcolor);
+  &:focus-visible {
+    outline-color: currentcolor;
+  }
 }
 
 .starters {
@@ -532,34 +525,40 @@ code {
   padding-top: 28px;
 }
 
-.starter {
-  display: block;
+.starter,
+.choice {
   width: 100%;
-  min-height: 44px;
-  padding: 15px 0;
   border: 0;
   border-top: 1px solid var(--line);
   background: none;
+  text-align: start;
+}
+
+.starter {
+  display: block;
+  min-height: 44px;
+  padding: 15px 0;
+  padding-inline-end: 6px;
   color: var(--accent);
   font-size: 18px;
   font-weight: 500;
   line-height: 26px;
-  text-align: start;
+}
 
-  span {
-    display: block;
-    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-  }
+.starter span,
+.choice .choice-title {
+  display: block;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-  &:hover span {
-    transform: translateX(6px);
-  }
+.starter:hover span,
+.choice:hover .choice-title {
+  transform: translateX(6px);
+}
 
-  [dir="rtl"] &:hover span {
-    transform: translateX(-6px);
-  }
-
-  @include focus-ring;
+[dir="rtl"] .starter:hover span,
+[dir="rtl"] .choice:hover .choice-title {
+  transform: translateX(-6px);
 }
 
 .notices {
@@ -601,15 +600,18 @@ code {
   gap: 8px;
 }
 
-.button {
-  flex: 1 1 auto;
+.button,
+.whatsapp-button {
   min-height: 44px;
   padding: 8px 16px;
-  border: 1px solid var(--rim);
   border-radius: 22px;
-  background: var(--raised);
-  color: var(--ink);
   font-weight: 600;
+}
+
+.button {
+  flex: 1 1 auto;
+  border: 1px solid var(--rim);
+  background: var(--raised);
 
   &:hover {
     background: var(--well);
@@ -620,8 +622,6 @@ code {
     background: var(--solid);
     color: var(--on-solid);
   }
-
-  @include focus-ring;
 }
 
 .whatsapp-button {
@@ -629,20 +629,14 @@ code {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 8px 16px;
   border: 1px solid transparent;
-  border-radius: 22px;
   background: var(--whatsapp);
-  color: var(--on-whatsapp);
-  font-weight: 600;
+  color: var(--on-scrim);
   text-decoration: none;
 
   &:hover {
     filter: brightness(0.92);
   }
-
-  @include focus-ring;
 
   svg {
     flex: none;
@@ -671,8 +665,6 @@ code {
     width: 18px;
     height: 18px;
   }
-
-  @include focus-ring;
 }
 
 // Composer
@@ -691,7 +683,6 @@ code {
 }
 
 .composer-box {
-  position: relative;
   display: flex;
   align-items: flex-end;
   gap: 2px;
@@ -725,7 +716,6 @@ code {
   padding: 10px 8px;
   border: 0;
   background: transparent;
-  color: var(--ink);
   // Below 16px iOS zooms the page in when the field gets focus
   font-size: 16px;
   line-height: 24px;
@@ -759,17 +749,17 @@ code {
     cursor: default;
   }
 
-  @include focus-ring;
-
   svg {
     width: 22px;
     height: 22px;
+    transform: scaleY(-1);
   }
 }
 
 // Foot line ("Powered by" at start, privacy link at end; Turnstile takes its place)
 
-.foot {
+.foot,
+.check {
   flex: none;
   display: flex;
   flex-wrap: wrap;
@@ -832,14 +822,26 @@ code {
     line-height: 1.3;
   }
 
-  .foot {
+  .foot,
+  .check {
     padding-block: 4px;
+  }
+
+  .sheet-place {
+    max-height: 80%;
+  }
+
+  .sheet {
+    gap: 6px;
+    padding-block: 6px 4px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .panel,
-  .panel * {
+  .panel *,
+  .busy,
+  .recording-dot {
     animation: none !important;
     transition: none !important;
   }
@@ -850,11 +852,21 @@ code {
     border: 1px solid ButtonBorder;
   }
 
+  .react::before {
+    forced-color-adjust: none;
+    color: ButtonText;
+  }
+
   .menu-item:focus,
   .button.primary,
-  .send:not(:disabled) {
+  .send:not(:disabled),
+  .emoji[aria-pressed="true"] {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+  }
+
+  .progress::before {
+    background: Highlight;
   }
 }
