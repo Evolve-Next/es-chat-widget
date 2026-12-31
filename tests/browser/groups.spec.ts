@@ -62,7 +62,7 @@ for (const [name, viewport, attributes] of [
     await expect(message).toHaveCount(135);
 
     const look = () =>
-      host.locator(".messages").evaluate((list) => {
+      host.locator(".log > .messages").evaluate((list) => {
         const rows = [...list.querySelectorAll(".message")];
         const boxes = rows.map((row) => row.getBoundingClientRect());
         return {
