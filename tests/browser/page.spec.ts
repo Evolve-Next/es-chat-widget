@@ -96,9 +96,9 @@ test("heading stands at the top after sending while short and long answers grow 
   await expect(sent.first()).toHaveClass(/past/);
   await expect(host.locator(".message.business").first()).toHaveClass(/past/);
   await expect(sent.last()).not.toHaveClass(/past/);
+  await expect.poll(async () => (await sent.last().boundingBox())!.y - viewTop).toBeLessThanOrEqual(30);
   const secondHeadY = (await sent.last().boundingBox())!.y;
   expect(secondHeadY - viewTop).toBeGreaterThanOrEqual(10);
-  expect(secondHeadY - viewTop).toBeLessThanOrEqual(30);
 
   const longAnswer = Array.from({ length: 30 }, (_, i) => `Clause ${i + 1}: Every lamp is covered for two years.`).join(
     "\n",

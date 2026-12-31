@@ -11,7 +11,11 @@ const monthTitle = (year: number, month: number) =>
  * Every offered month in the text, showing only the weeks that have an offered day, followed by the time zone line.
  * Offered days are buttons with roving tabindex; arrow keys move across all offered days and months via `handleCalendarKey`.
  */
-export const createCalendarView = (months: Calendar[], timeZone: string, onPick: (optionId: string) => void) => {
+export const createCalendarView = (
+  months: Calendar[],
+  timeZone: string,
+  onPick: (optionId: string, source: HTMLElement) => void,
+) => {
   if (!months.length) return null;
 
   let isFirst = true;
@@ -47,7 +51,7 @@ export const createCalendarView = (months: Calendar[], timeZone: string, onPick:
           text: String(entry.day),
         });
         isFirst = false;
-        button.addEventListener("click", () => onPick(option.id));
+        button.addEventListener("click", () => onPick(option.id, button));
         return h("td", {}, [button]);
       });
       return h("tr", {}, cells);

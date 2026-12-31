@@ -760,3 +760,133 @@ it("a rate countdown ends when the panel is removed", () => {
     host.remove();
   }
 });
+
+it("the reset question closes when another tab removes a pending first text", async () => {
+  const first = sampleItem("visitor", "Waiting", { status: "sending", id: null });
+  const chat = sampleConversation({ phase: "welcome", items: [first] });
+  const { container, find, panel } = setup(chat);
+  startNewChatIn(container);
+  expect(find(".confirm")!.hidden).toBe(false);
+  chat.set({ items: [] });
+  await settle();
+  expect(find(".confirm")!.hidden).toBe(true);
+  panel.unmount?.();
+});
+
+describe("typing cursor and waiting text (rule 8, D11)", () => {
+  const WAITING = "You can go on browsing. A number at the chat button tells you when there's an answer.";
+
+  it("shows the accent cursor visually while keeping the screen-reader typing text", async () => {
+    const { conversation, find, panel } = await show({ phase: "active", items: [sampleItem("visitor", "Hello")] });
+    const wait = find(".wait")!;
+    expect(wait.hidden).toBe(true);
+    expect(wait.querySelector(".stroke")!.getAttribute("aria-hidden")).toBe("true");
+    expect(wait.querySelector(".sr-only")!.textContent).toBe("Acme Support is typing…");
+    conversation.set({ businessTyping: true });
+    await settle();
+    expect(wait.hidden).toBe(false);
+    conversation.set({ businessTyping: false });
+    await settle();
+    expect(wait.hidden).toBe(true);
+    panel.unmount?.();
+  });
+
+  it("counts 6 s from acceptance, announces once per page load, survives close/reopen, and stays off for blocked states", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const sending = sampleItem("visitor", "Hello", { status: "sending", id: null });
+      const chat = sampleConversation({ phase: "active", items: [sending] });
+      const { find, said, panel } = setup(chat);
+      const later = find(".later")!;
+      const flush = async (ms: number) => {
+        await Promise.resolve();
+        vi.advanceTimersByTime(ms);
+        await Promise.resolve();
+      };
+
+      // Does not count while sending, failed, offline, unavailable or limited
+      await flush(10_000);
+      expect(later.hidden).toBe(true);
+      for (const blocked of [
+        { items: [{ ...sending, status: "failed" as const }] },
+        { items: [{ ...sending, status: "sent" as const }], isOnline: false },
+        { items: [{ ...sending, status: "sent" as const }], isOnline: true, isAvailable: false },
+        {
+          items: [{ ...sending, status: "sent" as const }],
+          isAvailable: true,
+          limitedUntil: Date.now() + 60_000,
+        },
+      ]) {
+        chat.set(blocked);
+        await flush(10_000);
+        expect(later.hidden).toBe(true);
+      }
+
+      // Starts counting once accepted and unobstructed
+      chat.set({ limitedUntil: null, items: [{ ...sending, status: "sent" }] });
+      await flush(5900);
+      expect(later.hidden).toBe(true);
+      await flush(200);
+      expect(later.hidden).toBe(false);
+      expect(later.textContent).toBe(WAITING);
+      expect(said().filter((line) => line === WAITING)).toHaveLength(1);
+
+      // Closing and reopening while still unanswered keeps it visible without announcing again
+      panel.hide();
+      panel.open(true);
+      await flush(0);
+      expect(later.hidden).toBe(false);
+      expect(said().filter((line) => line === WAITING)).toHaveLength(0);
+
+      // Typing cursor clears it; later waits on the same page load show status only
+      chat.set({ businessTyping: true });
+      await flush(0);
+      expect(later.hidden).toBe(true);
+      chat.set({ businessTyping: false, items: [{ ...sending, status: "sent" }, sampleItem("business", "Hi!")] });
+      await flush(0);
+
+      // Closing and reopening still remembers that the first wait of this page load already happened
+      panel.hide();
+      panel.open(true);
+      const second = sampleItem("visitor", "Another question", { status: "delivered" });
+      chat.set({ items: [...chat.getState().items, second] });
+      await flush(10_000);
+      expect(later.hidden).toBe(true);
+      expect(said().filter((line) => line === WAITING)).toHaveLength(0);
+
+      panel.unmount?.();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("treats reopening after a fresh page load with an old unanswered message as a first wait, and clears timers on unmount", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const old = sampleItem("visitor", "Anyone there?", { status: "read" });
+      const chat = sampleConversation({ phase: "active", items: [old] });
+      const { find, said, panel } = setup(chat);
+      await Promise.resolve();
+      vi.advanceTimersByTime(6000);
+      await Promise.resolve();
+      expect(find(".later")!.hidden).toBe(false);
+      expect(said()).toContain(WAITING);
+
+      // Answer removes it
+      chat.set({ items: [old, sampleItem("business", "Yes, right here!")] });
+      await Promise.resolve();
+      expect(find(".later")!.hidden).toBe(true);
+      panel.unmount?.();
+
+      // Unmounting while timer is pending leaves zero timers
+      document.body.innerHTML = "";
+      const pending = sampleConversation({ phase: "active", items: [old] });
+      const second = setup(pending);
+      await Promise.resolve();
+      second.panel.unmount?.();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

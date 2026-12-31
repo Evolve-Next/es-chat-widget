@@ -16,6 +16,7 @@ import { createConfirm } from "./confirm";
 import { createContent } from "./content";
 import { formatted } from "./format";
 import { createMessageList } from "./messages";
+import { createMotion } from "./motion";
 import { createNews } from "./news";
 import { createNotices } from "./notices";
 import { createOverlay } from "./overlay";
@@ -32,7 +33,8 @@ import { followVisualViewport, PHONE_QUERY } from "./viewport";
 const newTabLink = (className: string, label: string, href: string, children: Node[] = []) =>
   h("a", { className, attrs: { href, ...NEW_TAB } }, [...children, h("span", { text: label }), newTabNote()]);
 
-const OPEN_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+/** Six seconds after acceptance without a reply or typing cursor (D11). */
+const LATER_MS = 6000;
 
 /** What the chat can do besides text. */
 export interface Extras {
@@ -52,7 +54,6 @@ export const mountPanel = (
   { media, features, geolocation }: Extras,
 ): WebChatPanel => {
   let isOpen = false;
-  let openAnim: Animation | null = null;
   const announcer = createAnnouncer();
   const { say } = announcer;
   // Business text is in the language of the page, as far as anyone knows; ours is English
@@ -86,7 +87,7 @@ export const mountPanel = (
   let askedFor: { id: string | null; first?: string } = { id: null };
   const isAskedFor = () => {
     const id = conversation.id();
-    if (askedFor.id || !id) return askedFor.id === id;
+    if (askedFor.id) return askedFor.id === id;
     return conversation.getState().items.some(({ key }) => key === askedFor.first);
   };
   const newChatItem = button("menu-item", APP_TEXT.newChat, () => {
@@ -112,7 +113,11 @@ export const mountPanel = (
   const starters = settings.starters.map((label) => {
     const starter = button("starter", "", () => {
       // A second tap while the first message is on its way would start with two
-      if (starter.getAttribute("aria-disabled") !== "true" && send(label)) {
+      if (
+        starter.getAttribute("aria-disabled") !== "true" &&
+        !conversation.getState().items.length &&
+        send(label, starter)
+      ) {
         starterUsed = true;
         focusHome();
       }
@@ -138,8 +143,16 @@ export const mountPanel = (
     focusHome: () => focusHome(),
     onClosed: () => scroller.uncovered(),
   });
+  const render = createContent({
+    files: media.files,
+    actions,
+    viewer,
+    getState: conversation.getState,
+    say,
+    onPick: (source) => motion.pick(source, Boolean(source)),
+  });
   const list = createMessageList({
-    render: createContent({ files: media.files, actions, viewer, getState: conversation.getState, say }),
+    render,
     reactions,
     say,
     remove: (key) => conversation.discard(key),
@@ -152,10 +165,12 @@ export const mountPanel = (
       composer.focus();
     },
   });
-  const typing = h("p", { className: "typing", attrs: { dir: "ltr" } }, [
-    h("bdi", { text: settings.name }),
-    document.createTextNode(APP_TEXT.typing),
+  const typing = h("p", { className: "wait", attrs: { dir: "ltr" } }, [
+    h("span", { className: "stroke", attrs: { "aria-hidden": "true" } }),
+    h("span", { className: "sr-only" }, [h("bdi", { text: settings.name }), document.createTextNode(APP_TEXT.typing)]),
   ]);
+  const later = h("p", { className: "later", text: APP_TEXT.waiting });
+  later.hidden = true;
   const notices = createNotices({
     settings,
     business,
@@ -174,7 +189,7 @@ export const mountPanel = (
   const log = h(
     "div",
     { className: "log", attrs: { role: "log", "aria-live": "off", "aria-label": APP_TEXT.messages } },
-    [list.element, uploads.element, typing, notices.element],
+    [list.element, uploads.element, typing, later, notices.element],
   );
   const room = h("div", { className: "room" });
   const inner = h("div", { className: "inner" }, [older, loading, intro, starterGroup, log, room]);
@@ -192,7 +207,7 @@ export const mountPanel = (
   });
 
   /** @returns whether the conversation took the text. If not, the Visitor hears why. */
-  const send = (text: string): boolean => {
+  const send = (text: string, from?: HTMLElement): boolean => {
     const { phase, isAvailable, ended, limitedUntil } = conversation.getState();
     if (phase === "outdated") announcer.say(APP_TEXT.outdated);
     else if (!ended && !isAvailable) {
@@ -204,8 +219,11 @@ export const mountPanel = (
       sound.allow();
       // The next chat runs already, and the notice about the last one asks nothing
       if (phase !== "welcome" && ended && !ended.drafts.length) conversation.confirmNewChat();
+      motion.pick(from ?? composer.element.querySelector<HTMLElement>(".field"));
       // While the end of the last chat is not settled, the text joins the ones that the question is about
-      return conversation.send(text) !== null || conversation.getState().ended !== null;
+      const sent = conversation.send(text) !== null;
+      if (!sent) motion.pick(null);
+      return sent || conversation.getState().ended !== null;
     }
     return false;
   };
@@ -310,9 +328,15 @@ export const mountPanel = (
   // Beside the panel, which is inert while a picture covers it
   frame.container.append(panel, viewer.element);
 
+  let pendingDraw = false;
+  const motion = createMotion(panel, view, inner, () => {
+    if (!pendingDraw || !isOpen || destroyed) return;
+    pendingDraw = false;
+    draw();
+  });
+
   // Full screen on a phone: the page behind is out of reach, for the eye, the keyboard and a screen reader alike
   const phone = window.matchMedia(PHONE_QUERY);
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const setModal = () => panel.setAttribute("aria-modal", String(phone.matches));
   phone.addEventListener("change", setModal);
   setModal();
@@ -334,13 +358,63 @@ export const mountPanel = (
     conversation,
     isInSight: () => isOpen && !confirm.isOpen && !viewer.isOpen,
     onMove: () => drawJump(),
+    onInterrupt: (isResize) => (isResize ? motion.resize() : motion.stop(true)),
   });
   const drawJump = () => {
     jump.hidden = !scroller.hasNewsBelow();
     jumpText.textContent = APP_TEXT.newMessages(conversation.getState().unreadCount);
   };
 
-  const news = createNews({ businessName: settings.name, list, say: announcer.say });
+  const news = createNews({
+    businessName: settings.name,
+    list: {
+      ...list,
+      heard(key) {
+        if (list.find(key)) return list.heard(key);
+        const item = conversation.getState().items.find((each) => each.key === key);
+        if (!item) return "";
+        const shown = render(item);
+        shown.close?.();
+        return shown.heard ?? h("div", {}, shown.nodes).textContent ?? "";
+      },
+    },
+    say: announcer.say,
+  });
+
+  // Waiting notice (D11): once per page load on the first wait > 6 s after a message is accepted
+  let laterTimer: ReturnType<typeof setTimeout> | undefined;
+  let laterUsed = false;
+  let laterKey: string | null = null;
+  const clearLater = () => {
+    clearTimeout(laterTimer);
+    laterTimer = undefined;
+  };
+  const updateWait = (state: ConversationState, status: Status | null) => {
+    const last = state.items.at(-1);
+    const isWaiting =
+      isOpen &&
+      (!status || status === "reconnecting") &&
+      !state.businessTyping &&
+      last?.sender === "visitor" &&
+      Boolean(last.status) &&
+      last.status !== "sending" &&
+      last.status !== "failed";
+    if (!isWaiting) {
+      clearLater();
+      laterKey = null;
+    } else if (laterKey) {
+      laterKey = last.key;
+    } else if (!laterUsed && !laterTimer) {
+      laterTimer = setTimeout(() => {
+        laterTimer = undefined;
+        if (!isOpen || destroyed) return;
+        laterUsed = true;
+        laterKey = visibleItems(conversation.getState()).at(-1)?.key ?? null;
+        announcer.say(APP_TEXT.waiting);
+        redraw();
+      }, LATER_MS);
+    }
+  };
 
   /** While older messages load: the first message so far. */
   let firstBefore: string | null = null;
@@ -379,6 +453,7 @@ export const mountPanel = (
     drawOlder(state);
     list.update(items, phase !== "outdated");
     typing.hidden = !state.businessTyping;
+    later.hidden = !laterKey;
     const hasNewUploads = uploads.update();
     return { mustSee: notices.update(state, status) || hasNewUploads };
   };
@@ -411,6 +486,8 @@ export const mountPanel = (
 
   let destroyed = false;
   let isDrawing = false;
+  let isFollowing = false;
+  let lastKey: string | null = null;
   const draw = () => {
     if (destroyed) return;
     isDrawing = false;
@@ -426,9 +503,27 @@ export const mountPanel = (
     if (!isOpen) return;
 
     if (confirm.isOpen && !isAskedFor()) confirm.close();
+    const status = statusOf(state);
+    updateWait(state, status);
+    const flying = motion.flying();
+    if (flying) {
+      const i = state.items.findIndex(({ key }) => key === flying);
+      if (i < 0 || state.ended || state.items.slice(i + 1).some(({ sender }) => sender === "visitor")) {
+        motion.stop();
+      } else {
+        pendingDraw = true;
+        news.update(state);
+        return;
+      }
+    }
+
     const focus = activeElement();
     const hadStarters = !starterGroup.hidden;
-    const status = statusOf(state);
+    const anchor = lastKey ? list.find(lastKey) : !intro.hidden ? intro : null;
+    const anchorTopBefore = anchor ? anchor.getBoundingClientRect().top : null;
+    const wasFollowing = isFollowing;
+    const prevIndex = lastKey ? state.items.findIndex(({ key }) => key === lastKey) : -1;
+
     scroller.update(state, () => drawConversation(state, status));
     drawJump();
     newChatItem.hidden = state.phase === "welcome" && !state.items.length;
@@ -437,6 +532,32 @@ export const mountPanel = (
     composer.update(state.isVerifying, status === "limited" ? state.limitedUntil : null);
     drawStrip(state, status);
     news.update(state);
+
+    if (wasFollowing) {
+      const fresh =
+        lastKey === null
+          ? state.items
+          : prevIndex >= 0
+            ? state.items.slice(prevIndex + 1)
+            : motion.hasOrigin() && state.items.length
+              ? [state.items[state.items.length - 1]!]
+              : [];
+      const anchorTopAfter = anchor?.isConnected ? anchor.getBoundingClientRect().top : null;
+      const shift = anchorTopBefore !== null && anchorTopAfter !== null ? anchorTopBefore - anchorTopAfter : 0;
+      for (const item of fresh) {
+        const row = list.find(item.key);
+        if (!row) continue;
+        if (item.sender === "visitor") {
+          if (row.classList.contains("heading")) motion.fly(row, item.key, shift);
+        } else {
+          motion.rise(row);
+        }
+      }
+    }
+    if (!motion.flying()) motion.pick(null);
+    if (state.phase === "welcome" || state.phase === "active") isFollowing = true;
+    lastKey = state.items.at(-1)?.key ?? null;
+
     // Drawing can have moved focus itself, such as back from a list that closed
     const now = activeElement();
     // The last older messages are here: they are what the Visitor went for
@@ -458,7 +579,8 @@ export const mountPanel = (
   const destroy = () => {
     if (destroyed) return;
     destroyed = true;
-    openAnim?.cancel();
+    motion.stop(false, true);
+    clearLater();
     phone.removeEventListener("change", setModal);
     stopViewport?.();
     list.pause();
@@ -474,34 +596,13 @@ export const mountPanel = (
   const keepFocus = (event: KeyboardEvent) =>
     trapTab(panel, "a[href], button, input, textarea, video, [tabindex='0']", event, true);
 
-  const openMotion = (from?: DOMRect) => {
-    openAnim?.cancel();
-    openAnim = null;
-    if (reduced.matches || typeof panel.animate !== "function") return;
-    let frames: Keyframe[] = [{ opacity: 0 }, { opacity: 1 }];
-    let duration = 200;
-    let easing = "ease-out";
-    if (from && from.width > 0 && from.height > 0) {
-      const box = panel.getBoundingClientRect();
-      const inset = [from.top - box.top, box.right - from.right, box.bottom - from.bottom, from.left - box.left]
-        .map((n) => `${Math.max(0, n)}px`)
-        .join(" ");
-      const r = phone.matches ? "0" : frame.container.dataset.side === "left" ? "0 28px 0 0" : "28px 0 0 0";
-      frames = [
-        { clipPath: `inset(${inset} round ${r})`, backgroundColor: "var(--solid)" },
-        { clipPath: `inset(0 round ${r})`, backgroundColor: "var(--ground)" },
-      ];
-      duration = 420;
-      easing = OPEN_EASING;
-    }
-    openAnim = panel.animate(frames, { duration, easing });
-    openAnim.finished?.catch(() => {});
-  };
-
   return {
     open(takeFocus, from) {
       panel.hidden = false;
       isOpen = true;
+      isFollowing = false;
+      lastKey = null;
+      pendingDraw = false;
       showPicture();
       scroller.opened();
       // Another tab may have switched it
@@ -509,15 +610,22 @@ export const mountPanel = (
       if (conversation.getState().phase !== "welcome") sound.allow();
       conversation.open();
       draw();
-      openMotion(from);
+      motion.open(
+        from,
+        phone.matches,
+        frame.container.dataset.side === "left",
+        [composer.element, foot],
+        [name, ...(!intro.hidden ? [welcome] : []), ...(!starterGroup.hidden ? starters : [])],
+      );
       if (!takeFocus) return;
       // On a phone the message field would bring up the keyboard, over the welcome and the starters
       focusHome(panel);
     },
     hide() {
       isOpen = false;
-      openAnim?.cancel();
-      openAnim = null;
+      motion.stop(false, true);
+      pendingDraw = false;
+      clearLater();
       for (const part of [confirm, viewer, reactions, tools]) part.close();
       list.pause();
       // Loading older messages ends here, and that is no failure

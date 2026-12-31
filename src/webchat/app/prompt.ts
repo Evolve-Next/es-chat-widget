@@ -15,6 +15,8 @@ export type PromptContent = Extract<Content, { type: "prompt" }>;
 export interface PromptOptions {
   actions: Pick<Actions, "choice" | "choose">;
   say(text: string): void;
+  /** Called right before an option is chosen (with its element), or with null if choosing was declined. */
+  onPick?: (source: HTMLElement | null) => void;
 }
 
 const words = (className: string, text: string | null): Node[] =>
@@ -37,13 +39,14 @@ export const createPrompt = (first: ChatItem, content: PromptContent, options: P
   let choice: Choice | null = null;
   let pickedHere = false;
 
-  const choose = (optionId: string) => {
+  const choose = (optionId: string, source: HTMLElement) => {
     if (!item.id || !actions.choice(item)?.canChoose) return;
     pickedHere = true;
-    actions.choose(item.id, optionId);
+    options.onPick?.(source);
+    if (!actions.choose(item.id, optionId)) options.onPick?.(null);
   };
   const optionRow = ({ id, title, description }: Option) => {
-    const element = button("choice", "", () => choose(id));
+    const element = button("choice", "", () => choose(id, element));
     element.append(h("span", { className: "choice-title", attrs: { dir: "auto" }, text: title }));
     if (description) element.append(h("span", { className: "choice-more", attrs: { dir: "auto" }, text: description }));
     return element;

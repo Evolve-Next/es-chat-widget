@@ -21,8 +21,8 @@ export interface Scroller {
 const END = 40;
 /** This close to the top, older messages are loaded. */
 const TOP = 200;
-/** Space above the pinned heading or first new message. */
-const MARGIN = 16;
+/** Space above the pinned heading or first new message (clears the top fade mask). */
+const MARGIN = 24;
 /** Bottom padding below the spacer. */
 const BOTTOM_PAD = 8;
 
@@ -37,6 +37,8 @@ export const createScroller = (options: {
   isInSight: () => boolean;
   /** The position or the size changed. */
   onMove: () => void;
+  /** The Visitor scrolled the messages themselves, or the viewport resized. */
+  onInterrupt?: (isResize: boolean) => void;
 }): Scroller => {
   const { view, list, room, conversation } = options;
   let state = conversation.getState();
@@ -141,8 +143,12 @@ export const createScroller = (options: {
   view.addEventListener("scroll", () => {
     // A hidden chat has no size, and its position is lost
     if (!view.clientHeight) return;
-    if (expectedTop === null || Math.abs(view.scrollTop - expectedTop) > 2) isPinned = false;
+    const isProgrammatic =
+      (expectedTop !== null && Math.abs(view.scrollTop - expectedTop) <= 2) || Math.abs(view.scrollTop - position) <= 2;
     expectedTop = null;
+    if (isProgrammatic) return;
+    isPinned = false;
+    options.onInterrupt?.(false);
     measure();
     look();
     options.onMove();
@@ -152,6 +158,7 @@ export const createScroller = (options: {
   let frame = 0;
   const observer = new ResizeObserver(() => {
     if (!view.clientHeight) return;
+    options.onInterrupt?.(true);
     if (isPinned && headElement()) pinHead();
     else if (isAtEnd && state.items.length) {
       sizeRoom();
@@ -234,6 +241,9 @@ export const createScroller = (options: {
         }
       }
       measure();
+      const heightBefore = view.clientHeight;
+      options.onMove();
+      if (view.clientHeight !== heightBefore && isPinned) pinHead();
       look();
     },
   };

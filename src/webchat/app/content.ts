@@ -30,6 +30,7 @@ export interface ContentOptions {
   viewer: Overlay;
   getState(): Pick<ConversationState, "items">;
   say(text: string): void;
+  onPick?: (source: HTMLElement | null) => void;
 }
 
 const line = (text: string | null | undefined, className = ""): Node[] =>

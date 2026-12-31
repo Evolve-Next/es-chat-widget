@@ -45,6 +45,7 @@ export const APP_TEXT = {
   reaction: (who: string, emoji: string) => `Reaction from ${who}: ${emoji}`,
   /** After the name of the business. */
   typing: " is typing…",
+  waiting: "You can go on browsing. A number at the chat button tells you when there's an answer.",
   newMessages: (count: number) => (count === 1 ? "1 new message" : `${count} new messages`),
   older: "Show earlier messages",
   loadingOlder: "Loading earlier messages…",

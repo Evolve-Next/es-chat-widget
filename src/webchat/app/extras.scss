@@ -306,7 +306,7 @@
   padding-inline-end: 6px;
 
   .choice-title {
-    color: var(--accent);
+    color: var(--heading);
     font-size: 18px;
     font-weight: 600;
     line-height: 24px;
@@ -397,7 +397,7 @@ a.option {
   border: 1.5px solid var(--rim);
   border-radius: 50%;
   background: var(--raised);
-  color: var(--ink);
+  color: var(--heading);
   font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
