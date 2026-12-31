@@ -367,7 +367,7 @@ export class Outbox {
         case "transient": {
           // A proof works once: the repeated request goes without, as it may have been accepted already
           proof = null;
-          this._notBefore = this._ports.clock.now() + answer.retryAfterMs;
+          this._notBefore = answer.retryAfterMs && this._ports.clock.now() + answer.retryAfterMs;
           if (++failures > MAX_RETRIES) return this._fail(send, answer.code, true);
           const wait = Math.max(backoff(failures, this._ports.random), answer.retryAfterMs);
           if (answer.code === "MESSAGE_RATE_LIMITED") this.limitedUntil = this._ports.clock.now() + wait;

@@ -10,7 +10,7 @@ const READY_TIMEOUT_MS = 20_000;
 const HEARTBEAT_MS = 30_000;
 const TYPING_REFRESH_MS = 3000;
 /** Socket.IO drops what arrives together with the end of a socket. */
-const LAST_WORDS_MS = 250;
+export const LAST_WORDS_MS = 250;
 /** The API ignores, without a word, what is more than 20 events in 10 seconds. The network can push them together. */
 const WINDOW_MS = 12_000;
 /** So the last words always find room: two positions, typing and the heartbeat. */
@@ -111,7 +111,12 @@ export class Line {
         // Before anything else: after this the socket knows better than what another tab left in the storage
         if (life.active && event && "kind" in event && event.kind === "over") return this._over(event.failure);
         if (!life.holds() || !event) return;
-        if (!("kind" in event)) return this._listener?.received(event);
+        if (!("kind" in event)) {
+          if (this._listener) this._listener.received(event);
+          // The answers to the last words
+          else this._stream.receive(event);
+          return;
+        }
         if (event.kind === "ready") {
           this._cancelEnd();
           this.isReady = true;
