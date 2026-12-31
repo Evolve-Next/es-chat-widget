@@ -13,6 +13,7 @@ import type { SampleConversation } from "../../../src/webchat/dev/sample-convers
 import { sampleConversation, sampleItem } from "../../../src/webchat/dev/sample-conversation";
 import type { SampleMedia } from "../../../src/webchat/dev/sample-media";
 import { ALL_FEATURES, sampleMedia, sampleUpload } from "../../../src/webchat/dev/sample-media";
+import { MediaTab } from "../../webchat/media-world";
 import { World } from "../../webchat/world";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -125,18 +126,22 @@ const inView = () =>
     },
   );
 
+/** The sounds and videos that play now, as far as the chat asked for it. Without its address one stops too. */
+const playback = () => {
+  const playing = new Set<HTMLMediaElement>();
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async function (this: HTMLMediaElement) {
+    playing.add(this);
+  });
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function (this: HTMLMediaElement) {
+    playing.delete(this);
+  });
+  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(function (this: HTMLMediaElement) {
+    playing.delete(this);
+  });
+  return playing;
+};
+
 describe("received files", () => {
-  /** The sounds and videos that play now, as far as the chat asked for it. */
-  const playback = () => {
-    const playing = new Set<HTMLMediaElement>();
-    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async function (this: HTMLMediaElement) {
-      playing.add(this);
-    });
-    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function (this: HTMLMediaElement) {
-      playing.delete(this);
-    });
-    return playing;
-  };
   const sound = () => received({ type: "audio", media: file({ id: "sound", voice: true, durationSeconds: 7 }) });
   const clip = () => received({ type: "video", media: file({ id: "clip" }) });
   const ready = (inline: "audio" | "video" | "image") =>
@@ -174,6 +179,19 @@ describe("received files", () => {
       button(name)!.click();
       expect(playing.size).toBe(1);
     }
+  });
+
+  it("Play pressed again on a video that was still loading when the chat was minimised plays it", async () => {
+    const playing = playback();
+    const media = sampleMedia();
+    const { button, panel, find } = await mount(active([clip()]), media);
+    button("Play: Video")!.click();
+    panel.hide();
+    panel.open(false);
+    await settle();
+    button("Play: Video")!.click();
+    media.setFile("clip", ready("video"));
+    expect([...playing]).toEqual([find("video")]);
   });
 
   it("a photo on the whole screen closes when its message is gone", async () => {
@@ -516,6 +534,93 @@ describe("reactions", () => {
   });
 });
 
+describe("the live region", () => {
+  const TEXT = "Are you still there?";
+  const LINE = `Acme Support: ${TEXT}`;
+  const arrive = async (conversation: SampleConversation) => {
+    conversation.set({ items: [...conversation.getState().items, sampleItem("business", TEXT)] });
+    await settle();
+  };
+  const onPhone = () =>
+    vi
+      .spyOn(window, "matchMedia")
+      .mockImplementation(
+        (query) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }) as never,
+      );
+  const photo = () => received({ type: "image", media: file({ id: "photo" }) });
+  const list = () =>
+    received(ask({ kind: "list", button: "Pick", sections: [{ title: null, options: options("A") }] }));
+  const mountAll = () =>
+    mount(
+      active([sampleItem("visitor", "Hello"), photo(), list()]),
+      sampleMedia({ photo: { state: "ready", url: "blob:p", inline: "image", size: 1 } }),
+    );
+  /** The regions with the message. WebKit ignores everything outside of the modal dialog that is in front. */
+  const heardIn = (container: HTMLElement) => {
+    const modals = [...container.querySelectorAll("[aria-modal=true]")].filter(
+      (dialog) => !dialog.closest("[hidden], [inert]"),
+    );
+    return [...container.querySelectorAll("[aria-live=polite]")]
+      .filter((region) => region.textContent!.includes(TEXT))
+      .map((region) => !region.closest("[inert], [hidden]") && modals.every((dialog) => dialog.contains(region)));
+  };
+  const fronts: [string, (parts: Awaited<ReturnType<typeof mountAll>>) => void][] = [
+    ["the open chat", () => {}],
+    ["a photo", ({ button }) => button("View photo")!.click()],
+    ["a list", ({ button }) => button("Pick")!.click()],
+    [
+      "the question before a new chat",
+      ({ button }) => {
+        button("Chat menu")!.click();
+        button("Start new chat")!.click();
+      },
+    ],
+  ];
+
+  it.each(fronts.flatMap(([name, show]) => [true, false].map((isPhone) => [name, isPhone, show] as const)))(
+    "%s in front, on a phone: %s. A new message is said in there, once",
+    async (name, isPhone, show) => {
+      inView();
+      if (isPhone) onPhone();
+      const parts = await mountAll();
+      const { container, conversation, said, press } = parts;
+      expect(container.querySelector(".panel")!.getAttribute("aria-modal")).toBe(String(isPhone));
+      const regions = [...container.querySelectorAll("[aria-live=polite]")];
+      show(parts);
+      if (name !== "the open chat") expect(container.querySelector("[inert]")).not.toBeNull();
+      await arrive(conversation);
+      expect(heardIn(container)).toEqual([true]);
+      expect(said()).toEqual([LINE]);
+      // The same regions all the time: a new one would not be heard
+      expect([...container.querySelectorAll("[aria-live=polite]")]).toEqual(regions);
+      if (name === "the open chat") return;
+      press("Escape");
+      await settle();
+      expect(container.querySelector("[inert]")).toBeNull();
+      expect(said()).toEqual([]);
+      show(parts);
+      expect(said()).toEqual([]);
+    },
+  );
+
+  it("does not come back with what it said before the chat was minimised, or meanwhile", async () => {
+    const conversation = active([sampleItem("visitor", "Hello")]);
+    const { panel, said, media } = await mount(conversation);
+    await arrive(conversation);
+    expect(said()).toEqual([LINE]);
+    panel.hide();
+    media.setVoice({ phase: "refused", reason: "denied" });
+    panel.open(true);
+    await settle();
+    expect(said()).toEqual([]);
+  });
+
+  it("the messages are none", async () => {
+    const { find } = await mountAll();
+    expect(find("[role=log]")!.getAttribute("aria-live")).toBe("off");
+  });
+});
+
 describe("what the Visitor can send", () => {
   it.each<[string, Partial<ConversationState>, Partial<Features>, boolean, (string | null)[], boolean]>([
     ["nothing before the first message", { phase: "welcome", items: [] }, {}, false, [], false],
@@ -623,6 +728,53 @@ describe("what the Visitor can send", () => {
     expect(find(".tray")).toBeNull();
     expect(find(".problem")!.textContent).toBe("Your files were not sent.");
     expect(add).not.toHaveBeenCalled();
+  });
+
+  it("a reset with files in the tray: they were not sent, whether files are on or not", async () => {
+    const conversation = active([sampleItem("visitor", "Hello")]);
+    const { container, find, media } = await mount(conversation);
+    choose(container, [pdf("passport.pdf")]);
+    // Without a conversation nobody can send files
+    media.setUploads({ isAllowed: false });
+    conversation.reset();
+    await settle();
+    expect(find(".tray")).toBeNull();
+    expect(find(".problem")!.textContent).toBe("Your files were not sent.");
+  });
+
+  it("Send, just after another tab started a new chat, does not upload the files there", async () => {
+    const world = new World();
+    const me = new MediaTab(world);
+    const other = world.tab();
+    await me.start();
+    const { container, button, find, said } = await mount(me.tab.chat, me.media as never);
+    choose(container, [pdf("passport.pdf")]);
+    other.chat.open();
+    await world.advance(1000);
+    // This tab was frozen in the background. Browsers put the tap before the storage events that waited
+    me.tab.suspend();
+    other.chat.reset();
+    other.chat.send("New chat");
+    await world.advance(2000);
+    expect(world.api.leads).toHaveLength(2);
+    button("Send 1 file")!.click();
+    expect(me.uploads).toEqual([]);
+    expect(find(".tray")).toBeNull();
+    expect(said().at(-1)).toBe("Your files were not sent.");
+    me.tab.resume();
+    await world.advance(20_000);
+    await settle();
+    expect(world.api.count("POST /uploads")).toBe(0);
+    expect(find(".problem")!.textContent).toBe("Your files were not sent.");
+    expect(world.api.violations).toEqual([]);
+  });
+
+  it("removing the first of several files moves the focus to the next one", async () => {
+    const { container, button, active: focus } = await mount(active([sampleItem("visitor", "Hello")]));
+    choose(container, ["a.pdf", "b.pdf", "c.pdf"].map(pdf));
+    button("Remove a.pdf")!.focus();
+    button("Remove a.pdf")!.click();
+    expect(focus()?.getAttribute("aria-label")).toBe("Remove b.pdf");
   });
 
   it("focus stays in the sheet when a file is removed, and goes home with the last one", async () => {
@@ -762,6 +914,63 @@ describe("what the Visitor can send", () => {
       },
     );
 
+    it("that files are off goes when they are on again", async () => {
+      const media = sampleMedia();
+      const conversation = active([sampleItem("visitor", "Hello")]);
+      const { container, find, button } = await mount(conversation, media);
+      choose(container, [pdf("a.pdf")]);
+      media.setUploads({ isAllowed: false });
+      conversation.set({});
+      await settle();
+      expect(find(".problem")!.textContent).toContain("File sharing is off");
+      media.setUploads({ isAllowed: true });
+      conversation.set({});
+      await settle();
+      expect(button("Attach")).toBeDefined();
+      expect(find(".problem")).toBeNull();
+    });
+
+    it("another note stays when files are on", async () => {
+      const media = sampleMedia();
+      const conversation = active([sampleItem("visitor", "Hello")]);
+      const { find } = await mount(conversation, media);
+      media.setVoice({ phase: "refused", reason: "denied" });
+      conversation.set({});
+      await settle();
+      expect(find(".problem")!.textContent).toContain("The microphone is blocked");
+    });
+
+    it("of the last chat does not stand in the next one", async () => {
+      const media = sampleMedia();
+      const conversation = active([sampleItem("visitor", "Hello")]);
+      const { find } = await mount(conversation, media);
+      media.setVoice({ phase: "refused", reason: "denied" });
+      conversation.reset();
+      await settle();
+      expect(conversation.getState().phase).toBe("welcome");
+      expect(find(".problem")).toBeNull();
+    });
+
+    it.each(["Your files were not sent.", "Your recording was not sent."])(
+      "what went down with the last chat is still there in the next one: %s",
+      async (text) => {
+        const media = sampleMedia();
+        const conversation = active([sampleItem("visitor", "Hello")]);
+        const { container, find } = await mount(conversation, media);
+        if (text.includes("files")) choose(container, [pdf("a.pdf")]);
+        else {
+          media.setVoice({ phase: "preview", url: "blob:voice", durationMs: 7200, stoppedBy: "visitor" });
+          media.setVoice({ phase: "idle" });
+        }
+        conversation.reset();
+        await settle();
+        expect(find(".problem")!.textContent).toBe(text);
+        conversation.send("A new chat");
+        await settle();
+        expect(find(".problem")!.textContent).toBe(text);
+      },
+    );
+
     it("says the same reason a second time", async () => {
       const media = sampleMedia();
       const { said } = await mount(active([sampleItem("visitor", "Hello")]), media);
@@ -826,16 +1035,15 @@ describe("what the Visitor can send", () => {
   });
 
   it.each(["minimised", "removed"])("a recording to listen to is silent once the chat is %s", async (how) => {
-    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
-    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    const playing = playback();
     const media = sampleMedia();
     const { button, panel } = await mount(active([sampleItem("visitor", "Hello")]), media);
     media.setVoice({ phase: "preview", url: "blob:voice", durationMs: 7200, stoppedBy: "visitor" });
     button("Play: Voice message")!.click();
-    pause.mockClear();
+    expect(playing.size).toBe(1);
     if (how === "removed") panel.unmount!();
     else panel.hide();
-    expect(pause).toHaveBeenCalled();
+    expect(playing.size).toBe(0);
   });
 
   it("the time of a recording stops counting when the chat is removed", async () => {

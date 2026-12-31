@@ -674,6 +674,42 @@ describe("the chat takes nothing now, and nobody says why", () => {
     },
   );
 
+  it("a file that is already being checked goes on", async () => {
+    await me.start();
+    files().scannerWorks = false;
+    add("1.pdf");
+    await world.advance(2000);
+    expect(shown()).toEqual(["1.pdf checking"]);
+    world.api.refuseNext("POST /uploads", "CHAT_UNAVAILABLE");
+    add("2.pdf");
+    await world.advance(1000);
+    expect(shown()).toEqual(["1.pdf checking", "2.pdf CHAT_UNAVAILABLE"]);
+    files().scannerWorks = true;
+    await world.advance(120_000);
+    expect(received()).toEqual(["1.pdf"]);
+    expect(shown()).toEqual(["2.pdf CHAT_UNAVAILABLE"]);
+  });
+
+  it("a refusal from the chat before a reset does not make the next one unavailable", async () => {
+    const old = await me.start();
+    world.api.refuseNext("POST /uploads", "CHAT_UNAVAILABLE");
+    add("1.pdf");
+    // It is on its way back
+    while (count("POST /uploads") === 0) await world.advance(1);
+    expect(me.tab.state.isAvailable).toBe(true);
+    me.tab.chat.reset();
+    me.tab.chat.send("A new chat");
+    await world.advance(2000);
+    expect(me.tab.state).toMatchObject({ phase: "active", isAvailable: true });
+    // Nor does one that is reported only now
+    const refusal = { code: "CHAT_UNAVAILABLE", verdict: "unavailable", retryAfterMs: 0 } as const;
+    me.tab.chat.reportFailure({ ...refusal, message: "" } as never, old.secret);
+    expect(me.tab.state.isAvailable).toBe(true);
+    add("2.pdf");
+    await world.advance(10_000);
+    expect(world.api.leads[1]!.messages).toHaveLength(2);
+  });
+
   it("the text hints at no reason", () => {
     expect(uploadProblem("CHAT_UNAVAILABLE")).toBe("The file was not sent.");
   });

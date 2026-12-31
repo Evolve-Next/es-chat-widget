@@ -47,6 +47,24 @@ export const giveSound = (api: FakeApi, more: Record<string, unknown> = {}) => (
   type: "audio",
   audio: give(api, "audio/wav", bytes("sound.wav"), { duration_seconds: 6, voice: false, ...more }),
 });
+/** A silent sound, for a test in which it must not end by itself. */
+export const silence = (seconds: number) => {
+  const rate = 8000;
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + rate * seconds, 4);
+  header.write("WAVEfmt ", 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate, 28);
+  header.writeUInt16LE(1, 32);
+  header.writeUInt16LE(8, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(rate * seconds, 40);
+  return Buffer.concat([header, Buffer.alloc(rate * seconds, 128)]);
+};
 export const giveDocument = (api: FakeApi, more: Record<string, unknown> = {}) => ({
   type: "document",
   document: give(api, "application/pdf", "%PDF-1.4 brief", { filename: "brief.pdf", ...more }),

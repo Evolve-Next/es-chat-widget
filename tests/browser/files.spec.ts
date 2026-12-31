@@ -17,6 +17,7 @@ import {
   photo,
   PLACE,
   PROMPTS,
+  silence,
   upload,
 } from "./samples.ts";
 
@@ -112,14 +113,18 @@ test("a video plays in the chat with its own controls, and loads only then", asy
 
 test("sounds: play, pause, seek by keyboard, and never two at once", async ({ page }) => {
   const { api, received, finish } = await start(page);
-  api.say(api.lead, giveSound(api, { filename: "jingle.wav" }));
+  // Longer than any wait in here: it stops only when something stops it
+  api.say(api.lead, {
+    type: "audio",
+    audio: give(api, "audio/wav", silence(60), { filename: "jingle.wav", duration_seconds: 60, voice: false }),
+  });
   api.say(api.lead, giveSound(api, { voice: true }));
   const [song, voice] = [received.first(), received.last()];
   await expect(song).toContainText("jingle.wav");
-  await expect(song.locator(".time")).toHaveText("0:06");
+  await expect(song.locator(".time")).toHaveText("1:00");
   await song.getByRole("button", { name: "Play: Audio" }).click();
   await expect(song.getByRole("button", { name: "Pause: Audio" })).toBeVisible();
-  await expect(song.locator(".time")).toHaveText(/^0:0[1-3] \/ 0:06$/);
+  await expect(song.locator(".time")).toHaveText(/^0:0[1-3] \/ 1:00$/);
   await voice.getByRole("button", { name: "Play: Voice message" }).click();
   await expect(voice.getByRole("button", { name: "Pause: Voice message" })).toBeVisible();
   await expect(song.getByRole("button", { name: "Play: Audio" })).toBeVisible();
@@ -127,9 +132,9 @@ test("sounds: play, pause, seek by keyboard, and never two at once", async ({ pa
   const slider = song.getByRole("slider", { name: "Position: Audio" });
   await slider.focus();
   await page.keyboard.press("Home");
-  await expect(slider).toHaveAttribute("aria-valuetext", "0:00 of 0:06");
+  await expect(slider).toHaveAttribute("aria-valuetext", "0:00 of 1:00");
   await slider.fill("4");
-  await expect(slider).toHaveAttribute("aria-valuetext", "0:04 of 0:06");
+  await expect(slider).toHaveAttribute("aria-valuetext", "0:04 of 1:00");
   finish();
 });
 
@@ -271,11 +276,25 @@ test.describe("sending files", () => {
   });
 
   test("the same file can be picked again after it was put aside", async ({ page }) => {
-    const { input, tray } = await start(page);
-    await input.setInputFiles(pdf("brief.pdf"));
+    const { input, tray, uploads, of, finish } = await start(page);
+    // As a browser does: it says nothing when somebody picks what the field holds already. Playwright always does
+    const pick = () =>
+      input.evaluate((field: HTMLInputElement) => {
+        if (field.files![0]?.name === "brief.pdf") return;
+        const choice = new DataTransfer();
+        choice.items.add(new File(["%PDF-1.4"], "brief.pdf", { type: "application/pdf" }));
+        field.files = choice.files;
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    await pick();
     await tray.getByRole("button", { name: "Cancel" }).click();
-    // A browser says nothing when somebody picks what the field holds already
-    expect(await input.evaluate((field: HTMLInputElement) => field.files!.length)).toBe(0);
+    await expect(tray).toBeHidden();
+    await pick();
+    await expect(tray.locator(".picked li")).toContainText("brief.pdf");
+    await tray.getByRole("button", { name: "Send 1 file" }).click();
+    await expect.poll(() => of("document").length, { timeout: 15_000 }).toBe(1);
+    await expect(uploads).toHaveCount(0);
+    finish();
   });
 
   test("a Visitor who reads further up sees the file go", async ({ page }) => {
@@ -641,13 +660,17 @@ test("a video that this browser cannot play can still be saved", async ({ page }
 });
 
 test("news can be heard while a photo covers the chat", async ({ page }) => {
-  const { api, received, host } = await start(page);
+  const { api, received, host, viewer } = await start(page);
   api.say(api.lead, givePhoto(api));
   await received.getByRole("button", { name: /^View photo/ }).click();
-  await expect(host.locator(".viewer img")).toBeVisible();
+  await expect(viewer.locator("img")).toBeVisible();
   api.say(api.lead, "Are you still there?");
+  // Once, and in the dialog in front: a screen reader may hear nothing from outside of a modal one
   const line = host.locator("[aria-live=polite] p", { hasText: "Are you still there?" });
-  await expect(line).toBeAttached();
+  await expect(line).toHaveCount(1);
+  const front = viewer.getByRole("dialog", { name: "Photo" });
+  await expect(front).toHaveAttribute("aria-modal", "true");
+  await expect(front.locator("[aria-live=polite] p", { hasText: "Are you still there?" })).toBeAttached();
   // A screen reader hears nothing from an inert part of the page
   expect(await line.evaluate((element) => element.closest("[inert]") === null)).toBe(true);
 });
