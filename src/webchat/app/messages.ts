@@ -233,9 +233,10 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
           row.shown = options.render(item);
           row.body.replaceChildren(...row.shown.nodes);
           const length = headingLength(item, row.body);
-          if (length !== null) {
-            row.element.classList.add("heading");
-            row.element.classList.toggle("long", length > LONG_HEADING);
+          if (item.sender === "visitor") {
+            row.element.classList.toggle("heading", length !== null);
+            const size = length ?? [...(row.body.querySelector(".caption")?.textContent ?? "")].length;
+            row.element.classList.toggle("long", size > LONG_HEADING);
           }
         } else {
           row.shown.update?.(item);
