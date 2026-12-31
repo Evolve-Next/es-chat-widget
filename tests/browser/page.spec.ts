@@ -156,7 +156,7 @@ test("scrolled-up Visitor is not moved by arriving messages, and seen/'new messa
 test("older messages load without a jump while the spacer is there", async ({ page }) => {
   const { network } = await visit(page);
   const { api } = network;
-  const { field, received, sent, host, launcher } = await startChat(page, network);
+  const { field, received, host, launcher } = await startChat(page, network);
   for (let i = 1; i <= 50; i++) api.say(api.lead, `History ${String(i).padStart(2, "0")}`);
   await expect(received).toHaveCount(50);
   await readAll(chat(page), network);
@@ -167,8 +167,6 @@ test("older messages load without a jump while the spacer is there", async ({ pa
   // Send a new message so the spacer is active while hasOlder is still true
   await field.fill("Latest turn");
   await field.press("Enter");
-  // Until it is accepted, the view follows its heading and takes a scroll of this same moment back
-  await expect(sent.last()).toContainText("Sent");
   await expect(host.locator(".room")).toBeVisible();
   expect(await host.locator(".room").evaluate((el) => parseFloat(getComputedStyle(el).height))).toBeGreaterThan(200);
 
@@ -187,6 +185,28 @@ test("older messages load without a jump while the spacer is there", async ({ pa
   release();
   await expect(received).toHaveCount(50);
   expect(Math.abs((await firstLoaded.boundingBox())!.y - beforeY)).toBeLessThanOrEqual(1);
+});
+
+test("news in the instant after a scroll, before the browser tells of it, do not take the Visitor back", async ({
+  page,
+}) => {
+  const { network } = await visit(page);
+  const { api } = network;
+  const { received, host, jump } = await startChat(page, network);
+  for (let i = 1; i <= 25; i++) api.say(api.lead, `History ${i}`);
+  await expect(received).toHaveCount(25);
+  await readAll(chat(page), network);
+  await expect(jump).toBeHidden();
+  const view = host.locator(".conversation");
+  const place = await view.evaluate((element) => {
+    // The event of the browser never comes, which is the longest possible wait for it
+    element.parentNode!.addEventListener("scroll", (event) => event.stopImmediatePropagation(), true);
+    return (element.scrollTop -= 300);
+  });
+  api.say(api.lead, "News");
+  await expect(received).toHaveCount(26);
+  await expect(jump).toBeVisible();
+  expect(await view.evaluate((element) => element.scrollTop)).toBeCloseTo(place, 0);
 });
 
 test("90-character heading threshold counts Unicode characters including emoji (90 vs 91)", async ({ page }) => {

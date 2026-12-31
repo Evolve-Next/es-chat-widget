@@ -146,7 +146,7 @@ export const createScroller = (options: {
     }
   };
 
-  view.addEventListener("scroll", () => {
+  const scrolled = () => {
     // A hidden chat has no size, and its position is lost
     if (!view.clientHeight) return;
     const isProgrammatic =
@@ -159,7 +159,8 @@ export const createScroller = (options: {
     look();
     options.onMove();
     if (view.scrollTop < TOP && isPlaced && state.hasOlder && !state.isLoadingOlder) conversation.loadOlder();
-  });
+  };
+  view.addEventListener("scroll", scrolled);
   // The on-screen keyboard, a notice or a longer draft takes space from the messages
   let frame = 0;
   const observer = new ResizeObserver(() => {
@@ -203,6 +204,8 @@ export const createScroller = (options: {
     uncovered: look,
     restore: () => setScrollTop(position),
     update(next, draw) {
+      // The Visitor can have scrolled a moment ago. The browser tells of it later, and until then we would take them back
+      if (viewSize() === lastSize) scrolled();
       const before = state;
       const anchor = isAtEnd || isPinned ? undefined : firstInView(before.items);
       const anchorTop = topOf(anchor);
