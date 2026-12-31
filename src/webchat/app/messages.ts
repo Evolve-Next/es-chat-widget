@@ -67,21 +67,6 @@ const sameMeta = (item: ChatItem, other: ChatItem) =>
   (["createdAt", "status", "failure", "canRetry"] as const).every((name) => item[name] === other[name]) &&
   item.reactions.business === other.reactions.business;
 
-const headingLength = ({ sender, content }: ChatItem, body: HTMLElement): number | null => {
-  if (sender !== "visitor") return null;
-  const text =
-    content.type === "text"
-      ? content.text
-      : content.type === "reply"
-        ? content.title
-        : content.type === "outgoing" && content.submission.type === "text"
-          ? content.submission.text.body
-          : content.type === "outgoing" && content.submission.type === "interactive"
-            ? (body.textContent ?? "")
-            : null;
-  return text === null ? null : [...text].length;
-};
-
 const textButton = (label: string, onClick: () => void) => button("text-button", label, onClick);
 
 export const createMessageList = (options: MessageListOptions): MessageList => {
@@ -103,7 +88,7 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
     row.onpointerenter = (event) => {
       if (event.pointerType === "mouse") hover = setTimeout(() => row.classList.add("pointed"), 350);
     };
-    row.onpointerleave = () => {
+    row.onclick = row.onpointerleave = () => {
       clearTimeout(hover);
       row.classList.remove("pointed");
     };
@@ -232,10 +217,17 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
           row.shown?.close?.();
           row.shown = options.render(item);
           row.body.replaceChildren(...row.shown.nodes);
-          const length = headingLength(item, row.body);
+
           if (item.sender === "visitor") {
-            row.element.classList.toggle("heading", length !== null);
-            const size = length ?? [...(row.body.querySelector(".caption")?.textContent ?? "")].length;
+            const { content } = item;
+            const type = content.type === "outgoing" ? content.submission.type : content.type;
+            const heading = ["text", "reply", "interactive"].includes(type);
+            row.element.classList.toggle("heading", heading);
+            const size = [
+              ...(content.type === "text"
+                ? content.text
+                : ((heading ? row.body : row.body.querySelector(".caption"))?.textContent ?? "")),
+            ].length;
             row.element.classList.toggle("long", size > LONG_HEADING);
           }
         } else {

@@ -1157,6 +1157,17 @@ describe("what the Visitor can send", () => {
     expect(world.api.lead.messages).toHaveLength(1);
     const name = find(".location-sheet textarea") as HTMLTextAreaElement;
     name.value = "India Gate";
+    world.api.business.isAvailable = false;
+    chat.checkAvailability();
+    await world.advance(1000);
+    await settle();
+    expect(find(".unavailable")).not.toBeNull();
+    expect(find(".location-sheet")).toBeNull();
+    world.api.business.isAvailable = true;
+    chat.checkAvailability();
+    await world.advance(1000);
+    await settle();
+    expect(find(".location-sheet textarea")).toBe(name);
     button("Send location")!.click();
     await world.advance(1000);
     await settle();

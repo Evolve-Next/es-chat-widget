@@ -13,28 +13,27 @@
 }
 .person {
   max-width: 100%;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .extra {
-  position: absolute;
-  bottom: calc(100% - 8px);
+  position: relative;
   display: flex;
   align-items: center;
-  z-index: 1;
-  background: var(--ground);
+  height: 20px;
   opacity: 0;
   pointer-events: none;
 
   .message:is(.pointed, .asked, :focus-within) & {
     opacity: 1;
     pointer-events: auto;
+    z-index: 1;
   }
   .visitor & {
-    bottom: auto;
-    top: 100%;
-    inset-inline-start: 0;
+    position: absolute;
+    bottom: 100%;
+    background: var(--ground);
   }
 }
 .emoji-line {
@@ -63,7 +62,6 @@
   place-items: center;
   overflow: hidden;
   border-radius: 8px;
-  background: var(--well);
   color: var(--accent);
 
   svg {
@@ -268,8 +266,6 @@
   height: 96px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 10px;
   // Drawn: blocks of houses and streets
   background:
     linear-gradient(115deg, transparent 46%, var(--raised) 46% 52%, transparent 52%),
@@ -423,17 +419,6 @@ a.option {
 // Reactions
 
 .react {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--quiet);
-
   // A face. Drawn like this, as a clip path would make a layer for each message
   &::before {
     content: "";
@@ -446,25 +431,15 @@ a.option {
       radial-gradient(circle at 11px 5px, currentcolor 1.2px, transparent 1.7px),
       radial-gradient(circle at 5px 0, currentcolor 4px, transparent 4.5px) 3px 9px / 10px 5px no-repeat;
   }
-
-  &:hover,
-  &[aria-expanded="true"] {
-    color: var(--ink);
-  }
-
-  &:focus-visible {
-    outline-offset: -6px;
-  }
 }
 
 .emojis {
   max-width: 100%;
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  margin-block: 4px;
   padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 25px;
+  border-radius: 12px;
   background: var(--raised);
   box-shadow: 0 4px 12px var(--shade);
 }

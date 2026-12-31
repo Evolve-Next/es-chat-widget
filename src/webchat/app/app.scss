@@ -105,7 +105,11 @@ time,
   unicode-bidi: plaintext;
 }
 
-.past .status,
+.past .status {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -160,7 +164,8 @@ time,
   }
 }
 
-.icon-button {
+.icon-button,
+.react {
   flex: none;
   width: 44px;
   height: 44px;
@@ -192,23 +197,14 @@ time,
 }
 
 .menu-anchor {
-  position: relative;
-  flex: none;
+  display: contents;
 }
-
 .menu {
-  position: absolute;
-  inset-block: auto calc(100% + 8px);
-  inset-inline: 0 auto;
-  z-index: 3;
-  width: max-content;
-  max-width: 280px;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--raised);
-  color: var(--ink);
-  box-shadow: 0 4px 12px var(--shade);
+  flex: 0 0 100%;
+  order: -1;
+  max-height: 45vh;
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
 }
 
 .menu-item {
@@ -572,7 +568,7 @@ code {
 }
 .unavailable {
   padding: 12px 24px;
-  max-height: 55%;
+  max-height: 50%;
   overflow: auto;
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
@@ -624,24 +620,9 @@ code {
 }
 
 .whatsapp-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1px solid transparent;
   background: var(--whatsapp);
   color: var(--on-scrim);
-  text-decoration: none;
-
-  &:hover {
-    filter: brightness(0.92);
-  }
-
-  svg {
-    flex: none;
-    width: 20px;
-    height: 20px;
-  }
+  text-align: center;
 }
 
 .jump {
@@ -682,6 +663,7 @@ code {
 
 .composer-box {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 2px;
   padding: 6px;

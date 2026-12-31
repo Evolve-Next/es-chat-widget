@@ -453,11 +453,15 @@ test.describe("sending files", () => {
       await expect(announcer).toContainText(words);
       await expect(uploads.locator(".failure")).toHaveText(Array(3).fill("The file was not sent."));
       await expect(host).not.toContainText(/block|temporarily|File sharing/i);
-      await expect(field).toHaveValue("My draft");
+      await expect(field).toBeHidden();
+      await expect(host.locator(".composer textarea")).toHaveValue("My draft");
       const asked = api.count(route);
       await page.waitForTimeout(1500);
       expect(api.count(route)).toBe(asked);
       api.refuseNothing();
+      await expect(host.getByRole("button", { name: /^Try again/ })).toHaveCount(1);
+      await unavailable.getByRole("button").click();
+      await expect(field).toHaveValue("My draft");
       await uploads
         .first()
         .getByRole("button", { name: /^Try again/ })

@@ -766,3 +766,59 @@ it("a rate countdown ends when the panel is removed", () => {
     host.remove();
   }
 });
+
+describe("message details", () => {
+  it("shows a first name once per run and announces it on every new reply", async () => {
+    const ada = () => sampleItem("business", "Yes", { senderName: "<Ada>" });
+    const first = ada(),
+      next = ada(),
+      automatic = sampleItem("business", "Thank you");
+    const { conversation, find, all, said } = await show({ phase: "active", items: [first] });
+    const items = [first, next, automatic, ada()];
+    conversation.set({ items: items.slice(0, 2) });
+    await settle();
+    expect(said()).toContain("<Ada>: Yes");
+    conversation.set({ items });
+    await settle();
+    expect(all("bdi.person").map((node) => node.textContent)).toEqual(["<Ada>", "<Ada>"]);
+    expect(find(".person ada")).toBeNull();
+    const bubble = find(".business .bubble");
+    conversation.set({
+      items: [{ ...first, senderName: undefined }, next, automatic, { ...items[3]!, senderName: "Jo" }],
+    });
+    await settle();
+    expect(find(".business .bubble")).toBe(bubble);
+    expect(all(".business > bdi").map((node) => node.textContent)).toEqual([
+      "Acme Support",
+      "<Ada>",
+      "Acme Support",
+      "Jo",
+    ]);
+    expect(all(".person").map((node) => node.textContent)).toEqual(["<Ada>", "Jo"]);
+  });
+  it("rechecks the first day at midnight, and gaps when earlier messages arrive", async () => {
+    vi.useFakeTimers();
+    try {
+      const at = (hours: number, minutes: number) =>
+        sampleItem("business", "Hello", { createdAt: new Date(2026, 1, 1, hours, minutes).toISOString() });
+      vi.setSystemTime(new Date(2026, 1, 1, 23, 59, 59));
+      const items = [at(22, 0), at(23, 0), at(23, 59)];
+      const { panel, conversation, all } = setup(sampleConversation({ items }));
+      expect(all(".break")).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1010);
+      expect(all(".break")).toHaveLength(2);
+      conversation.set({ items: [at(21, 59), ...items, at(24, 0)] });
+      await vi.advanceTimersByTimeAsync(20);
+      expect(all(".message").map((node) => !!node.querySelector(".break"))).toEqual([true, false, true, false, true]);
+      panel.unmount?.();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("keeps a failure and its actions when another message follows", async () => {
+    const failed = sampleItem("visitor", "First", { status: "failed", canRetry: true });
+    const { find } = await show({ items: [failed, sampleItem("visitor", "Second")] });
+    expect(find(".past .failure")).toBeTruthy();
+    expect(find(".past .retry")?.textContent).toBe("Try again");
+  });
+});

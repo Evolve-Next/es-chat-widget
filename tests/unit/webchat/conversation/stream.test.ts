@@ -40,6 +40,15 @@ describe("more new messages than fit on the page that was loaded", () => {
   };
   const shown = (stream: Stream) => stream.messages.map(({ id }) => id);
 
+  it("updates the author on overlapping pages and events without repeating a message", () => {
+    const stream = start("m3", 2);
+    stream.addOlder({ messages: [{ ...message("m3"), senderName: "Rae" }], older: null });
+    expect(stream.messages[0]?.senderName).toBe("Rae");
+    stream.receive(created(3));
+    expect(stream.messages[0]?.senderName).toBeUndefined();
+    expect(shown(stream)).toEqual(["m3", "m4"]);
+  });
+
   it("the ones from before the page appear in their place", () => {
     const stream = start("m0");
     stream.receivePage({ changes: [created(1), created(2)], after: "c2", hasMore: true });

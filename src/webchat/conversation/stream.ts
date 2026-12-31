@@ -73,7 +73,11 @@ export class Stream {
   }
 
   addOlder({ messages, older }: HistoryAnswer): void {
-    const known = new Set(this.messages.map((message) => message.id));
+    const known = new Map(this.messages.map((message) => [message.id, message]));
+    for (const { id, senderName } of messages) {
+      const current = known.get(id);
+      if (current && current.senderName !== senderName) this._change(id, (old) => ({ ...old, senderName }));
+    }
     const fresh = messages
       .filter((message) => !known.has(message.id))
       .map((message) => {
