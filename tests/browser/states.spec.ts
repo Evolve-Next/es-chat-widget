@@ -195,6 +195,47 @@ const STATES: Record<string, State> = {
       await expect(parts.host.locator("#counter")).toHaveClass(/error/);
     },
   },
+  "typing cursor": {
+    reach: async (page, { network }, parts) => {
+      await startChat(page, network);
+      network.api.signal(network.api.lead, { event: "typing.changed", data: { typing: true } });
+      await expect(parts.host.locator(".wait .stroke")).toBeVisible();
+    },
+  },
+  "waiting text": {
+    reach: async (page, { network }, parts) => {
+      await page.clock.install();
+      await page.reload();
+      await startChat(page, network);
+      await page.clock.runFor(6500);
+      await expect(parts.host.locator(".later")).toBeVisible();
+    },
+  },
+  "person, shown time and quiet time lines": {
+    reach: async (page, { network }, parts) => {
+      const { api } = network;
+      await startChat(page, network);
+      const first = api.say(api.lead, "Yesterday's message.");
+      first.created_at = new Date(Date.now() - DAY - 7_200_000).toISOString();
+      const second = api.say(api.lead, "Two hours later.");
+      second.created_at = new Date(Date.now() - DAY).toISOString();
+      const handle = api.handle.bind(api);
+      api.handle = (request) => {
+        const answer = handle(request);
+        if (request.method === "GET" && request.path.split("?")[0]?.endsWith("/messages")) {
+          const { messages } = answer.body.payload as { messages: { sender: string; sender_name?: string }[] };
+          for (const message of messages) if (message.sender === "business") message.sender_name = "Maya";
+        }
+        return answer;
+      };
+      await page.reload();
+      await parts.launcher.click();
+      await expect(parts.host.locator(".person")).toHaveText("Maya");
+      await expect(parts.host.locator(".break").first()).toBeVisible();
+      await parts.received.last().click();
+      await expect(parts.host.locator(".business .extra").last()).toHaveCSS("opacity", "1");
+    },
+  },
 };
 
 const LOOKS: Record<string, PageOptions> = {

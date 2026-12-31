@@ -21,8 +21,8 @@ export interface Scroller {
 const END = 40;
 /** This close to the top, older messages are loaded. */
 const TOP = 200;
-/** Space above the pinned heading or first new message (clears the 16 px top fade mask). */
-const MARGIN = 16;
+/** Space above the pinned heading or first new message, and height of the top fade mask. */
+export const MARGIN = 28;
 /** Bottom padding below the spacer. */
 const BOTTOM_PAD = 8;
 
@@ -41,6 +41,7 @@ export const createScroller = (options: {
   onInterrupt?: () => void;
 }): Scroller => {
   const { view, list, room, conversation } = options;
+  view.style.setProperty("--fade", `${MARGIN}px`);
   let state = conversation.getState();
   /** The Visitor is at the end, and stays there when messages arrive. */
   let isAtEnd = true;

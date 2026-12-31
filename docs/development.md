@@ -39,8 +39,8 @@ Dev pages (with `npm run dev` running):
 - `/embed.html` loads the **built** `dist/es.chat.min.js` exactly like a customer page, against the dev server's mock
   API (`?fixture=left`, `?min=0`, `?nudge=3`).
 - `/webchat.html` runs Web chat from source with any sample settings (`?settings=full`), against the API in memory of the
-  tests, which answers each message; `?built=1` uses the built
-  files, `?rtl=1` a right-to-left page, `?whatsapp=1` puts the WhatsApp widget beside it.
+  tests, which answers each message; `?built=1` uses the built files, `?dark=1` a dark page, `?person=1` replies with a
+  team member's first name, `?rtl=1` a right-to-left page, `?whatsapp=1` puts the WhatsApp widget beside it.
 - `/compare.html` puts the pre-Vite widget (`reference/v0`) next to the new build for the same token.
 
 ## Layout
@@ -145,15 +145,54 @@ element in JavaScript. Not tried in a real container yet:
 ```
 src/webchat/
   contract/           the ONLY place that knows the API's paths, headers, envelope and field names
-  loader/             → chat.js: embed tag, settings source and retries, host element, keeping it on the page, launcher, place beside the widget
-  app/                → app.js: panel, messages, files, choices, notices, composer, menu, scrolling, sound, phone keyboard
+  loader/             → chat.js: embed tag, settings source and retries, host element, keeping it on the page, corner tab launcher, place beside the widget
+  app/                → app.js: column/full-screen panel, messages, inline choices & calendar, motion, website theme detection, files, notices, composer, "+" menu, scrolling, sound, phone keyboard
   conversation/       the conversation engine, without a screen: identity, sending, tabs, history, live delivery
   media/              files and voice notes, without a screen: uploads, recorder, files as blob: addresses
   actions/            answers to prompts, reactions, calendar, location and links, without a screen
+  palette.ts          OKLCH light and dark palettes from primary, Visitor and business colours (4.5 text, 3 icons/edges)
+  colour.ts           contrast helpers and `paint()` for button colour (shared by loader and app)
   app-interface.ts    what the two files know about each other
   settings.ts         settings as the chat uses them, and their defaults
+  strings.ts          all English UI text of loader and app
   dev/                script of /webchat.html, and a conversation and files that stand still for Storybook and tests (never shipped)
 ```
+
+- **Look ("Page")**: the launcher is a corner tab ("Ask us" + speech mark) flush with the edges that shortens to the mark
+  after 160 px of page scrolling (flush on the side with both inner corners rounded when raised above the WhatsApp
+  widget). Open, the panel is a 460 px full-height column on desktop and fills the visual viewport on a phone (also above
+  the on-screen keyboard). Top line holds only the business name (with optional picture) and close button. On the first
+  screen, the welcome heading and starters stand on the message field; when the business is closed, starters hide and the
+  closed block takes the place of the field. Messages are set as a page rather than bubbles: Visitor text is a heading
+  (24/31, stepping down to 18/27 over 90 Unicode characters) in the Visitor colour, business text is 17/27 on the page
+  ground, and turns before the latest Visitor message take the quiet colour. Choices (reply buttons, lists with sections
+  and descriptions, ratings, and calendars showing only weeks with offered days across every offered month plus their time
+  zone) sit inline in the text. The "+" button beside the message field holds files, location, start new chat, sound, and
+  Continue on WhatsApp. Time and reaction button appear on pointing (350 ms), tap, or keyboard focus without shifting
+  layout; a quiet time line separates breaks of an hour or a new day; an optional team member first name (`sender_name`)
+  appears above consecutive human replies. The foot line shows "Powered by" at the start and Privacy Policy at the end;
+  while Turnstile verifies, one line ("Checked by Cloudflare Turnstile" + "Privacy terms") takes its place for 5 s.
+- **Movement (`app/motion.ts`)**: opening unfolds from the button over 420 ms with a matching shadow layer on desktop,
+  bringing in the name, welcome, starters, composer and foot line. Sent and chosen words travel on an `aria-hidden` flight
+  layer over 340 ms (`cubic-bezier(0.22, 1, 0.36, 1)`) in lockstep with the conversation glide; unchosen choices, dates
+  and starters fade out in place over 100 ms before the chosen words cross their area. Incoming answers and the typing
+  cursor wait for an active flight to land while screen-reader announcements remain immediate. Scrolled messages fade out
+  under a 28 px top mask paired with `MARGIN` in `scroller.ts` (disabled in forced colours). While waiting for a reply, an
+  accent cursor pulses; after 6 s without an answer or cursor on the first wait per page load, the waiting hint shows.
+  `prefers-reduced-motion: reduce` is read live on every animation and disables all movement.
+- **Palette and dark mode (`palette.ts`, `app/website.ts`)**: all open-chat colours come from OKLCH CSS variables in
+  `palette.ts`, tested against 192 brand colours (4.5:1 text, 3:1 icons and edges) in light and dark. `appearance.color_scheme`
+  accepts `auto` (default), `light`, or `dark`; `auto` inspects the host website's background colour (and `color-scheme`
+  when transparent) on each opening rather than the Visitor's device preference. `colour.ts` `paint()` deepens mid-tone
+  brand colours to reach 4.5:1 with white and keeps light colours intact with dark text of the same hue.
+- **Size budgets and build replacements (`scripts/build-webchat.mjs`)**: gzipped `chat.js` must stay under 6 KB (6,144 B)
+  and `app.js` under 65 KB (66,560 B), enforced by `tests/dist/webchat.test.ts`. To fit inside 65 KB without dropping
+  behaviour, `scripts/build-webchat.mjs` pins exact Socket.IO/Engine.IO versions (`WRITTEN_FOR`), replaces unused parts
+  (WebTransport, binary packet encoders/decoders, legacy URL/querystring parsers replaced with native `URL` and
+  `URLSearchParams`, and XHR long-polling replaced with `fetch` + `AbortController` so closing aborts pending polls), and
+  mangles internal property names in `OWN_NAMES` (checked against the contract, storage and loader boundary).
+  `tests/browser/live-socket.spec.ts` verifies the built `app.js` against a real cross-origin Socket.IO server over both
+  WebSocket and long-polling.
 
 - **Contract**: `contract/webchat/v1/` is an unedited copy from easysocial-api ([SOURCE.md](../contract/webchat/SOURCE.md)):
   never edit it. `src/webchat/contract/` is typed from it. `tests/unit/webchat/pinned-contract.test.ts` checks its
@@ -174,7 +213,7 @@ src/webchat/
 - **Sending files, voice notes and locations** (`tools.ts`): the buttons before the message field, shown only when the
   settings and the API allow it, and the sheet that takes the place of the field: `tray.ts`, `recorder.ts` and
   `location-sheet.ts`. The draft stays in the field. `upload-list.ts` shows files on their way below the messages.
-- **In front of the chat** (`overlay.ts`): a list, a calendar or a picture. Escape closes that and not the chat, Tab stays
+- **In front of the chat** (`overlay.ts`): a full-screen photo viewer. Escape closes it and not the chat, Tab stays
   inside, and focus goes back. Keys reach the panel only through `handleKey`: the loader keeps them from every listener.
 - **Speaking up**: only `announcer.ts` has live regions in the open chat. The message list is not one, or a screen reader
   would read out the history. Each dialog has its own (the panel, a picture, a list, the question before a new chat), as

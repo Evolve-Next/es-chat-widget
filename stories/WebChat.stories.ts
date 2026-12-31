@@ -22,6 +22,8 @@ interface WebChatArgs {
   /** What is on its way, or in the recorder. */
   media: Parameters<typeof sampleMedia>[1];
   direction: "ltr" | "rtl";
+  /** Dark host page so auto colour scheme opens in dark mode. */
+  dark: boolean;
 }
 
 const drawing = (hue: number, sign: string) =>
@@ -78,6 +80,8 @@ const meta = {
   render: (args) => {
     document.querySelector("es-webchat")?.remove();
     document.documentElement.dir = args.direction;
+    document.body.style.background = args.dark ? "#16181a" : "#ffffff";
+    document.body.style.color = args.dark ? "#f3f4f6" : "#111827";
     void start(args);
     const page = document.createElement("main");
     page.style.cssText = "padding:32px;font:16px/1.6 system-ui;max-width:560px";
@@ -90,8 +94,9 @@ const meta = {
     conversation: { control: "object" },
     media: { control: "object" },
     direction: { control: "inline-radio", options: ["ltr", "rtl"], description: "Direction of the page" },
+    dark: { control: "boolean", description: "Dark website background (triggers dark chat in auto mode)" },
   },
-  args: { settings: "default", state: "open", conversation: {}, media: {}, direction: "ltr" },
+  args: { settings: "default", state: "open", conversation: {}, media: {}, direction: "ltr", dark: false },
 } satisfies Meta<WebChatArgs>;
 
 export default meta;
@@ -343,3 +348,63 @@ export const OutdatedWithText: Story = {
   args: { conversation: { phase: "outdated", ended: { reason: "expired", drafts: ["Is my order on its way?"] } } },
   name: "Update required, with a text to copy",
 };
+
+// New Page states and dark mode variants
+
+const inDark = (story: Story): Story => ({ ...story, args: { ...story.args, dark: true } });
+
+export const TeamMember: Story = {
+  ...chat({
+    items: [
+      sampleItem("visitor", "Do you make custom brass shades?"),
+      sampleItem("business", "Yes, we turn them to order in our workshop.", { senderName: "Maya" }),
+      sampleItem("business", "Lead time is about five business days.", { senderName: "Maya" }),
+    ],
+  }),
+  name: "Team member first name",
+};
+export const QuietTimeLines: Story = {
+  ...chat({
+    items: [
+      sampleItem("visitor", "Can I change the shade colour?", {
+        createdAt: new Date(Date.now() - 86_400_000 - 7_200_000).toISOString(),
+      }),
+      sampleItem("business", "Sure, we have cream linen and brushed brass.", {
+        createdAt: new Date(Date.now() - 86_400_000).toISOString(),
+        senderName: "Maya",
+      }),
+      sampleItem("visitor", "Brushed brass please!"),
+    ],
+  }),
+  name: "Quiet time lines across days and hours",
+};
+
+export const DarkOpen: Story = inDark(Open);
+export const DarkClosed: Story = inDark(Closed);
+export const DarkMenu: Story = inDark(Menu);
+export const DarkUnavailable: Story = inDark(Unavailable);
+export const DarkRightToLeft: Story = inDark(RightToLeft);
+export const DarkConversation: Story = inDark(Conversation);
+export const DarkTyping: Story = inDark(Typing);
+export const DarkTeamMember: Story = inDark(TeamMember);
+export const DarkQuietTimeLines: Story = inDark(QuietTimeLines);
+export const DarkNotSent: Story = inDark(NotSent);
+export const DarkPhotos: Story = inDark(Photos);
+export const DarkVideoAndSound: Story = inDark(VideoAndSound);
+export const DarkDocuments: Story = inDark(Documents);
+export const DarkLocations: Story = inDark(Locations);
+export const DarkChoices: Story = inDark(Choices);
+export const DarkChoicesMade: Story = inDark(ChoicesMade);
+export const DarkUploads: Story = inDark(Uploads);
+export const DarkRecording: Story = inDark(Recording);
+export const DarkRecordingToSend: Story = inDark(RecordingToSend);
+export const DarkOffline: Story = inDark(Offline);
+export const DarkReconnecting: Story = inDark(Reconnecting);
+export const DarkRateLimit: Story = inDark(RateLimit);
+export const DarkVerifying: Story = inDark(Verifying);
+export const DarkExpired: Story = inDark(Expired);
+export const DarkRevoked: Story = inDark(Revoked);
+export const DarkOutdated: Story = inDark(Outdated);
+export const DarkPhone: Story = inDark(Phone);
+export const DarkPhoneConversation: Story = inDark(PhoneConversation);
+export const DarkPhoneChoices: Story = inDark(PhoneChoices);

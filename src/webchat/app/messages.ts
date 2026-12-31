@@ -9,7 +9,7 @@ export interface MessageList {
   /** The list itself. */
   element: HTMLElement;
   /** Makes the list show these. Without `canAct` a failed message only says so: nothing can be sent any more. Elements of messages that stay are kept, and so are focus and selection in them. */
-  update(items: ChatItem[], canAct: boolean): void;
+  update(items: ChatItem[], canAct: boolean, pendingText?: string | null): void;
   /** The element of a message that is shown. */
   find(key: string): HTMLElement | undefined;
   /** What a screen reader says when this message arrives. */
@@ -54,6 +54,7 @@ interface Row {
   /** What it shows. */
   item: ChatItem | null;
   canAct: boolean;
+  pending: string | null;
   isPast: boolean;
 }
 
@@ -92,7 +93,20 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
       clearTimeout(hover);
       row.classList.remove("pointed");
     };
-    return { element: row, body, author, extra, meta, shown: null, reaction, marks, item: null, canAct, isPast: false };
+    return {
+      element: row,
+      body,
+      author,
+      extra,
+      meta,
+      shown: null,
+      reaction,
+      marks,
+      item: null,
+      canAct,
+      pending: null,
+      isPast: false,
+    };
   };
 
   const rowAfter = (row: Element | null) =>
@@ -127,7 +141,12 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
     }
   };
 
-  const drawMeta = (item: ChatItem, { mine, problem }: Row["marks"], canAct: boolean): Node[] => {
+  const drawMeta = (
+    item: ChatItem,
+    { mine, problem }: Row["marks"],
+    canAct: boolean,
+    pending: string | null,
+  ): Node[] => {
     const { status, failure, key } = item;
     const nodes: Node[] = [];
     for (const side of ["visitor", "business"] as const) {
@@ -144,7 +163,13 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
     }
     if (status !== "failed") {
       if (status) {
-        nodes.push(h("span", { className: "status", text: APP_TEXT.status[status] }));
+        const isPending = status === "sending";
+        nodes.push(
+          h("span", {
+            className: isPending ? "status pending" : "status",
+            text: isPending && pending ? pending : APP_TEXT.status[status],
+          }),
+        );
       }
       if (problem) nodes.push(h("span", { className: "failure", text: problem }));
       return nodes;
@@ -170,13 +195,13 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
       clearTimeout(midnight);
       for (const { shown } of rows.values()) shown?.pause?.();
     },
-    update(items, canAct) {
+    update(items, canAct, pending = null) {
       clearTimeout(midnight);
       const now = new Date();
       const changedDay = today !== now.toDateString();
       today = now.toDateString();
       if (items.length)
-        midnight = setTimeout(() => this.update(items, canAct), now.setHours(24, 0, 0, 0) - Date.now() + 1);
+        midnight = setTimeout(() => this.update(items, canAct, pending), now.setHours(24, 0, 0, 0) - Date.now() + 1);
       const shown = new Set(items.map(({ key }) => key));
       for (const [key, row] of rows) {
         if (shown.has(key)) continue;
@@ -242,10 +267,16 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
         const hasNewMarks = marks.mine !== row.marks.mine || marks.problem !== row.marks.problem;
         row.reaction?.update(item);
         if (marks.problem && !row.marks.problem) options.say(marks.problem);
-        if (!shownItem || row.canAct !== canAct || hasNewMarks || !sameMeta(item, shownItem)) {
-          row.meta.replaceChildren(...drawMeta(item, marks, canAct));
+        if (
+          !shownItem ||
+          row.canAct !== canAct ||
+          (item.status === "sending" && row.pending !== pending) ||
+          hasNewMarks ||
+          !sameMeta(item, shownItem)
+        ) {
+          row.meta.replaceChildren(...drawMeta(item, marks, canAct, pending));
           clearTimeout(row.delay);
-          if (item.status === "sending") {
+          if (item.status === "sending" && !pending) {
             const status = row.meta.querySelector(".status")!;
             status.classList.add("sr-only");
             row.delay = setTimeout(() => status.classList.remove("sr-only"), 1000);
@@ -254,6 +285,7 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
         row.marks = marks;
         row.item = item;
         row.canAct = canAct;
+        row.pending = pending;
         if (rowAfter(previous) !== row.element) place(row.element, previous);
         previous = row.element;
       }

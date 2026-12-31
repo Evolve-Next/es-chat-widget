@@ -97,13 +97,13 @@ describe("mountPanel", () => {
 });
 
 describe("sending", () => {
-  it("sends a starter's label as text, and hides the starters once it was accepted", async () => {
+  it("sends a starter's label as text, hides starters while sending and once accepted", async () => {
     const { find, world, tab } = live();
     find(".starter")!.click();
     // A second tap would be a second message
     await settle();
     find(".starter")!.click();
-    expect(find(".starters")!.hidden).toBe(false);
+    expect(find(".starters")!.hidden).toBe(true);
     await world.advance(1000);
     await settle();
     expect(world.api.lead.messages.map(({ text }) => text)).toEqual([{ body: "View pricing" }]);
@@ -131,7 +131,7 @@ describe("sending", () => {
     expect(find(".status")!.textContent).toBe("Sent");
   });
 
-  it("keeps the draft and the starters, and says so, when the business is unavailable", async () => {
+  it("keeps the draft, hides the starters, and says so, when the business is unavailable", async () => {
     const { find, type, submit, world, said } = live();
     world.api.business.isAvailable = false;
     await world.advance(1000);
@@ -140,7 +140,7 @@ describe("sending", () => {
     submit();
     await settle();
     expect(field.value).toBe("Hello");
-    expect(find(".starters")!.hidden).toBe(false);
+    expect(find(".starters")!.hidden).toBe(true);
     const log = find(".unavailable")!;
     expect(log.closest('[role="log"]')).toBeNull();
     expect(find(".composer")!.hidden).toBe(true);
@@ -149,6 +149,11 @@ describe("sending", () => {
     expect(log.textContent).not.toContain("Hello");
     expect(said()).toContain("We're currently unavailable.");
     expect(world.api.leads).toEqual([]);
+    world.api.business.isAvailable = true;
+    log.querySelector("button")!.click();
+    await world.advance(1000);
+    await settle();
+    expect(find(".starters")!.hidden).toBe(false);
   });
 
   it("a text that is refused only when it arrives stays, with a way to send it again", async () => {
@@ -349,6 +354,28 @@ describe("messages", () => {
     await settle();
     expect(find<HTMLTextAreaElement>("textarea")!.value).toBe("Hello\nand more");
     expect(find(".message")).toBeNull();
+  });
+
+  it("shows an immediate status on every unsent message: rate-limited, offline and failed", async () => {
+    const first = sampleItem("visitor", "First unsent", { status: "sending" });
+    const second = sampleItem("visitor", "One too many", { status: "sending" });
+    const { all, conversation } = await show({
+      phase: "active",
+      items: [first, second],
+      limitedUntil: Date.now() + 12_000,
+    });
+    for (const status of all(".message.visitor .status")) {
+      expect(status.textContent).toBe("Waiting — sends on its own");
+      expect(status.classList.contains("sr-only")).toBe(false);
+      expect(status.classList.contains("pending")).toBe(true);
+    }
+    conversation.set({ limitedUntil: null, isOnline: false });
+    await settle();
+    for (const status of all(".message.visitor .status")) {
+      expect(status.textContent).toBe("Sending…");
+      expect(status.classList.contains("sr-only")).toBe(false);
+      expect(status.classList.contains("pending")).toBe(true);
+    }
   });
 });
 

@@ -201,13 +201,68 @@ describe("createMotion", () => {
       expect(heading.id).toBe("section-1");
       expect(first.style.visibility).toBe("");
       expect(second.style.visibility).toBe("");
-      // Copy on flight has no duplicate ids, hides the chosen row, and animates the others over 240 ms
+      // Copy on flight has no duplicate ids and fades other rows in place over 100 ms without moving them
       const closing = panel.querySelector(".flight .closing")!;
       expect(closing).not.toBeNull();
       expect(closing.querySelector("[id]")).toBeNull();
-      expect(stub.created.every((c) => c.options.duration === 240)).toBe(true);
+      expect(stub.created.every((c) => c.options.duration === 100)).toBe(true);
+      expect(stub.created.every((c) => c.frames.every((f) => f.transform === undefined))).toBe(true);
       motion.stop(false, true);
       expect(panel.querySelector(".flight .closing")).toBeNull();
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it("clamps horizontal travel so calendar words stay inside the page in LTR and RTL", () => {
+    mockMatchMedia({ value: false });
+    const stub = fakeAnimate();
+    try {
+      const panel = document.createElement("div");
+      const view = document.createElement("div");
+      const inner = document.createElement("div");
+      panel.append(view);
+      view.append(inner);
+      document.body.append(panel);
+      panel.getBoundingClientRect = () => rect(0, 0, 390, 844);
+      view.getBoundingClientRect = () => rect(0, 60, 390, 700);
+      const motion = createMotion(panel, view, inner, () => {});
+
+      const row = document.createElement("div");
+      row.className = "message visitor heading";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = "Date 15/01/2027";
+      bubble.getBoundingClientRect = () => rect(24, 90, 342, 31);
+      row.append(bubble);
+      inner.append(row);
+
+      // Simulate rendered text width of 180 px inside the 342 px column
+      const origRange = document.createRange.bind(document);
+      let textRect = rect(24, 90, 180, 31);
+      vi.spyOn(document, "createRange").mockImplementation(() => {
+        const r = origRange();
+        r.getBoundingClientRect = () => textRect;
+        return r;
+      });
+
+      // LTR: day button on the far right (322..366) -> clamped to max x = 366 - 204 = 162
+      const rightDay = document.createElement("button");
+      rightDay.getBoundingClientRect = () => rect(322, 300, 44, 44);
+      motion.pick(rightDay);
+      motion.fly(row, "ltr-day", 0);
+      expect(stub.created.at(-1)!.frames[0]!.transform).toBe("translate(162px,216.5px)");
+      motion.stop(false, true);
+
+      // RTL: text is right-aligned (186..366), day button on the far left (24..68) -> clamped to min x = 24 - 186 = -162
+      bubble.style.direction = "rtl";
+      textRect = rect(186, 90, 180, 31);
+      const leftDay = document.createElement("button");
+      leftDay.getBoundingClientRect = () => rect(24, 300, 44, 44);
+      motion.pick(leftDay);
+      motion.fly(row, "rtl-day", 0);
+      expect(stub.created.at(-1)!.frames[0]!.transform).toBe("translate(-162px,216.5px)");
+      motion.stop(false, true);
     } finally {
       stub.restore();
     }

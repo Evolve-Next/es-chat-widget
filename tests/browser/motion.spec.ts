@@ -56,6 +56,11 @@ const installAnimControl = (page: Page) =>
       clearLog() {
         this.log.length = 0;
       },
+      seekAll(ms: number) {
+        for (const anim of this.anims) {
+          if (anim.playState === "paused" || anim.playState === "running") anim.currentTime = ms;
+        }
+      },
       finishAll() {
         for (const anim of this.anims.splice(0)) {
           if (anim.playState === "paused" || anim.playState === "running") anim.finish();
@@ -87,6 +92,11 @@ const animControl = (page: Page) => ({
     ),
   clearLog: () =>
     page.evaluate(() => (window as unknown as { __animCtrl: { clearLog(): void } }).__animCtrl.clearLog()),
+  seekAll: (ms: number) =>
+    page.evaluate(
+      (t) => (window as unknown as { __animCtrl: { seekAll(ms: number): void } }).__animCtrl.seekAll(t),
+      ms,
+    ),
   finishAll: () =>
     page.evaluate(() => (window as unknown as { __animCtrl: { finishAll(): void } }).__animCtrl.finishAll()),
   log: () => page.evaluate(() => [...(window as unknown as { __animCtrl: { log: RecordedAnim[] } }).__animCtrl.log]),
@@ -206,7 +216,6 @@ test("choosing from a scrolled 10-row list closes other rows and headings on a c
   const view = host.locator(".conversation");
   const seventh = received.getByRole("button", { name: /Support 2/ });
   await seventh.scrollIntoViewIfNeeded();
-  const viewBox = (await view.boundingBox())!;
 
   await ctrl.clearLog();
   await ctrl.pauseNew(true);
@@ -216,6 +225,7 @@ test("choosing from a scrolled 10-row list closes other rows and headings on a c
   await expect(received.locator(".choice")).toHaveCount(0);
   const closing = host.locator(".flight .closing");
   await expect(closing).toBeVisible();
+  const viewBox = (await view.boundingBox())!;
   const closingBox = (await closing.boundingBox())!;
   expect(closingBox.y).toBeGreaterThanOrEqual(viewBox.y - 1);
   expect(closingBox.y + closingBox.height).toBeLessThanOrEqual(viewBox.y + viewBox.height + 1);
@@ -223,9 +233,9 @@ test("choosing from a scrolled 10-row list closes other rows and headings on a c
   await expect(host.locator(".flight .fly")).toHaveText("Support 2");
 
   const log = await ctrl.log();
-  expect(log.some((a) => a.cls.includes("choice") && a.duration === 240)).toBe(true);
-  expect(log.some((a) => a.tag === "H3" && a.duration === 240)).toBe(true);
-  expect(log.some((a) => a.cls.includes("fly") && a.duration === 340)).toBe(true);
+  expect(log.some((a) => a.cls.includes("choice") && a.duration === 100)).toBe(true);
+  expect(log.some((a) => a.tag === "H3" && a.duration === 100)).toBe(true);
+  expect(log.some((a) => a.cls.includes("fly") && a.duration === 340 && a.delay === 100)).toBe(true);
 
   await ctrl.pauseNew(false);
   await ctrl.finishAll();
@@ -250,7 +260,7 @@ test("choosing from calendar and right-to-left choices flies and closes cleanly"
   await received.getByRole("button", { name: "8, Date 08/01/2027" }).click();
   await expect(host.locator(".flight .closing")).toBeVisible();
   await expect(host.locator(".flight .fly")).toHaveText("Date 08/01/2027");
-  expect((await ctrl.log()).some((a) => a.tag === "TR" && a.duration === 240)).toBe(true);
+  expect((await ctrl.log()).some((a) => a.tag === "TD" && a.duration === 100)).toBe(true);
 
   await ctrl.pauseNew(false);
   await ctrl.finishAll();
@@ -463,15 +473,16 @@ test("starters, choices and calendar days use --heading colour; top fade clears 
 
   await starters.first().click();
   await expect(sent).toContainText("Sent");
-  // Non-fresh conversation has top fade mask, and pinned heading sits completely below the 16 px fade
+  // Non-fresh conversation has a 28 px top fade mask, and pinned heading sits completely below it
   const mask = await host.locator(".conversation").evaluate((el) => {
     const s = getComputedStyle(el);
     return s.maskImage || s.webkitMaskImage;
   });
   expect(mask).toContain("linear-gradient");
+  expect(mask).toContain("28px");
   const viewTop = (await host.locator(".conversation").boundingBox())!.y;
   const headTop = (await sent.first().boundingBox())!.y;
-  expect(headTop - viewTop).toBeGreaterThanOrEqual(16);
+  expect(headTop - viewTop).toBeGreaterThanOrEqual(28);
 
   // Choices and calendar days match --heading
   api.say(api.lead, PROMPTS.buttons);
@@ -537,4 +548,167 @@ test("dark palette applies to the moving layer, and a team member name rises wit
   await ctrl.pauseNew(false);
   await ctrl.finishAll();
   await expect(sent.last().locator(".bubble")).toHaveText("Pro");
+});
+
+test("choosing a day on the right side of the calendar keeps travelling words inside a phone page in LTR and RTL", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAnimControl(page);
+  for (const rtl of [false, true]) {
+    const { network } = await visit(page, rtl ? { settings: "arabic", html: { attributes: 'dir="rtl"' } } : {});
+    const { api } = network;
+    const ctrl = animControl(page);
+    const { received, host } = await startChat(page, network);
+    api.say(api.lead, PROMPTS.date);
+    await expect(received.locator("button.day")).toHaveCount(4);
+
+    await ctrl.clearLog();
+    await ctrl.pauseNew(true);
+    // Day 15 is Friday (near the right edge of the 7-column calendar)
+    await received.getByRole("button", { name: "15, Date 15/01/2027" }).click();
+    // Seek to flight start (100 ms) where the travelling words become visible
+    await ctrl.seekAll(100);
+    const bounds = await host.locator(".panel").evaluate((panel) => {
+      const p = panel.getBoundingClientRect();
+      const fly = panel.querySelector<HTMLElement>(".flight .fly")!;
+      const range = document.createRange();
+      range.selectNodeContents(fly);
+      const t = range.getBoundingClientRect();
+      return { panelLeft: p.left, panelRight: p.right, textLeft: t.left, textRight: t.right };
+    });
+    expect(bounds.textLeft).toBeGreaterThanOrEqual(bounds.panelLeft - 1);
+    expect(bounds.textRight).toBeLessThanOrEqual(bounds.panelRight + 1);
+    await ctrl.pauseNew(false);
+    await ctrl.finishAll();
+  }
+});
+
+test("chosen words never overlap visible other choices, dates or starters at any step, and unchosen ones stay put", async ({
+  page,
+}) => {
+  await installAnimControl(page);
+  const checkNoOverlap = async (host: ReturnType<typeof chat>["host"], ctrl: ReturnType<typeof animControl>) => {
+    const times = [0, 25, 50, 75, 99, 100, 120, 180, 270, 360, 440];
+    const startRects = await host.locator(".panel").evaluate((panel) =>
+      [...panel.querySelectorAll<HTMLElement>(".flight .closing :is(.choice, .starter, h3, td, .zone)")].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: Math.round(r.x), y: Math.round(r.y) };
+      }),
+    );
+    for (const t of times) {
+      await ctrl.seekAll(t);
+      const check = await host.locator(".panel").evaluate((panel, initial) => {
+        const fly = panel.querySelector<HTMLElement>(".flight .fly");
+        const flyVisible = fly ? parseFloat(getComputedStyle(fly).opacity) > 0.01 : false;
+        const flyRect = fly?.getBoundingClientRect();
+        const items = [
+          ...panel.querySelectorAll<HTMLElement>(".flight .closing :is(.choice, .starter, h3, td, .zone)"),
+        ];
+        const moved: number[] = [];
+        const overlaps: string[] = [];
+        items.forEach((el, idx) => {
+          const style = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          const init = initial[idx];
+          if (init && (Math.abs(r.x - init.x) > 1 || Math.abs(r.y - init.y) > 1)) moved.push(idx);
+          if (!flyVisible || !flyRect) return;
+          if (parseFloat(style.opacity) <= 0.01) return;
+          const hits =
+            r.width > 0 &&
+            r.height > 0 &&
+            r.left < flyRect.right - 1 &&
+            r.right > flyRect.left + 1 &&
+            r.top < flyRect.bottom - 1 &&
+            r.bottom > flyRect.top + 1;
+          if (hits) overlaps.push(`${el.tagName}.${el.className}:${el.textContent?.slice(0, 15)}`);
+        });
+        return { moved, overlaps };
+      }, startRects);
+      expect(check.moved, `moved at ${t}ms`).toEqual([]);
+      expect(check.overlaps, `overlap at ${t}ms`).toEqual([]);
+    }
+  };
+
+  // 1. Starters (click 3rd starter so 1st and 2nd sit directly in its path)
+  const { network } = await visit(page);
+  const { api } = network;
+  const ctrl = animControl(page);
+  const { launcher, starters, received, host } = chat(page);
+  await launcher.click();
+  await expect(starters).toHaveCount(4);
+  await ctrl.finishAll();
+  await ctrl.clearLog();
+  await ctrl.pauseNew(true);
+  await starters.nth(2).click();
+  await expect(host.locator(".flight .fly")).toHaveText("Talk to sales");
+  await checkNoOverlap(host, ctrl);
+  await ctrl.pauseNew(false);
+  await ctrl.finishAll();
+
+  // 2. Reply buttons (click 2nd button "Basic" with "Pro" above it)
+  api.say(api.lead, PROMPTS.buttons);
+  await expect(received.last().locator(".choice")).toHaveCount(3);
+  await ctrl.finishAll();
+  await ctrl.clearLog();
+  await ctrl.pauseNew(true);
+  await received.last().getByRole("button", { name: "Basic" }).click();
+  await expect(host.locator(".flight .fly")).toHaveText("Basic");
+  await checkNoOverlap(host, ctrl);
+  await ctrl.pauseNew(false);
+  await ctrl.finishAll();
+
+  // 3. List (click 4th row across section heading)
+  api.say(api.lead, PROMPTS.list);
+  await expect(received.last().locator(".choice")).toHaveCount(4);
+  await ctrl.finishAll();
+  await ctrl.clearLog();
+  await ctrl.pauseNew(true);
+  await received
+    .last()
+    .getByRole("button", { name: /Returns/ })
+    .click();
+  await expect(host.locator(".flight .fly")).toHaveText("Returns");
+  await checkNoOverlap(host, ctrl);
+  await ctrl.pauseNew(false);
+  await ctrl.finishAll();
+
+  // 4. Calendar (click day 15 in week 2 with week 1 and adjacent days around it)
+  api.say(api.lead, PROMPTS.date);
+  await expect(received.last().locator("button.day")).toHaveCount(4);
+  await ctrl.finishAll();
+  await ctrl.clearLog();
+  await ctrl.pauseNew(true);
+  await received.last().getByRole("button", { name: "15, Date 15/01/2027" }).click();
+  await expect(host.locator(".flight .fly")).toHaveText("Date 15/01/2027");
+  await checkNoOverlap(host, ctrl);
+  await ctrl.pauseNew(false);
+  await ctrl.finishAll();
+});
+
+test("desktop opening brings in the page shadow during the unfold and removes the helper on landing", async ({
+  page,
+}) => {
+  await installAnimControl(page);
+  await visit(page);
+  const ctrl = animControl(page);
+  await ctrl.pauseNew(true);
+  await chat(page).launcher.click();
+  await expect(chat(page).dialog).toBeVisible();
+
+  await ctrl.seekAll(180);
+  const mid = await chat(page).host.evaluate((host) => {
+    const shade = host.shadowRoot!.querySelector<HTMLElement>(".panel-shadow");
+    if (!shade) return null;
+    const s = getComputedStyle(shade);
+    return { shadow: s.boxShadow, opacity: parseFloat(s.opacity), width: shade.getBoundingClientRect().width };
+  });
+  expect(mid).not.toBeNull();
+  expect(mid!.shadow).not.toBe("none");
+  expect(mid!.opacity).toBeGreaterThan(0.4);
+  expect(mid!.width).toBeGreaterThan(100);
+
+  await ctrl.pauseNew(false);
+  await ctrl.finishAll();
+  await expect(chat(page).host.locator(".panel-shadow")).toHaveCount(0);
 });
