@@ -209,6 +209,7 @@ export class Stream {
     switch (what.kind) {
       case "created":
         if (this.indexOf(what.message.id) !== -1) {
+          this._change(what.message.id, (message) => ({ ...message, senderName: what.message.senderName }));
           if (this._prefix) this.messages = [...this._prefix.values(), ...this.messages];
           this._prefix = null;
         } else if (this._prefix) this._prefix.set(what.message.id, what.message);

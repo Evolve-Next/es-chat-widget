@@ -193,6 +193,7 @@ export const readMessage = (value: unknown): Message | null => {
   return {
     id,
     sender,
+    senderName: sender === "business" ? text(message.sender_name)?.trim() || undefined : undefined,
     createdAt: text(message.created_at) ?? "",
     content: readContent(message),
     clientMessageId: text(message.client_message_id),

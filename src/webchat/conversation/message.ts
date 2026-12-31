@@ -56,6 +56,7 @@ export type Content =
 export interface Message {
   id: string;
   sender: Side;
+  senderName?: string;
   /** ISO 8601, set by the API. */
   createdAt: string;
   content: Content;
