@@ -210,6 +210,8 @@ const startLiveRig = async () => {
     },
     pushMessage,
     async stop() {
+      // A connection that the browser keeps for later would hold the end up
+      setTimeout(() => [apiServer, pageServer].forEach((server) => server.closeAllConnections()), 1000);
       await io.close();
       await Promise.all([closeServer(apiServer), closeServer(pageServer)]);
     },

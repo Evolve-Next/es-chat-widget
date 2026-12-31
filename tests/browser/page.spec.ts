@@ -117,6 +117,26 @@ test("heading stands at the top after sending while short and long answers grow 
   await expect.poll(() => api.lead.receipts.visitor.read).toBe(longMessage.id);
 });
 
+test("one tap goes to the end of a long answer whose beginning is on the screen, also below a long question", async ({
+  page,
+}) => {
+  const { network } = await visit(page);
+  const { api } = network;
+  const { field, sent, received, jump } = await startChat(page, network);
+  await field.fill("Tell me the full warranty terms of the lamp, of its shade and of the bulbs that come with it");
+  await field.press("Enter");
+  await expect(sent.last()).toContainText("Sent");
+  const answer = api.say(
+    api.lead,
+    Array.from({ length: 40 }, (_, i) => `Clause ${i + 1}: Every lamp is covered for two years.`).join("\n"),
+  );
+  await expect(received).toHaveCount(1);
+  await expect(jump).toHaveText("1 new message");
+  await jump.click();
+  await expect(jump).toBeHidden();
+  await expect.poll(() => api.lead.receipts.visitor.read).toBe(answer.id);
+});
+
 test("scrolled-up Visitor is not moved by arriving messages, and seen/'new messages' work with the spacer", async ({
   page,
 }) => {

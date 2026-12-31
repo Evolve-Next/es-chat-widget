@@ -124,8 +124,8 @@ export const createScroller = (options: {
     const wasTop = topOf(first);
     toEnd();
     const top = topOf(first);
-    // If the first unread message was already at the top (e.g. a single long answer), stay at the end
-    if (top !== null && top < MARGIN && (wasTop === null || wasTop > MARGIN + 80)) {
+    // If the first unread message begins on the upper half already (e.g. a single long answer), stay at the end
+    if (top !== null && top < MARGIN && (wasTop === null || wasTop > view.clientHeight / 2)) {
       setScrollTop(view.scrollTop + top - MARGIN);
       measure();
     }

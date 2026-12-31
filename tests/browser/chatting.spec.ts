@@ -365,8 +365,13 @@ test("the page swaps its body: the conversation, its place and the draft stay", 
   await expect(received).toHaveCount(25);
   await field.fill("a draft");
   const view = host.locator(".conversation");
-  await view.evaluate((element) => (element.scrollTop = 300));
-  await page.waitForTimeout(100);
+  await view.evaluate(
+    (element) =>
+      new Promise((heard) => {
+        element.addEventListener("scroll", () => setTimeout(heard), { once: true });
+        element.scrollTop = 300;
+      }),
+  );
   await page.evaluate(() => document.body.replaceWith(document.createElement("body")));
   await expect(message).toHaveCount(26);
   await expect.poll(() => view.evaluate((element) => element.scrollTop)).toBe(300);

@@ -34,6 +34,8 @@ test("a page with hostile styles changes nothing about the chat", async ({ page,
     await chat(each).launcher.click();
     await expect(chat(each).dialog).toBeVisible();
     await each.mouse.move(0, 0);
+    // Belongs to the opening, and goes with its end
+    await expect(each.locator("es-webchat .panel-shadow")).toHaveCount(0);
   }
   expect(await rendering(page)).toEqual(await rendering(clean));
   await clean.close();
