@@ -178,7 +178,7 @@ describe("the Visitor socket", () => {
   it.each<Transport>(["websocket", "polling"])(
     "the API closes a connection that it does not understand, without a word (%s): as if nobody answered, once",
     async (transport) => {
-      const server = await serve([transport], undefined, { connectTimeout: 100 });
+      const server = await serve([transport], undefined, { connectTimeout: 1000 });
       // The namespace never lets it in, and the server closes what has not joined one in time
       server.namespace.use(() => {});
       const { events } = connect(server.url);

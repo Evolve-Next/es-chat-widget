@@ -22,7 +22,10 @@ import { MediaTab } from "../../webchat/media-world";
 import { World } from "../../webchat/world";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** A chat that is left open goes on drawing after its page is gone. */
+const mounted: (() => void)[] = [];
 afterEach(() => {
+  for (const stop of mounted.splice(0)) stop();
   document.body.innerHTML = "";
   vi.restoreAllMocks();
 });
@@ -55,6 +58,7 @@ const mount = async <C extends Conversation, M extends ChatMedia = SampleMedia>(
     features: { ...ALL_FEATURES, ...features },
     geolocation,
   });
+  mounted.push(() => panel.unmount?.());
   panel.open(true);
   await settle();
   const visible = (node: Element) => !node.closest("[hidden]");
