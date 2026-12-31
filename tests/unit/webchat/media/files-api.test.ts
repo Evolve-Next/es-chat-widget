@@ -8,9 +8,9 @@ import { FakeClock } from "../../../webchat/world";
 const SECRET = "s".repeat(43);
 const FILE = { clientUploadId: "upl_82ab", name: "invoice.pdf", type: "application/pdf", size: 245_760 };
 
-const api = (body: object, calls: [string, RequestInit][] = []) =>
+const api = (body: object, calls: [string, RequestInit][] = [], apiBase = "https://api.easysocial.in/") =>
   filesApi({
-    apiBase: "https://api.easysocial.in/",
+    apiBase,
     widgetKey: "wc_1",
     clock: new FakeClock(),
     fetch: async (input, init) => {
@@ -70,5 +70,34 @@ describe("a grant", () => {
     { upload_id: null },
   ])("%j is none: no file goes there", async (change) => {
     expect(await api(granted(change)).reserve(SECRET, FILE)).toMatchObject({ ok: false, code: "NETWORK" });
+  });
+
+  const DEVELOPMENT = "http://127.0.0.1:4000";
+  it("of an API in development may lead to that API over http", async () => {
+    const upload_url = `${DEVELOPMENT}/files/temporary-upload?signature=1`;
+    expect(await api(granted({ upload_url }), [], DEVELOPMENT).reserve(SECRET, FILE)).toMatchObject({
+      ok: true,
+      value: { url: upload_url },
+    });
+  });
+
+  it.each([
+    ["https://api.easysocial.in", "http://api.easysocial.in/upload"],
+    ["https://api.easysocial.in", `${DEVELOPMENT}/upload`],
+    [DEVELOPMENT, "http://storage.example.com/upload"],
+    [DEVELOPMENT, "http://localhost:4000/upload"],
+    [DEVELOPMENT, "http://127.0.0.1:4001/upload"],
+    [DEVELOPMENT, "http://127.0.0.1/upload"],
+    [DEVELOPMENT, "http://127.0.0.1:4000@storage.example.com/upload"],
+    [DEVELOPMENT, "javascript:alert(1)"],
+    [DEVELOPMENT, "blob:http://127.0.0.1:4000/upload"],
+    [DEVELOPMENT, "/upload"],
+    [DEVELOPMENT, "//127.0.0.1:4000/upload"],
+    [DEVELOPMENT, "http://"],
+  ])("of the API %s does not lead to %s", async (base, upload_url) => {
+    expect(await api(granted({ upload_url }), [], base).reserve(SECRET, FILE)).toMatchObject({
+      ok: false,
+      code: "NETWORK",
+    });
   });
 });

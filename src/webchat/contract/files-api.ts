@@ -48,11 +48,15 @@ const STATES = ["pending", "processing", "ready", "rejected", "failed", "cancell
 type Fields = Record<string, unknown>;
 const text = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
 
-const readGrant = (payload: unknown): Grant | null => {
+/** An API in development may take files itself, over http. No other address without encryption gets one. */
+const isSafe = (url: string, apiBase: string) =>
+  url.startsWith("https://") || (url.startsWith("http://") && new URL(url).origin === new URL(apiBase).origin);
+
+const readGrant = (payload: unknown, apiBase: string): Grant | null => {
   const { upload_id, upload_url, method, required_headers, expires_in } = (payload ?? {}) as Fields;
   const uploadId = text(upload_id);
   const url = text(upload_url);
-  if (!uploadId || !url?.startsWith("https://") || method !== "PUT") return null;
+  if (!uploadId || !url || !isSafe(url, apiBase) || method !== "PUT") return null;
   const headers = Object.entries((required_headers ?? {}) as Fields).filter(
     (header): header is [string, string] => typeof header[1] === "string",
   );
@@ -130,9 +134,15 @@ export const filesApi = (options: {
 
   return {
     reserve: (secret, { clientUploadId, name, type, size }) =>
-      call("POST", "/uploads", secret, payloadOf(readGrant), {
-        body: { client_upload_id: clientUploadId, filename: name, content_type: type, size },
-      }),
+      call(
+        "POST",
+        "/uploads",
+        secret,
+        payloadOf((payload) => readGrant(payload, options.apiBase)),
+        {
+          body: { client_upload_id: clientUploadId, filename: name, content_type: type, size },
+        },
+      ),
     complete: (secret, id) => call("POST", `${upload(id)}/complete`, secret, payloadOf(readProgress)),
     progress: (secret, id) => call("GET", upload(id), secret, payloadOf(readProgress)),
     cancel: (secret, id, keepalive) => call("DELETE", upload(id), secret, payloadOf(readProgress), { keepalive }),
