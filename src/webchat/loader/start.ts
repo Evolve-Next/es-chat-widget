@@ -3,7 +3,6 @@ import type { WebChatApp, WebChatPanel } from "../app-interface";
 import { paint } from "../colour";
 import { readLauncher } from "../contract";
 import { hasStoredChat } from "../conversation/store";
-import { CHAT_PATH } from "../icons";
 import { DEFAULT_LAUNCHER } from "../settings";
 import { LOADER_TEXT } from "../strings";
 import { followFocus, noteFocus } from "./focus";
@@ -34,6 +33,11 @@ const isReturning = (apiBase: string) => {
     return false;
   }
 };
+
+const MARK_PATH =
+  "M12 3.5c5 0 9 3.5 9 8s-4 8-9 8c-1 0-2-.15-2.9-.42L4.5 21l.95-3.85C3.9 15.7 3 13.7 3 11.5c0-4.5 4-8 9-8Z";
+/** Pixels of page scrolling after which the tab shortens to the mark. */
+const SHORTEN_AT = 160;
 
 const log = (message: string) => console.info(`[Web chat] ${message}`);
 
@@ -72,6 +76,9 @@ export const startWebChat = async ({
   await whenBodyReady(document);
 
   const colours = paint(settings.primaryColor, DEFAULT_LAUNCHER.primaryColor);
+  const label = h("span", { className: "label", attrs: { "aria-hidden": "true" } }, [
+    h("span", { text: LOADER_TEXT.button }),
+  ]);
   // What it says is in the launcher's name
   const badge = h("span", { className: "badge" });
   const launcher = h(
@@ -86,17 +93,19 @@ export const startWebChat = async ({
       },
       style: { backgroundColor: colours.background, color: colours.text },
     },
-    [icon(CHAT_PATH, "0 0 24 24", "currentColor"), h("span", { className: "spinner" }), badge],
+    [label, icon(MARK_PATH, "0 0 24 24", "currentColor"), h("span", { className: "spinner" }), badge],
   );
   // In the page before it has text, so that screen readers announce the text
   const notice = h("p", { className: "notice", attrs: { role: "status" } });
   const container = h("div", { attrs: { "data-side": settings.side } });
   const frame = h(
     "div",
-    { className: "frame", attrs: { lang: "en", role: "region", "aria-label": LOADER_TEXT.region } },
+    {
+      className: "frame",
+      attrs: { lang: "en", role: "region", "aria-label": LOADER_TEXT.region, "data-side": settings.side },
+    },
     [container, notice, launcher],
   );
-  frame.dataset.side = settings.side;
   const host = createHost(frame);
   host.addStyles(styles);
 
@@ -116,6 +125,7 @@ export const startWebChat = async ({
     const { raise, blocked } = readPlacement(settings.side, isOpen);
     if (blocked && isOpen) return hide();
     frame.style.setProperty("--raise", `${raise}px`);
+    frame.classList.toggle("raised", raise > 0);
     frame.classList.toggle("blocked", blocked);
   };
 
@@ -129,6 +139,7 @@ export const startWebChat = async ({
 
   const show = (app: WebChatPanel, mayTakeFocus: () => boolean) => {
     const takeFocus = mayTakeFocus();
+    const from = launcher.getBoundingClientRect();
     notice.textContent = "";
     isOpen = true;
     launcher.hidden = true;
@@ -136,7 +147,7 @@ export const startWebChat = async ({
     // Read each time: some sites switch language, and direction, without a page load
     readDirection();
     place();
-    if (isOpen) app.open(takeFocus);
+    if (isOpen) app.open(takeFocus, from);
   };
 
   const setUnread = (count: number) => {
@@ -213,9 +224,13 @@ export const startWebChat = async ({
     panel?.reattached?.();
     restoreFocus();
   };
+  const onScroll = () => launcher.classList.toggle("short", window.scrollY > SHORTEN_AT);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
   const stopPlacement = watchPlacement(place);
   const dispose = () => {
     isGone = true;
+    window.removeEventListener("scroll", onScroll);
     stopPlacement();
     stopKeys();
   };

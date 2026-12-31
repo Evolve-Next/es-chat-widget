@@ -161,7 +161,7 @@ export const chat = (page: Page | FrameLocator) => {
   const host = page.locator("es-webchat");
   return {
     host,
-    launcher: host.getByRole("button", { name: /^Open chat/, includeHidden: false }),
+    launcher: host.getByRole("button", { name: /^Ask us, chat with /, includeHidden: false }),
     dialog: host.getByRole("dialog"),
     field: host.getByRole("textbox", { name: "Message" }),
     send: host.getByRole("button", { name: "Send message" }),

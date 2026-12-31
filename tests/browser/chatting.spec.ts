@@ -223,7 +223,7 @@ test("unread: the badge counts while minimised, stays after a reload, and openin
   api.say(api.lead, "Second answer");
   await page.clock.runFor(31_000);
   await expect(badge).toHaveText("2");
-  await expect(launcher).toHaveAccessibleName("Open chat: Acme Support, 2 unread messages");
+  await expect(launcher).toHaveAccessibleName("Ask us, chat with Acme Support, 2 unread messages");
   await expect(notice).toHaveText("2 unread messages");
 
   // Before anybody opens the chat: the app is loaded, as this browser has a conversation, and no socket

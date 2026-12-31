@@ -60,6 +60,67 @@ test("this loader with the first app, also for a Visitor who comes back", async 
   expect(errors).toEqual([]);
 });
 
+test("passes the button box to open as second argument, measured before hiding the button", async ({ page }) => {
+  const { errors } = await visit(page, { embeds: 0 });
+  const SPY_APP = `export const mountV1 = (frame) => {
+    const panel = document.createElement("div");
+    panel.setAttribute("role", "dialog");
+    panel.textContent = "Spy app";
+    panel.hidden = true;
+    frame.container.append(panel);
+    return {
+      open(takeFocus, from) {
+        panel.hidden = false;
+        const button = frame.container.parentElement.querySelector(".launcher");
+        window.openedWith = {
+          takeFocus,
+          buttonHidden: button.hidden,
+          from: from && { x: from.x, y: from.y, width: from.width, height: from.height },
+        };
+      },
+      hide: () => (panel.hidden = true),
+      handleKey: (event) => event.key === "Escape" && frame.requestClose(),
+    };
+  };`;
+  await page.route(/\/webchat\/v1\/app\.js/, (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      contentType: "text/javascript",
+      body: SPY_APP,
+    }),
+  );
+  await page.evaluate((src) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.dataset.widgetKey = "wc_test";
+    document.head.append(script);
+  }, `${CDN.easysocial}/webchat/v1/chat.js`);
+  const { launcher, dialog } = chat(page);
+  await expect(launcher).toBeVisible();
+  const before = (await launcher.boundingBox())!;
+  await launcher.click();
+  await expect(dialog).toHaveText("Spy app");
+  const openedWith = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          openedWith: {
+            takeFocus: boolean;
+            buttonHidden: boolean;
+            from: { x: number; y: number; width: number; height: number };
+          };
+        }
+      ).openedWith,
+  );
+  expect(openedWith.takeFocus).toBe(true);
+  expect(openedWith.buttonHidden).toBe(true);
+  expect(openedWith.from.width).toBeCloseTo(before.width, 0);
+  expect(openedWith.from.height).toBeCloseTo(before.height, 0);
+  expect(openedWith.from.x).toBeCloseTo(before.x, 0);
+  expect(openedWith.from.y).toBeCloseTo(before.y, 0);
+  expect(errors).toEqual([]);
+});
+
 /** What the first loader handed over, and no more. */
 const mountWithFirstLoader = async ([address]: string[]) => {
   const { mountV1 } = (await import(address!)) as WebChatApp;

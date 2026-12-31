@@ -50,21 +50,46 @@ describe("readPlacement", () => {
   it("moves above the WhatsApp launcher, and above its nudge while that shows", () => {
     layout();
     whatsapp("right");
-    expect(readPlacement("right", false).raise).toBe(76);
+    expect(readPlacement("right", false).raise).toBe(96);
     showNudge();
-    expect(readPlacement("right", false).raise).toBe(154);
+    expect(readPlacement("right", false).raise).toBe(174);
+  });
+
+  it("does not raise the open chat over the WhatsApp launcher", () => {
+    layout();
+    whatsapp("right");
+    expect(readPlacement("right", true)).toEqual({ raise: 0, blocked: false });
+    showNudge();
+    expect(readPlacement("right", true)).toEqual({ raise: 0, blocked: false });
   });
 
   it("steps aside while the WhatsApp chat box is open in its space", () => {
     layout();
     whatsapp("right").open();
     expect(readPlacement("right", false).blocked).toBe(true);
+    expect(readPlacement("right", true).blocked).toBe(true);
     expect(readPlacement("left", false).blocked).toBe(false);
+  });
+
+  it("steps aside for the WhatsApp chat box at the 460 px column width", () => {
+    // WhatsApp on left spans [20, 390]; Web chat at 460 px flush on right spans [width - 460, width]
+    layout(840);
+    whatsapp("left").open();
+    expect(readPlacement("right", false).blocked).toBe(true);
+    expect(readPlacement("right", true).blocked).toBe(true);
+
+    document.body.innerHTML = "";
+    layout(860);
+    whatsapp("left").open();
+    expect(readPlacement("right", false).blocked).toBe(false);
+    expect(readPlacement("right", true).blocked).toBe(false);
   });
 
   it("knows that opposite corners meet on a narrow screen", () => {
     layout(390);
     const widget = whatsapp("left");
+    expect(readPlacement("right", false)).toEqual({ raise: 0, blocked: false });
+    showNudge();
     expect(readPlacement("right", false)).toEqual({ raise: 0, blocked: false });
     widget.open();
     expect(readPlacement("right", false).blocked).toBe(true);

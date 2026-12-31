@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
+import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
 import { chat, expectBox, visit } from "./harness.ts";
 
 const boxes = async (...locators: Locator[]) => Promise.all(locators.map(async (l) => (await l.boundingBox())!));
@@ -53,20 +54,33 @@ for (const size of [
           await page.locator(".es-chat-dismiss").click();
           await expect(launcher).toBeVisible();
 
-          // Ours open: theirs stays in reach, except behind a chat that fills a phone
+          // Ours open: not raised over the WhatsApp button (D4); opposite side stays apart
           await launcher.click();
           await expect(dialog).toBeVisible();
+          const raiseWhileOpen = await page.evaluate(() =>
+            (
+              document.querySelector("es-webchat")!.shadowRoot!.querySelector(".frame") as HTMLElement
+            ).style.getPropertyValue("--raise"),
+          );
+          expect(raiseWhileOpen).toBe("0px");
           if (isPhone) {
             await expectBox(dialog, { x: 0, y: 0, ...size });
           } else {
-            await expectApart(dialog, theirs);
             const [box] = await boxes(dialog);
             expect(box!.y).toBeGreaterThanOrEqual(0);
-            await theirs.click();
-            await expect(theirBox).toHaveClass(/es-show/);
-            if (whatsapp === "right") await expect(dialog).toBeHidden();
-            else await expectApart(dialog, theirBox);
-            await page.locator(".es-chat-dismiss").click();
+            if (whatsapp === "left") {
+              await expectApart(dialog, theirs);
+              await theirs.click();
+              await expect(theirBox).toHaveClass(/es-show/);
+              await expectApart(dialog, theirBox);
+              await page.locator(".es-chat-dismiss").click();
+            } else {
+              // If the WhatsApp chat box opens while our chat is open on the same side, ours still steps aside
+              await theirs.evaluate((element) => (element as HTMLElement).click());
+              await expect(theirBox).toHaveClass(/es-show/);
+              await expect(dialog).toBeHidden();
+              await page.locator(".es-chat-dismiss").click();
+            }
           }
           if (await dialog.isVisible()) await close.click();
           await expect(launcher).toBeVisible();
@@ -124,4 +138,62 @@ test("still avoids the WhatsApp widget after swaps", async ({ page }) => {
   await page.locator(".es-chat-iconButton").click();
   await expect(chat(page).launcher).toBeHidden();
   await expect(chat(page).host).toHaveCount(1);
+});
+
+for (const side of ["right", "left"] as const) {
+  test(`raised by the WhatsApp widget on the ${side}: flush at the side, both inner corners round`, async ({
+    page,
+  }) => {
+    const settings = {
+      ...wireFixtures.default,
+      appearance: { ...wireFixtures.default.appearance, position: side },
+    };
+    const { errors } = await visit(page, { settings, whatsapp: side });
+    const { launcher } = chat(page);
+    const theirs = page.locator(".es-chat-iconButton");
+    await expect(launcher).toBeVisible();
+    await expect(theirs).toBeVisible();
+    await expectApart(launcher, theirs);
+
+    const box = (await launcher.boundingBox())!;
+    if (side === "right") expect(box.x + box.width).toBeCloseTo(1280, 0);
+    else expect(box.x).toBeCloseTo(0, 0);
+    expect(box.y + box.height).toBeLessThan(800);
+
+    const radius = await launcher.evaluate((element) => getComputedStyle(element).borderRadius);
+    expect(radius).toBe(side === "right" ? "24px 0px 0px 24px" : "0px 24px 24px 0px");
+    expect(errors).toEqual([]);
+  });
+}
+
+test("steps aside for the WhatsApp chat box at the 460 px column width", async ({ page }) => {
+  // WhatsApp on left spans [20, 390]; Web chat at 460 px flush on right spans [width - 460, width]
+  await page.setViewportSize({ width: 820, height: 800 });
+  const { errors } = await visit(page, { whatsapp: "left" });
+  const { launcher, dialog } = chat(page);
+  const theirs = page.locator(".es-chat-iconButton");
+  const theirBox = page.locator(".es-chat-box");
+  await expect(launcher).toBeVisible();
+
+  await theirs.click();
+  await expect(theirBox).toHaveClass(/es-show/);
+  await expect(launcher).toBeHidden();
+  await page.locator(".es-chat-dismiss").click();
+  await expect(launcher).toBeVisible();
+
+  // Open chat also steps aside at 820 px
+  await launcher.click();
+  await expect(dialog).toBeVisible();
+  await theirs.click();
+  await expect(theirBox).toHaveClass(/es-show/);
+  await expect(dialog).toBeHidden();
+  await page.locator(".es-chat-dismiss").click();
+
+  // At 860 px ([400, 860] vs [20, 390]) they clear each other
+  await page.setViewportSize({ width: 860, height: 800 });
+  await expect(launcher).toBeVisible();
+  await theirs.click();
+  await expect(theirBox).toHaveClass(/es-show/);
+  await expect(launcher).toBeVisible();
+  expect(errors).toEqual([]);
 });

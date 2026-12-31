@@ -1,7 +1,8 @@
 /** Texts of the chat itself, in English. Everything else on screen comes from the business. */
 export const LOADER_TEXT = {
   region: "Web chat",
-  launcher: (name: string) => `Open chat: ${name}`,
+  button: "Ask us",
+  launcher: (name: string) => `Ask us, chat with ${name}`,
   unread: (count: number) => (count === 1 ? "1 unread message" : `${count} unread messages`),
   loading: "Opening the chat",
   loadFailed: "The chat could not be opened. Please try again.",

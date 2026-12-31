@@ -10,9 +10,27 @@ describe("paint", () => {
     expect(contrast("#777777", "#ffffff")).toBeCloseTo(4.48, 1);
   });
 
-  it("puts white on dark colours and black on light ones", () => {
-    expect(paint("#2563EB", FALLBACK).text).toBe("#ffffff");
-    expect(paint("#FDE047", FALLBACK).text).toBe("#000000");
+  it("handles dark, middle and light primary colours with at least 4.5 contrast", () => {
+    // Dark: colour stays, white text
+    const dark = paint("#2563EB", FALLBACK);
+    expect(dark).toEqual({ background: "#2563eb", text: "#ffffff", onWhite: "#2563eb" });
+    expect(contrast(dark.background, dark.text)).toBeGreaterThanOrEqual(4.5);
+
+    // Middle (white contrast between 3 and 4.5): deepened until white reaches 4.5
+    expect(contrast("#16a34a", "#ffffff")).toBeGreaterThanOrEqual(3);
+    expect(contrast("#16a34a", "#ffffff")).toBeLessThan(4.5);
+    const middle = paint("#16A34A", FALLBACK);
+    expect(middle.background).not.toBe("#16a34a");
+    expect(middle.background).toBe(middle.onWhite);
+    expect(middle.text).toBe("#ffffff");
+    expect(contrast(middle.background, middle.text)).toBeGreaterThanOrEqual(4.5);
+
+    // Light (white contrast below 3): colour stays, text is darkened in the same hue
+    const light = paint("#FDE047", FALLBACK);
+    expect(light.background).toBe("#fde047");
+    expect(light.text).not.toBe("#ffffff");
+    expect(light.text).not.toBe("#000000");
+    expect(contrast(light.background, light.text)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("is readable for every colour", () => {

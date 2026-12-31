@@ -24,22 +24,40 @@ export const contrast = (a: string, b: string): number => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
-/** WCAG AA for normal text. */
+/** WCAG AA for normal text, and the threshold where white still reads as a light mark. */
 const READABLE = 4.5;
+const LARGE = 3;
 
 export interface Paint {
   background: string;
-  /** Text and icons on `background`: white if it is readable, else black. One of the two always is. */
+  /** Text and icons on `background`: white, or `background` darkened until readable (black if that is not enough). */
   text: string;
   /** The same hue as text or a border on white, darkened until it is readable. */
   onWhite: string;
 }
 
-/** Works out readable colours for a background the business picked. An unreadable value falls back to `fallback`. */
+const darken = (rgb: Rgb, against: string): string => {
+  let current = rgb;
+  while (contrast(toHex(current), against) < READABLE && current[0] | current[1] | current[2]) {
+    current = current.map((part) => Math.floor(part * 0.92)) as Rgb;
+  }
+  const hex = toHex(current);
+  return contrast(hex, against) >= READABLE ? hex : "#000000";
+};
+
+/**
+ * Works out readable colours for a background the business picked. Middle tones where white reaches 3 but not 4.5 are
+ * deepened until white reaches 4.5; lighter colours stay as they are with dark text in the same hue. An unreadable
+ * value falls back to `fallback`.
+ */
 export const paint = (colour: string, fallback: string): Paint => {
-  let rgb = parse(colour) ?? (parse(fallback) as Rgb);
-  const background = toHex(rgb);
-  const text = contrast(background, "#ffffff") >= READABLE ? "#ffffff" : "#000000";
-  while (contrast(toHex(rgb), "#ffffff") < READABLE) rgb = rgb.map((part) => Math.floor(part * 0.92)) as Rgb;
-  return { background, text, onWhite: toHex(rgb) };
+  const rgb = parse(colour) ?? (parse(fallback) as Rgb);
+  const raw = toHex(rgb);
+  const onWhite = darken(rgb, "#ffffff");
+  const isNearWhite = contrast(raw, "#ffffff") >= LARGE;
+  return {
+    background: isNearWhite ? onWhite : raw,
+    text: isNearWhite ? "#ffffff" : darken(rgb, raw),
+    onWhite,
+  };
 };

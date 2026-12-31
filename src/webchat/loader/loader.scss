@@ -11,21 +11,18 @@
 
 .frame {
   --raise: 0px;
-  --edge: 20px;
-  --bottom: calc(var(--edge) + env(safe-area-inset-bottom, 0px) + var(--raise));
+  // Distance of the button from the bottom of the screen, kept in one place so phones can raise it later
+  --edge-y: 0px;
+  --y: max(var(--edge-y), var(--raise));
+  --sb: env(safe-area-inset-bottom, 0px);
+  --sx: env(safe-area-inset-right, 0px);
 
   color: #111827;
   font:
-    400 15px/1.45 system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial,
+    15px/1.45 system-ui,
     sans-serif;
   letter-spacing: normal;
   word-spacing: normal;
-  -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 
   // The WhatsApp chat box is open in our place
@@ -36,64 +33,108 @@
 
 .launcher {
   position: fixed;
-  bottom: var(--bottom);
-  width: 60px;
-  height: 60px;
-  display: grid;
-  place-items: center;
+  bottom: var(--y);
+  display: flex;
+  align-items: center;
   margin: 0;
-  padding: 0;
+  padding: 17px;
+  padding-inline-end: calc(17px + var(--sx));
+  padding-bottom: calc(17px + var(--sb));
   // Seen in forced colours only, where backgrounds and shadows are gone
   border: 1px solid transparent;
-  border-radius: 50%;
-  box-shadow:
-    0 6px 20px rgb(0 0 0 / 22%),
-    0 1px 3px rgb(0 0 0 / 18%);
+  border-start-start-radius: 24px;
+  direction: ltr;
+  font:
+    700 19px/24px system-ui,
+    sans-serif;
+  box-shadow: 0 0 32px -4px rgb(0 0 0 / 32%);
   cursor: pointer;
   touch-action: manipulation;
   transition:
-    transform 0.15s,
-    bottom 0.2s;
+    bottom 0.2s,
+    border-radius 0.2s;
 
-  &:hover {
-    transform: scale(1.05);
+  svg {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    transition: transform 0.2s;
   }
 
-  &:active {
-    transform: scale(0.97);
+  &:hover svg {
+    transform: scale(1.06);
+  }
+
+  &:active svg {
+    transform: scale(0.94);
   }
 
   &:focus-visible {
     outline: 3px solid #111827;
-    outline-offset: 3px;
-    box-shadow: 0 0 0 3px #fff;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #fff;
   }
+}
 
-  svg {
-    width: 30px;
-    height: 30px;
+.raised .launcher {
+  padding-bottom: 17px;
+  border-end-start-radius: 24px;
+}
+
+.label {
+  display: grid;
+  grid-template-columns: 1fr;
+  white-space: nowrap;
+  transition:
+    grid-template-columns 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s;
+
+  span {
+    overflow: hidden;
+    min-width: 0;
+    padding-inline: 4px 16px;
+    transition: padding 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.short .label {
+  grid-template-columns: 0fr;
+  opacity: 0;
+
+  span {
+    padding: 0;
   }
 }
 
 [data-side="right"] {
-  .launcher,
+  .launcher {
+    right: 0;
+  }
+
   .notice {
-    right: calc(var(--edge) + env(safe-area-inset-right, 0px));
+    right: calc(16px + var(--sx));
   }
 }
 
 [data-side="left"] {
-  .launcher,
+  --sx: env(safe-area-inset-left, 0px);
+
+  .launcher {
+    left: 0;
+    direction: rtl;
+  }
+
   .notice {
-    left: calc(var(--edge) + env(safe-area-inset-left, 0px));
+    left: calc(16px + var(--sx));
   }
 }
 
 .spinner {
   display: none;
-  width: 26px;
-  height: 26px;
-  border: 3px solid currentcolor;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid;
   border-top-color: transparent;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -111,17 +152,18 @@
 
 .badge {
   position: absolute;
-  top: -4px;
-  inset-inline-end: -4px;
+  top: -8px;
+  inset-inline-end: calc(6px + var(--sx));
   min-width: 24px;
   padding: 0 6px;
   border: 2px solid #fff;
   border-radius: 13px;
   background: #b91c1c;
   color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
+  direction: ltr;
+  font:
+    600 13px/20px system-ui,
+    sans-serif;
   text-align: center;
 
   &:empty {
@@ -131,7 +173,7 @@
 
 .notice {
   position: fixed;
-  bottom: calc(var(--bottom) + 72px);
+  bottom: calc(var(--y) + var(--sb) + 72px);
   max-width: 260px;
   margin: 0;
   padding: 10px 14px;
@@ -139,6 +181,7 @@
   border-radius: 12px;
   background: #fff;
   box-shadow: 0 6px 20px rgb(0 0 0 / 16%);
+  direction: ltr;
 
   &:empty,
   &.heard {
@@ -164,16 +207,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .launcher {
-    transition: none;
-
-    &:hover,
-    &:active {
-      transform: none;
-    }
-  }
-
-  .spinner {
-    animation-duration: 3s;
+  .launcher,
+  .launcher * {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
   }
 }

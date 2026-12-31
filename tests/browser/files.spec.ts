@@ -698,7 +698,7 @@ test.describe("what is offered", () => {
   test("nothing before the first accepted text", async ({ page }) => {
     await visit(page);
     const host = page.locator("es-webchat");
-    await host.getByRole("button", { name: /^Open chat/ }).click();
+    await host.getByRole("button", { name: /^Ask us, chat with / }).click();
     await expect(host.getByRole("textbox", { name: "Message" })).toBeVisible();
     await expect(host.getByRole("button", { name: "Attach" })).toHaveCount(0);
     await expect(host.getByRole("button", { name: "Record a voice message" })).toHaveCount(0);

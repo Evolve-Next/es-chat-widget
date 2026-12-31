@@ -3,7 +3,8 @@ import { expect, test } from "@playwright/test";
 
 import errors from "../../contract/webchat/v1/fixtures/visitor/errors.json" with { type: "json" };
 import oldApi from "../../contract/webchat/v1/fixtures/visitor/old_api.json" with { type: "json" };
-import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
+import { contrast } from "../../src/webchat/colour.ts";
+import { answerSettings, wireFixtures } from "../../src/webchat/contract/fixtures.ts";
 import { API, CDN, chat, earlyEmbed, embedCode, html, openDocument, SITE, startChat, visit } from "./harness.ts";
 
 const SETTINGS = `${API}/api/v1/webchat/settings`;
@@ -373,4 +374,152 @@ test.describe("when the launcher shows", () => {
       expect(errors).toEqual([]);
     });
   }
+});
+
+test.describe("loader button", () => {
+  const rgbToHex = (rgb: string) =>
+    "#" +
+    rgb
+      .match(/^rgb\((\d+), (\d+), (\d+)\)$/)!
+      .slice(1)
+      .map((part) => Number(part).toString(16).padStart(2, "0"))
+      .join("");
+
+  for (const side of ["right", "left"] as const) {
+    test(`tab on the ${side} sits flush with both edges with one round inner corner`, async ({ page }) => {
+      const settings = {
+        ...wireFixtures.default,
+        appearance: { ...wireFixtures.default.appearance, position: side },
+      };
+      const { errors } = await visit(page, { settings });
+      const { launcher } = chat(page);
+      await expect(launcher).toBeVisible();
+      await expect(launcher).toHaveAccessibleName("Ask us, chat with Acme Support");
+      await expect(launcher.locator(".label")).toHaveText("Ask us");
+
+      const box = (await launcher.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(48);
+      expect(box.y + box.height).toBeCloseTo(800, 0);
+      if (side === "right") expect(box.x + box.width).toBeCloseTo(1280, 0);
+      else expect(box.x).toBeCloseTo(0, 0);
+
+      const radius = await launcher.evaluate((element) => getComputedStyle(element).borderRadius);
+      expect(radius).toBe(side === "right" ? "24px 0px 0px" : "0px 24px 0px 0px");
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("shortens after 160 px of scrolling and grows back, keeping Ask us in its accessible name", async ({ page }) => {
+    await page.clock.install();
+    const { network, errors } = await visit(page, { html: { css: "main{padding-bottom:3000px}" } });
+    const { launcher, close, badge } = chat(page);
+    await expect(launcher).toBeVisible();
+    await expect(launcher).toHaveAccessibleName("Ask us, chat with Acme Support");
+    const full = (await launcher.boundingBox())!;
+    expect(full.width).toBeGreaterThan(100);
+
+    // At 160 px it has not shortened yet
+    await page.evaluate(() => scrollTo(0, 160));
+    await expect(launcher).not.toHaveClass(/\bshort\b/);
+
+    // Past 160 px it shortens to the mark
+    await page.evaluate(() => scrollTo(0, 200));
+    await expect(launcher).toHaveClass(/\bshort\b/);
+    await expect.poll(async () => (await launcher.boundingBox())!.width).toBeLessThan(80);
+    await expect(launcher).toHaveAccessibleName("Ask us, chat with Acme Support");
+
+    // Scrolling back grows it back
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(launcher).not.toHaveClass(/\bshort\b/);
+    await expect.poll(async () => Math.round((await launcher.boundingBox())!.width)).toBe(Math.round(full.width));
+    await expect(launcher).toHaveAccessibleName("Ask us, chat with Acme Support");
+
+    // Accessible name still contains "Ask us" with an unread count in both forms
+    await startChat(page, network);
+    await close.click();
+    network.api.say(network.api.lead, "Hello from support");
+    await page.clock.runFor(31_000);
+    await expect(badge).toHaveText("1");
+    await expect(launcher).toHaveAccessibleName("Ask us, chat with Acme Support, 1 unread message");
+    await page.evaluate(() => scrollTo(0, 240));
+    await expect(launcher).toHaveClass(/\bshort\b/);
+    await expect(launcher).toHaveAccessibleName("Ask us, chat with Acme Support, 1 unread message");
+    expect(errors).toEqual([]);
+  });
+
+  test("shows loading visibly inside the button while app.js is fetched", async ({ page }) => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const { errors } = await visit(page);
+    await page.route(/\/webchat\/v1\/app\.js/, async (route) => {
+      await gate;
+      await route.fallback();
+    });
+    const { launcher, dialog, notice } = chat(page);
+    await launcher.click();
+    await expect(launcher).toHaveClass(/\bloading\b/);
+    await expect(launcher.locator(".spinner")).toBeVisible();
+    await expect(launcher.locator("svg")).toBeHidden();
+    await expect(notice).toHaveText("Opening the chat");
+    release();
+    await expect(dialog).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  for (const [kind, primaryColor] of [
+    ["light", "#FDE047"],
+    ["middle", "#16A34A"],
+    ["dark", "#2563EB"],
+  ] as const) {
+    test(`colours for a ${kind} primary colour (${primaryColor}) reach at least 4.5 contrast`, async ({ page }) => {
+      const settings = {
+        ...wireFixtures.default,
+        appearance: { ...wireFixtures.default.appearance, primary_color: primaryColor },
+      };
+      const { errors } = await visit(page, { settings });
+      const { launcher } = chat(page);
+      await expect(launcher).toBeVisible();
+      const { bg, fg } = await launcher.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { bg: style.backgroundColor, fg: style.color };
+      });
+      const bgHex = rgbToHex(bg);
+      const fgHex = rgbToHex(fg);
+      expect(contrast(bgHex, fgHex)).toBeGreaterThanOrEqual(4.5);
+      if (kind === "light") {
+        expect(bgHex).toBe(primaryColor.toLowerCase());
+        expect(fgHex).not.toBe("#ffffff");
+        expect(fgHex).not.toBe("#000000");
+      } else if (kind === "middle") {
+        expect(bgHex).not.toBe(primaryColor.toLowerCase());
+        expect(fgHex).toBe("#ffffff");
+      } else {
+        expect(bgHex).toBe(primaryColor.toLowerCase());
+        expect(fgHex).toBe("#ffffff");
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("reduced motion stops button and loading animations and transitions", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await visit(page, { html: { css: "main{padding-bottom:3000px}" } });
+    await page.route(/\/webchat\/v1\/app\.js/, async (route) => {
+      await gate;
+      await route.fallback();
+    });
+    const { launcher } = chat(page);
+    await expect(launcher).toHaveCSS("transition-duration", "0s");
+    await expect(launcher.locator(".label")).toHaveCSS("transition-duration", "0s");
+    await expect(launcher.locator("svg")).toHaveCSS("transition-duration", "0s");
+    await page.evaluate(() => scrollTo(0, 220));
+    await expect(launcher).toHaveClass(/\bshort\b/);
+    await launcher.click();
+    await expect(launcher.locator(".spinner")).toBeVisible();
+    await expect(launcher.locator(".spinner")).toHaveCSS("animation-name", "none");
+    release();
+    await expect(chat(page).dialog).toBeVisible();
+  });
 });

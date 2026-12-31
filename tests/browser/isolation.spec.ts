@@ -149,3 +149,37 @@ test("is not printed on the customer's page, closed or open", async ({ page }) =
   // The live widget prints as it always has
   await expect(page.locator(".es-chat-iconButton")).toBeVisible();
 });
+
+test("a large page font size or odd page CSS does not change the button", async ({ page, browser }) => {
+  const clean = await browser.newPage();
+  const oddCss = `
+    html { font-size: 48px !important; }
+    body { font: italic 900 44px/4 "Comic Sans MS", fantasy !important; letter-spacing: 12px !important; word-spacing: 20px !important; }
+    button { padding: 40px !important; border-radius: 999px !important; text-transform: uppercase !important; font-size: 50px !important; }
+  `;
+  await visit(clean);
+  await visit(page, { html: { css: oddCss } });
+
+  const cleanLauncher = chat(clean).launcher;
+  const oddLauncher = chat(page).launcher;
+  await expect(cleanLauncher).toBeVisible();
+  await expect(oddLauncher).toBeVisible();
+
+  const snapshot = (locator: typeof cleanLauncher) =>
+    locator.evaluate((button) => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      return {
+        box: [x, y, width, height].map(Math.round),
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        lineHeight: style.lineHeight,
+        letterSpacing: style.letterSpacing,
+        borderRadius: style.borderRadius,
+        textTransform: style.textTransform,
+      };
+    });
+
+  expect(await snapshot(oddLauncher)).toEqual(await snapshot(cleanLauncher));
+  await clean.close();
+});

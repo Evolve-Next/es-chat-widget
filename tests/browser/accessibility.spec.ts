@@ -206,7 +206,7 @@ test("has the names, roles and description a screen reader needs", async ({ page
   await expect(page.locator("es-webchat")).toMatchAriaSnapshot(`
     - region "Web chat":
       - status
-      - 'button "Open chat: Acme Support"'
+      - 'button "Ask us, chat with Acme Support"'
   `);
   await chat(page).launcher.click();
   await expect(chat(page).dialog).toHaveAccessibleDescription("Hello! How can we help you?");
@@ -389,7 +389,7 @@ test.describe("focus", () => {
     const release = await holdApp(page);
     await page.goto(`${SITE}outer`);
     const inner = page.frameLocator("iframe").locator("es-webchat");
-    await inner.getByRole("button", { name: /^Open chat/ }).click();
+    await inner.getByRole("button", { name: /^Ask us, chat with / }).click();
     await page.locator("#outer").click();
     await page.keyboard.type("my na");
     release();

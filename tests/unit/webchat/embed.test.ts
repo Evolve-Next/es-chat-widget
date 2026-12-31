@@ -67,11 +67,43 @@ it("the page gets its keyboard and resize listeners back when Web chat is switch
     await new Promise((resolve) => setTimeout(resolve, 0));
     remove!();
     expect(host!.isConnected).toBe(false);
-    for (const type of ["resize", "keydown", "keypress", "keyup"]) {
-      const listener = added.mock.calls.find(([name]) => name === type)!;
-      expect(removed).toHaveBeenCalledWith(...listener);
+    for (const type of ["resize", "scroll", "keydown", "keypress", "keyup"]) {
+      const [name, fn, options] = added.mock.calls.find(([event]) => event === type)!;
+      if (typeof options === "boolean") expect(removed).toHaveBeenCalledWith(name, fn, options);
+      else expect(removed).toHaveBeenCalledWith(name, fn);
     }
   } finally {
     vi.restoreAllMocks();
   }
+});
+
+it("measures the launcher box before hiding it and passes it to open", async () => {
+  let received: { takeFocus: boolean; from?: DOMRect; hiddenWhenMeasured?: boolean } | undefined;
+  const host = await startWebChat({
+    widgetKey: "default",
+    apiBase: location.origin,
+    source: fixtureSettingsSource(wireFixtures),
+    loadApp: async () => ({
+      mountV1() {
+        return {
+          open(takeFocus, from) {
+            received = { takeFocus, from, hiddenWhenMeasured: from !== undefined && from.width > 0 };
+          },
+          hide() {},
+          handleKey() {},
+        };
+      },
+    }),
+  });
+  const launcher = host!.shadowRoot!.querySelector<HTMLButtonElement>(".launcher")!;
+  const rect = { x: 1138, y: 740, width: 142, height: 60, top: 740, right: 1280, bottom: 800, left: 1138 } as DOMRect;
+  vi.spyOn(launcher, "getBoundingClientRect").mockImplementation(() =>
+    launcher.hidden ? ({ x: 0, y: 0, width: 0, height: 0, top: 0, right: 0, bottom: 0, left: 0 } as DOMRect) : rect,
+  );
+  launcher.click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(launcher.hidden).toBe(true);
+  expect(received?.from).toBe(rect);
+  expect(received?.hiddenWhenMeasured).toBe(true);
+  vi.restoreAllMocks();
 });
