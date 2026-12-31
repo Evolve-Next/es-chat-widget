@@ -117,7 +117,7 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
       }
       stop();
       cameFrom = null;
-      if (reduced()) return;
+      if (reduced() || typeof panel.animate !== "function") return;
       const rect = box(source);
       if (!rect.width && !rect.height) return;
       cameFrom = rect;

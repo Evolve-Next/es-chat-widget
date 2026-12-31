@@ -32,7 +32,11 @@ export const fileLine = (name: string, size: number | null, kind: string = APP_T
   ];
 };
 
-const card = (nodes: Node[]) => h("div", { className: "file", attrs: { lang: "en" } }, nodes);
+const plain = (place: HTMLElement, ...nodes: Node[]) => {
+  place.className = "";
+  place.removeAttribute("style");
+  swap(place, ...nodes);
+};
 
 /** Shows something else in `place`. If focus was on what goes, it moves on to what comes. */
 const swap = (place: HTMLElement, ...nodes: Node[]) => {
@@ -67,8 +71,7 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
       see(file: { id: string; available: boolean }, listener: (view: FileView) => void) {
         stop();
         stop = () => {};
-        const end = files.view(file, listener);
-        stop = end;
+        stop = files.view(file, listener);
       },
       close: () => stop(),
     };
@@ -119,7 +122,12 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
     const name = safeFileName(media.filename, media.mimeType);
     const place = h("div");
     const { download, problem, close } = saver(media, APP_TEXT.download(name), () => swap(place, unavailable()));
-    place.append(media.available ? card([...fileLine(name, media.size, kind), download]) : unavailable(), problem);
+    place.append(
+      media.available
+        ? h("div", { className: "file", attrs: { lang: "en" } }, [...fileLine(name, media.size, kind), download])
+        : unavailable(),
+      problem,
+    );
     return { nodes: [place], heard: `${kind ?? APP_TEXT.document}: ${name}`, close };
   };
 
@@ -138,9 +146,7 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
       if (asDocument || !isViewing) return;
       viewer.close();
       asDocument = document_(media, APP_TEXT.image);
-      place.className = "";
-      place.removeAttribute("style");
-      swap(place, ...asDocument.nodes);
+      plain(place, ...asDocument.nodes);
     };
     const gone = () => {
       if (isViewing) viewer.close();
@@ -207,9 +213,7 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
     } else if (media.available) {
       showPicture(null);
     } else {
-      place.className = "";
-      place.removeAttribute("style");
-      place.append(unavailable());
+      plain(place, unavailable());
     }
     return {
       nodes: [place, ...captionOf(media.caption)],
@@ -235,15 +239,10 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
     let player: HTMLVideoElement | null = null;
     let isWanted = false;
     const name = [APP_TEXT.video, media.caption].filter(Boolean).join(": ");
-    const plain = (...nodes: Node[]) => {
-      place.className = "";
-      place.removeAttribute("style");
-      swap(place, ...nodes);
-    };
     const showDocument = () => {
       if (asDocument) return;
       asDocument = document_(media, APP_TEXT.video);
-      plain(...asDocument.nodes);
+      plain(place, ...asDocument.nodes);
     };
     const opener = button("picture-open", "", () => {
       isWanted = true;
@@ -289,7 +288,7 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
           }),
         );
       }
-    } else plain(unavailable());
+    } else plain(place, unavailable());
     return {
       nodes: [place, ...captionOf(media.caption)],
       heard: name,
@@ -334,12 +333,16 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
     const show = (view: FileView) => {
       state = view.state;
       problem.textContent = view.state === "failed" ? MEDIA_TEXT.fileFailed : "";
-      if (view.state === "failed") say(MEDIA_TEXT.fileFailed);
-      if (view.state === "unavailable") say(MEDIA_TEXT.fileUnavailable);
-      if (view.state === "ready" && view.inline) player.load(view.url);
-      else if (view.state === "ready") showDocument();
-      else if (view.state === "unavailable") swap(place, unavailable());
-      if (view.state === "failed") player.reset();
+      if (view.state === "failed") {
+        say(MEDIA_TEXT.fileFailed);
+        player.reset();
+      } else if (view.state === "unavailable") {
+        say(MEDIA_TEXT.fileUnavailable);
+        swap(place, unavailable());
+      } else if (view.state === "ready") {
+        if (view.inline) player.load(view.url);
+        else showDocument();
+      }
     };
     const title =
       !media.voice && media.filename

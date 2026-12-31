@@ -63,7 +63,7 @@ const STATES: Record<string, State> = {
       await page.context().setOffline(true);
       await expect(parts.strip).toHaveText("You are offline. Messages go out when you are back.");
       await say(parts, "Sent from a tunnel");
-      await expect(parts.sent.last()).toContainText("Sending…");
+      await expect(parts.sent.last()).toContainText("Waiting. It goes out by itself.");
       expect(network.api.lead.messages).toHaveLength(1);
     },
   },

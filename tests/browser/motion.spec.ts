@@ -712,3 +712,100 @@ test("desktop opening brings in the page shadow during the unfold and removes th
   await ctrl.finishAll();
   await expect(chat(page).host.locator(".panel-shadow")).toHaveCount(0);
 });
+
+test("nothing jumps at 0 ms before movement starts for starters, typed messages, buttons, list and calendar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAnimControl(page);
+  const { network } = await visit(page);
+  const { api } = network;
+  const ctrl = animControl(page);
+  const { launcher, starters, field, send, received, sent, host } = chat(page);
+
+  const snapshot = () =>
+    host.evaluate((el) => {
+      const root = el.shadowRoot!;
+      const view = root.querySelector<HTMLElement>(".conversation")!.getBoundingClientRect();
+      const visible = (r: DOMRect) => r.width > 0 && r.height > 0 && r.bottom > view.top && r.top < view.bottom;
+      const items: { id: string; top: number; left: number }[] = [];
+      const welcome = root.querySelector<HTMLElement>(".welcome");
+      if (welcome && !welcome.closest("[hidden]")) {
+        const r = welcome.getBoundingClientRect();
+        if (visible(r)) items.push({ id: "welcome", top: r.top, left: r.left });
+      }
+      root.querySelectorAll<HTMLElement>(".message").forEach((row, i) => {
+        const bubble = row.querySelector<HTMLElement>(".bubble");
+        if (bubble) {
+          const r = bubble.getBoundingClientRect();
+          if (visible(r)) items.push({ id: `msg-${i}-bubble`, top: r.top, left: r.left });
+        }
+        const status = row.querySelector<HTMLElement>(".status");
+        if (status && getComputedStyle(status).clipPath === "none") {
+          const r = status.getBoundingClientRect();
+          if (visible(r)) items.push({ id: `msg-${i}-status`, top: r.top, left: r.left });
+        }
+      });
+      return items;
+    });
+
+  const assertStillAtZero = async (label: string, trigger: () => Promise<void>) => {
+    await ctrl.finishAll();
+    const before = await snapshot();
+    expect(before.length, `${label}: captured visible elements`).toBeGreaterThan(0);
+    await ctrl.clearLog();
+    await ctrl.pauseNew(true);
+    await trigger();
+    await expect(host.locator(".flight .fly")).toHaveCount(1);
+    await ctrl.seekAll(0);
+    const after = await snapshot();
+    const afterById = new Map(after.map((item) => [item.id, item]));
+    for (const prev of before) {
+      const next = afterById.get(prev.id);
+      expect(next, `${label}: ${prev.id} stayed visible at 0 ms`).toBeDefined();
+      expect(Math.abs(next!.top - prev.top), `${label}: ${prev.id} top delta at 0 ms`).toBeLessThanOrEqual(1);
+      expect(Math.abs(next!.left - prev.left), `${label}: ${prev.id} left delta at 0 ms`).toBeLessThanOrEqual(1);
+    }
+    await ctrl.pauseNew(false);
+    await ctrl.finishAll();
+  };
+
+  // 1. Starters
+  await launcher.click();
+  await expect(starters).toHaveCount(4);
+  await assertStillAtZero("starters", () => starters.nth(1).click());
+  await expect(sent.last()).toContainText("Sent");
+
+  // 2. Typed message
+  api.say(api.lead, "Here are our delivery details.");
+  await expect(received).toHaveCount(1);
+  await field.fill("Thanks for the update");
+  await assertStillAtZero("typed", () => send.click());
+  await expect(sent.last()).toContainText("Sent");
+  await expect(sent.first().locator(".status")).toHaveCSS("clip-path", "inset(50%)");
+
+  // 3. Buttons
+  api.say(api.lead, PROMPTS.buttons);
+  await expect(received.last().locator(".choice")).toHaveCount(3);
+  await assertStillAtZero("buttons", () => received.last().getByRole("button", { name: "Basic" }).click());
+  await expect(sent.last()).toContainText("Sent");
+
+  // 4. List
+  api.say(api.lead, PROMPTS.list);
+  await expect(received.last().locator(".choice")).toHaveCount(4);
+  await assertStillAtZero("list", () =>
+    received
+      .last()
+      .getByRole("button", { name: /Returns/ })
+      .click(),
+  );
+  await expect(sent.last()).toContainText("Sent");
+
+  // 5. Calendar
+  api.say(api.lead, PROMPTS.date);
+  await expect(received.last().locator("button.day")).toHaveCount(4);
+  await assertStillAtZero("calendar", () =>
+    received.last().getByRole("button", { name: "15, Date 15/01/2027" }).click(),
+  );
+  await expect(sent.last()).toContainText("Sent");
+});

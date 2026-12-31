@@ -130,11 +130,12 @@ export const mountPanel = (
   const older = button("text-button older", "", () => conversation.loadOlder());
   const actions = createActions(conversation);
   const reactions = createReactions({ actions, say });
+  const goHome = () => focusHome();
   /** A picture, on the whole screen. */
   const viewer = createOverlay({
     region: announcer.region(),
     behind: () => panel,
-    focusHome: () => focusHome(),
+    focusHome: goHome,
     onClosed: () => scroller.uncovered(),
   });
   const render = createContent({
@@ -149,10 +150,10 @@ export const mountPanel = (
     render,
     reactions,
     say,
-    remove: (key) => conversation.discard(key),
+    remove: conversation.discard,
     businessName: settings.name,
     whatsapp: () => whatsappLink("text-button"),
-    retry: (key) => conversation.retry(key),
+    retry: conversation.retry,
     edit({ key, content }: ChatItem) {
       if (content.type === "text") composer.restore(content.text);
       conversation.discard(key);
@@ -171,12 +172,12 @@ export const mountPanel = (
     conversation,
     whatsapp: () => whatsappLink("whatsapp-button"),
     restore: (text) => composer.restore(text),
-    say: announcer.say,
+    say,
   });
   const uploads = createUploadList({
     uploads: media.uploads,
     onChange: () => redraw(),
-    focusHome: () => focusHome(),
+    focusHome: goHome,
     say,
   });
   // What is new is read out by the announcer
@@ -193,22 +194,22 @@ export const mountPanel = (
     [inner],
   );
   const jumpText = h("span");
-  const jump = h("button", { className: "jump", attrs: { type: "button" } }, [jumpText, glyph(DOWN_PATH)]);
-  jump.addEventListener("click", () => {
+  const jump = button("jump", "", () => {
     scroller.toNews();
     // The button goes away
     view.focus({ preventScroll: true });
   });
+  jump.append(jumpText, glyph(DOWN_PATH));
 
   /** @returns whether the conversation took the text. If not, the Visitor hears why. */
   const send = (text: string, from?: HTMLElement): boolean => {
     const { phase, isAvailable, ended, limitedUntil } = conversation.getState();
-    if (phase === "outdated") announcer.say(APP_TEXT.outdated);
+    if (phase === "outdated") say(APP_TEXT.outdated);
     else if (!ended && !isAvailable) {
-      announcer.say(settings.unavailableMessage);
+      say(settings.unavailableMessage);
       conversation.checkAvailability();
     } else if (limitedUntil) {
-      announcer.say(APP_TEXT.limited(Math.max(Math.ceil((limitedUntil - Date.now()) / 1000), 1)));
+      say(APP_TEXT.limited(Math.max(Math.ceil((limitedUntil - Date.now()) / 1000), 1)));
     } else {
       sound.allow();
       // The next chat runs already, and the notice about the last one asks nothing
@@ -231,7 +232,7 @@ export const mountPanel = (
       composer.element.hidden = tools.isOpen || !notices.closed.hidden;
       redraw();
     },
-    focusHome: () => focusHome(),
+    focusHome: goHome,
     onSent: (_, pictures) => uploads.addPictures(pictures),
     say,
   });
@@ -251,7 +252,7 @@ export const mountPanel = (
 
   const composer = createComposer({
     send,
-    typing: (active) => conversation.typing(active),
+    typing: conversation.typing,
     say,
     onCheck(active) {
       isCheckShown = active;
@@ -261,11 +262,10 @@ export const mountPanel = (
     before: tools.buttons,
   });
 
-  const behind = () =>
-    present([header, strip, view, jump, notices.closed, tools.sheet, composer.element, foot, composer.check]);
+  const parts = [header, strip, view, jump, notices.closed, tools.sheet, composer.element, foot, composer.check];
   const confirm = createConfirm({
     region: announcer.region(),
-    behind,
+    behind: () => parts,
     onConfirm() {
       if (!isAskedFor()) return focusHome();
       // A text of the chat before this one, which is still asked about, was not meant
@@ -286,23 +286,15 @@ export const mountPanel = (
       className: "panel",
       attrs: { role: "dialog", "aria-labelledby": "name", "aria-describedby": "welcome", tabindex: "-1" },
     },
-    present([
-      header,
-      strip,
-      view,
-      jump,
-      notices.closed,
-      tools.sheet,
-      composer.element,
-      foot,
-      composer.check,
-      confirm.element,
-      announcer.region(),
-    ]),
+    [...parts, confirm.element, announcer.region()],
   );
   panel.hidden = true;
 
-  const applyPalette = (isDark: boolean) => {
+  let shownDark: boolean | null = null;
+  const syncTheme = () => {
+    const isDark = settings.colorScheme === "auto" ? websiteIsDark() : settings.colorScheme === "dark";
+    if (isDark === shownDark) return;
+    shownDark = isDark;
     const palette = createPalette(
       settings.primaryColor,
       isDark,
@@ -374,7 +366,7 @@ export const mountPanel = (
         return shown ? (shown.heard ?? h("div", {}, shown.nodes).textContent ?? "") : "";
       },
     },
-    say: announcer.say,
+    say,
   });
 
   // Waiting notice (D11): once per page load on the first wait > 6 s after a message is accepted
@@ -406,7 +398,7 @@ export const mountPanel = (
         if (!isOpen || destroyed) return;
         laterUsed = true;
         laterKey = currentItems.at(-1)?.key ?? null;
-        announcer.say(APP_TEXT.waiting);
+        say(APP_TEXT.waiting);
         redraw();
       }, LATER_MS);
     }
@@ -419,12 +411,12 @@ export const mountPanel = (
     const first = items[0]?.key ?? null;
     if (isLoadingOlder && !firstBefore) {
       hasOlderFailed = false;
-      announcer.say(APP_TEXT.loadingOlder);
+      say(APP_TEXT.loadingOlder);
       firstBefore = first;
     } else if (!isLoadingOlder && firstBefore) {
       hasOlderFailed = hasOlder && first === firstBefore;
       // Without any, another conversation is here by now
-      if (first) announcer.say(hasOlderFailed ? APP_TEXT.olderFailed : APP_TEXT.olderLoaded);
+      if (first) say(hasOlderFailed ? APP_TEXT.olderFailed : APP_TEXT.olderLoaded);
       firstBefore = null;
     }
     older.hidden = !hasOlder;
@@ -433,14 +425,15 @@ export const mountPanel = (
 
   /** The welcome is the first message: it shows when nothing older is missing above it. */
   let isIntroShown = false;
-  const drawConversation = (state: ConversationState, status: Status | null) => {
+  const drawConversation = (state: ConversationState, status: Status | null, holdPast: boolean) => {
     const { phase, items, hasOlder } = state;
     if (phase !== "loading") isIntroShown = !hasOlder;
     intro.hidden = !isIntroShown;
-    intro.classList.toggle(
-      "past",
-      items.some(({ sender }) => sender === "visitor"),
-    );
+    if (!holdPast)
+      intro.classList.toggle(
+        "past",
+        items.some(({ sender }) => sender === "visitor"),
+      );
     panel.classList.toggle("fresh", !items.length);
     const isStarting = items.some(({ status }) => status === "sending");
     starterGroup.hidden = phase !== "welcome" || !starters.length || status === "unavailable" || isStarting;
@@ -449,7 +442,8 @@ export const mountPanel = (
     list.update(
       items,
       phase !== "outdated",
-      !state.isOnline ? APP_TEXT.status.sending : state.limitedUntil ? APP_TEXT.sendingLater : null,
+      !state.isOnline || state.limitedUntil ? APP_TEXT.sendingLater : null,
+      holdPast,
     );
     typing.hidden = !state.businessTyping;
     later.hidden = !laterKey;
@@ -524,7 +518,8 @@ export const mountPanel = (
     const wasFollowing = isFollowing;
     const prevIndex = lastKey ? state.items.findIndex(({ key }) => key === lastKey) : -1;
 
-    scroller.update(state, () => drawConversation(state, status));
+    const holdPast = motion.hasOrigin();
+    scroller.update(state, () => drawConversation(state, status, holdPast));
     drawJump();
     newChatItem.hidden = state.phase === "welcome" && !state.items.length;
     soundItem.hidden = state.phase === "welcome";
@@ -557,7 +552,8 @@ export const mountPanel = (
         }
       }
     }
-    if (!motion.flying()) motion.pick(null);
+    if (motion.flying()) pendingDraw = true;
+    else motion.pick(null);
     if (state.phase === "welcome" || state.phase === "active") isFollowing = true;
     lastKey = state.items.at(-1)?.key ?? null;
 
@@ -592,6 +588,7 @@ export const mountPanel = (
     for (const part of [scroller, composer, notices, tools, uploads, actions, media, conversation]) part.destroy();
     announcer.clear();
   };
+  syncTheme();
   drawSound();
   strip.hidden = jump.hidden = true;
   draw();
@@ -602,7 +599,7 @@ export const mountPanel = (
 
   return {
     open(takeFocus, from) {
-      applyPalette(settings.colorScheme === "auto" ? websiteIsDark() : settings.colorScheme === "dark");
+      syncTheme();
       document.addEventListener("click", clicked);
       panel.hidden = false;
       isOpen = true;

@@ -508,6 +508,42 @@ it("the Visitor’s text waits for the remaining retry delay after a reload", as
   expect(world.api.count("POST /conversations")).toBe(1);
 });
 
+it("offline and rate-limited waiting texts both go out by themselves after a page reload", async () => {
+  const tab = world.tab();
+  tab.chat.open();
+  tab.chat.send("Hello");
+  await world.advance(1000);
+  expect(world.api.lead.messages).toHaveLength(1);
+
+  // Offline across reload: waits until online returns, then sends automatically
+  tab.goOffline();
+  tab.chat.send("Sent offline");
+  await world.advance(1000);
+  expect(tab.state.items.at(-1)).toMatchObject({ status: "sending", content: { text: "Sent offline" } });
+  tab.reload();
+  tab.chat.open();
+  await world.advance(5000);
+  expect(world.api.lead.messages).toHaveLength(1);
+  expect(tab.state.items.at(-1)).toMatchObject({ status: "sending", content: { text: "Sent offline" } });
+  tab.goOnline();
+  await world.advance(1000);
+  expect(world.api.lead.messages).toHaveLength(2);
+
+  // Rate-limited across reload: waits out the retry delay, then sends automatically
+  world.api.refuseNext("POST /messages", "MESSAGE_RATE_LIMITED");
+  tab.chat.send("One too many");
+  await world.advance(500);
+  expect(tab.state.limitedUntil).not.toBeNull();
+  const wait = tab.state.limitedUntil! - world.clock.time;
+  tab.reload();
+  tab.chat.open();
+  await world.advance(Math.max(wait - 1000, 500));
+  expect(world.api.lead.messages).toHaveLength(2);
+  await world.advance(2000);
+  expect(world.api.lead.messages).toHaveLength(3);
+  expect(tab.state.items.at(-1)).toMatchObject({ status: "sent", content: { text: "One too many" } });
+});
+
 it.each([-3600000, 3600000])("a clock adjustment of %i does not strand a waiting text", async (shift) => {
   const tab = world.tab();
   world.api.refuseNext("POST /conversations", "SERVICE_UNAVAILABLE_with_retry_after");

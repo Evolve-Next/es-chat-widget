@@ -12,6 +12,7 @@ import { ALL_FEATURES, sampleMedia } from "../../../src/webchat/dev/sample-media
 import type { WebChatSettings } from "../../../src/webchat/settings";
 import { World } from "../../webchat/world";
 
+const mounted: (() => void)[] = [];
 const setup = <C extends Conversation>(conversation: C, wire: unknown = wireFixtures.default, later = {}) => {
   const element = document.createElement("div");
   document.body.append(element);
@@ -37,6 +38,7 @@ const setup = <C extends Conversation>(conversation: C, wire: unknown = wireFixt
     media: sampleMedia(),
     features: ALL_FEATURES,
   });
+  mounted.push(() => panel.unmount?.());
   panel.open(true);
   const find = <T extends HTMLElement>(selector: string) => container.querySelector<T>(selector);
   const all = (selector: string) => [...container.querySelectorAll<HTMLElement>(selector)];
@@ -68,6 +70,7 @@ const show = async (state: Partial<ConversationState>, wire?: unknown) => {
 
 beforeEach(() => vi.spyOn(console, "warn").mockImplementation(() => {}));
 afterEach(() => {
+  for (const stop of mounted.splice(0)) stop();
   document.body.innerHTML = "";
   vi.restoreAllMocks();
 });
@@ -365,14 +368,14 @@ describe("messages", () => {
       limitedUntil: Date.now() + 12_000,
     });
     for (const status of all(".message.visitor .status")) {
-      expect(status.textContent).toBe("Waiting — sends on its own");
+      expect(status.textContent).toBe("Waiting. It goes out by itself.");
       expect(status.classList.contains("sr-only")).toBe(false);
       expect(status.classList.contains("pending")).toBe(true);
     }
     conversation.set({ limitedUntil: null, isOnline: false });
     await settle();
     for (const status of all(".message.visitor .status")) {
-      expect(status.textContent).toBe("Sending…");
+      expect(status.textContent).toBe("Waiting. It goes out by itself.");
       expect(status.classList.contains("sr-only")).toBe(false);
       expect(status.classList.contains("pending")).toBe(true);
     }

@@ -27,7 +27,7 @@ export const APP_TEXT = {
   // Messages
   you: "You",
   status: { sending: "Sending…", sent: "Sent", delivered: "Delivered", read: "Read", failed: "Not sent" },
-  sendingLater: "Waiting — sends on its own",
+  sendingLater: "Waiting. It goes out by itself.",
   retry: "Try again",
   edit: "Edit",
   sentNow: "Message sent",

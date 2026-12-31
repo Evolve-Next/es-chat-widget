@@ -117,17 +117,17 @@ test("every unsent visitor message says its true state: rate-limited, offline, a
   const { api } = network;
   const { field, sent } = await startChat(page, network);
 
-  // 1. Rate-limited: immediately states that it waits and sends on its own, then goes out automatically
+  // 1. Rate-limited: immediately states that it waits and goes out by itself, then goes out automatically
   api.refuseNext("POST /messages", "MESSAGE_RATE_LIMITED");
   await field.fill("One too many");
   await field.press("Enter");
   const limited = sent.last().locator(".status");
-  await expect(limited).toHaveText("Waiting — sends on its own");
+  await expect(limited).toHaveText("Waiting. It goes out by itself.");
   await expect(limited).not.toHaveClass(/sr-only/);
   await page.clock.runFor(13_000);
   await expect(sent.last().locator(".status")).toHaveText("Sent");
 
-  // 2. Offline: immediately shows Sending… on every unsent message, including earlier ones in .past
+  // 2. Offline: immediately uses the same waiting text on every unsent message, including earlier ones in .past
   await page.context().setOffline(true);
   await field.fill("Offline one");
   await field.press("Enter");
@@ -135,7 +135,7 @@ test("every unsent visitor message says its true state: rate-limited, offline, a
   await field.press("Enter");
   for (const row of [sent.nth(-2), sent.last()]) {
     const status = row.locator(".status");
-    await expect(status).toHaveText("Sending…");
+    await expect(status).toHaveText("Waiting. It goes out by itself.");
     await expect(status).not.toHaveClass(/sr-only/);
     await expect(status).toHaveCSS("clip-path", "none");
   }
@@ -181,3 +181,102 @@ test("a visitor file keeps its proportions and only the caption takes heading ty
   await expect(sent.last()).not.toHaveClass(/heading/);
   await expect(sent.last().locator(".caption")).toHaveCSS("font-size", "24px");
 });
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`reaction button and time never cover message text above (${scheme}, hover and picker open)`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { network } = await visit(page, {
+      html: { css: scheme === "dark" ? "body{background:#16181a;color:#fff}" : "" },
+    });
+    const { received, host } = await startChat(page, network);
+    network.api.say(network.api.lead, "Your oak lamp is ready for dispatch.");
+    await expect(received).toHaveCount(1);
+    const row = host.locator(".message.business");
+    await received.click();
+    const react = row.locator(".react");
+    await expect(react).toBeVisible();
+
+    const checkNoCover = async (label: string) => {
+      const m = await row.evaluate((item) => {
+        const bubble = item.querySelector<HTMLElement>(".bubble")!;
+        const extra = item.querySelector<HTMLElement>(".extra")!.getBoundingClientRect();
+        const time = item.querySelector<HTMLElement>(".extra time")!.getBoundingClientRect();
+        const btn = item.querySelector<HTMLElement>(".react")!;
+        const btnBg = getComputedStyle(btn).backgroundColor;
+        const face = getComputedStyle(btn, "::before");
+        const faceHeight = parseFloat(face.height);
+        const btnBox = btn.getBoundingClientRect();
+        const faceTop = btnBox.top + (btnBox.height - faceHeight) / 2;
+        return {
+          textBottom: bubble.getBoundingClientRect().bottom,
+          extraTop: extra.top,
+          timeTop: time.top,
+          faceTop,
+          btnBg,
+        };
+      });
+      expect(m.btnBg, `${label}: button background must stay transparent`).toBe("rgba(0, 0, 0, 0)");
+      expect(m.extraTop, `${label}: extra bar starts below message text`).toBeGreaterThanOrEqual(m.textBottom - 1);
+      expect(m.timeTop, `${label}: time starts below message text`).toBeGreaterThanOrEqual(m.textBottom - 1);
+      expect(m.faceTop, `${label}: smiley face starts below message text`).toBeGreaterThanOrEqual(m.textBottom - 1);
+    };
+
+    await react.hover();
+    await checkNoCover("hover");
+    await react.click();
+    await expect(host.locator(".emojis")).toBeVisible();
+    await checkNoCover("picker open");
+  });
+}
+
+test("closed on first screen keeps 24 px between welcome heading and closed line", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { network } = await visit(page);
+  network.api.business.isAvailable = false;
+  const { launcher, host } = chat(page);
+  await launcher.click();
+  await expect(host.locator(".unavailable")).toBeVisible();
+  const gap = await host.evaluate((el) => {
+    const root = el.shadowRoot!;
+    const welcome = root.querySelector<HTMLElement>(".welcome")!.getBoundingClientRect();
+    const closed = root.querySelector<HTMLElement>(".unavailable")!.getBoundingClientRect();
+    return closed.top - welcome.bottom;
+  });
+  expect(Math.round(gap)).toBe(24);
+});
+
+for (const [label, viewport] of [
+  ["desktop", { width: 1280, height: 800 }],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test(`failed message puts error on its own line and starts actions together below (${label})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize(viewport);
+    const { network } = await visit(page);
+    network.api.refuseNext("POST /conversations", "VERIFICATION_FAILED");
+    const { launcher, field, sent } = chat(page);
+    await launcher.click();
+    await field.fill("Hello");
+    await field.press("Enter");
+    await expect(sent.locator(".failure")).toBeVisible();
+    const layout = await sent.evaluate((row) => {
+      const textRect = (el: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect();
+      };
+      const failure = textRect(row.querySelector(".failure")!);
+      const actions = [...row.querySelectorAll(".meta .text-button")].map((el) => textRect(el));
+      return { failure, actions };
+    });
+    expect(layout.actions.length).toBeGreaterThanOrEqual(2);
+    for (const action of layout.actions) {
+      expect(action.top).toBeGreaterThan(layout.failure.bottom - 1);
+    }
+    expect(Math.abs(layout.actions[0]!.top - layout.actions[1]!.top)).toBeLessThanOrEqual(2);
+    expect(Math.abs(layout.actions[0]!.left - layout.failure.left)).toBeLessThanOrEqual(1.5);
+  });
+}

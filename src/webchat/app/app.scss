@@ -178,7 +178,6 @@ time,
 
   &:hover,
   &[aria-expanded="true"] {
-    background: var(--well);
     color: var(--ink);
   }
 
@@ -190,6 +189,11 @@ time,
     width: 22px;
     height: 22px;
   }
+}
+
+.icon-button:is(:hover, [aria-expanded="true"]),
+.react:is(:hover, [aria-expanded="true"])::before {
+  background-color: var(--well);
 }
 
 .menu-anchor {
@@ -293,8 +297,8 @@ time,
   flex-direction: column;
   align-items: stretch;
   min-height: 100%;
-  margin-inline: -8px;
-  padding: 0 8px 8px;
+  margin-inline: calc(var(--gutter) * -1);
+  padding: 0 var(--gutter) 8px;
   overflow-x: clip;
 
   > * {
@@ -426,6 +430,10 @@ time,
 .reaction {
   font-size: 14px;
   line-height: 22px;
+}
+
+.failure {
+  flex: 1 0 100%;
 }
 
 .failure,
@@ -611,6 +619,10 @@ code {
   p {
     margin: 0;
   }
+}
+
+.panel.fresh:has(.unavailable) .intro {
+  padding-bottom: 16px;
 }
 
 .panel:has(.unavailable) .retry {
@@ -908,6 +920,10 @@ code {
       outline: 2px solid Highlight;
       outline-offset: 1px;
     }
+  }
+
+  .field.words:focus {
+    border-color: Highlight;
   }
 
   .wait .stroke {

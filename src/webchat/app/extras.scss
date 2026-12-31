@@ -244,6 +244,8 @@
 }
 
 .play {
+  margin-inline-start: -16px;
+  padding-inline-end: 4px;
   color: var(--accent);
 }
 
@@ -421,6 +423,10 @@ a.option {
 // Reactions
 
 .react {
+  &:focus-visible {
+    outline-offset: -12px;
+  }
+
   // A face. Drawn like this, as a clip path would make a layer for each message
   &::before {
     content: "";
@@ -626,7 +632,6 @@ a.option {
 
 .refused li {
   display: grid;
-  padding-block: 8px;
   color: var(--wrong);
   font-size: 13px;
 }
@@ -643,8 +648,9 @@ a.option {
   border-bottom: 1px solid var(--rim);
 
   &:focus {
-    border-color: var(--accent);
-    outline: 1px solid var(--accent);
+    border-bottom: 2px solid var(--accent);
+    margin-bottom: -1px;
+    outline: none;
   }
 }
 

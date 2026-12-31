@@ -11,8 +11,9 @@ export const button = (className: string, text: string, onClick: () => void) => 
 };
 
 export const iconButton = (className: string, label: string, path: string, onClick: () => void) => {
-  const element = h("button", { className, attrs: { type: "button", "aria-label": label } }, [glyph(path)]);
-  element.addEventListener("click", onClick);
+  const element = button(className, "", onClick);
+  element.setAttribute("aria-label", label);
+  element.append(glyph(path));
   return element;
 };
 
@@ -57,9 +58,8 @@ export const trapTab = (root: HTMLElement, selector: string, event: KeyboardEven
   );
   const active = activeIn(root);
   const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
-  if (wrapRoot) {
-    if (active !== edge && (active !== root || !event.shiftKey)) return;
-  } else if (active !== edge && active !== null && root.contains(active)) return;
+  if (active !== edge && (wrapRoot ? active !== root || !event.shiftKey : active !== null && root.contains(active)))
+    return;
   event.preventDefault();
   (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
 };

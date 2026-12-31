@@ -370,3 +370,48 @@ test("forced colours: the chosen emoji still stands out", async ({ page, browser
       .evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(await colour('.emoji[aria-pressed="true"]')).not.toBe(await colour('.emoji[aria-pressed="false"]'));
 });
+
+test("sound play triangle aligns with the text edge while keeping its 44 px touch area", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { network } = await visit(page);
+  const { received, host } = await startChat(page, network);
+  network.api.say(network.api.lead, "All prices with tax");
+  network.api.say(network.api.lead, giveSound(network.api));
+  await expect(received).toHaveCount(2);
+
+  const metrics = await host.evaluate((el) => {
+    const root = el.shadowRoot!;
+    const textLeft = root.querySelector<HTMLElement>(".business .bubble")!.getBoundingClientRect().left;
+    const play = root.querySelector<HTMLElement>(".player .play")!;
+    const playBox = play.getBoundingClientRect();
+    const triangle = play.querySelector<SVGPathElement>("svg path")!.getBoundingClientRect();
+    return { textLeft, triangleLeft: triangle.left, width: playBox.width, height: playBox.height };
+  });
+  expect(Math.abs(metrics.triangleLeft - metrics.textLeft)).toBeLessThanOrEqual(2);
+  expect(metrics.width).toBeGreaterThanOrEqual(44);
+  expect(metrics.height).toBeGreaterThanOrEqual(44);
+});
+
+test("location fields use a bottom focus line and tray keeps equal spacing around Add more files", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { host } = await reach(page, STATES["a location to confirm"]!);
+  const placeField = host.locator(".location-sheet .field.words").first();
+  await placeField.focus();
+  await expect(placeField).toHaveCSS("outline-style", "none");
+  await expect(placeField).toHaveCSS("border-bottom-width", "2px");
+
+  await host.getByRole("button", { name: "Cancel" }).click();
+  await pick(chat(page), photo(), pdf("brief.pdf"), { ...pdf("page.html"), mimeType: "text/html" });
+  await expect(host.locator(".tray")).toBeVisible();
+  const gaps = await host.evaluate((el) => {
+    const root = el.shadowRoot!;
+    const scroll = root.querySelector<HTMLElement>(".tray .sheet-scroll")!.getBoundingClientRect();
+    const more = root.querySelector<HTMLElement>(".tray > .text-button")!;
+    const range = document.createRange();
+    range.selectNodeContents(more);
+    const text = range.getBoundingClientRect();
+    const actions = root.querySelector<HTMLElement>(".tray .actions")!.getBoundingClientRect();
+    return { above: text.top - scroll.bottom, below: actions.top - text.bottom };
+  });
+  expect(Math.abs(gaps.above - gaps.below)).toBeLessThanOrEqual(6);
+});

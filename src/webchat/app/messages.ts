@@ -9,7 +9,7 @@ export interface MessageList {
   /** The list itself. */
   element: HTMLElement;
   /** Makes the list show these. Without `canAct` a failed message only says so: nothing can be sent any more. Elements of messages that stay are kept, and so are focus and selection in them. */
-  update(items: ChatItem[], canAct: boolean, pendingText?: string | null): void;
+  update(items: ChatItem[], canAct: boolean, pendingText?: string | null, holdPast?: boolean): void;
   /** The element of a message that is shown. */
   find(key: string): HTMLElement | undefined;
   /** What a screen reader says when this message arrives. */
@@ -195,7 +195,7 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
       clearTimeout(midnight);
       for (const { shown } of rows.values()) shown?.pause?.();
     },
-    update(items, canAct, pending = null) {
+    update(items, canAct, pending = null, holdPast = false) {
       clearTimeout(midnight);
       const now = new Date();
       const changedDay = today !== now.toDateString();
@@ -258,7 +258,7 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
         } else {
           row.shown.update?.(item);
         }
-        const isPast = turnIndex > 0 && index < turnIndex;
+        const isPast = holdPast ? row.isPast : turnIndex > 0 && index < turnIndex;
         if (row.isPast !== isPast) {
           row.isPast = isPast;
           row.element.classList.toggle("past", isPast);
