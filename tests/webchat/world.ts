@@ -221,6 +221,8 @@ export class Tab {
   #leaveListeners = new Set<() => void>();
   #storageListeners = new Set<(key: string | null) => void>();
   #closers = new Set<() => void>();
+  /** Requests without an answer yet. */
+  #aborts = new Set<() => void>();
 
   constructor(world: World, options: TabOptions) {
     this.#world = world;
@@ -270,7 +272,8 @@ export class Tab {
 
   /** @param crashed the browser gave the page no chance to say goodbye */
   close(crashed = false): void {
-    if (!crashed) for (const listener of [...this.#leaveListeners]) listener();
+    if (!crashed) this.#leave();
+    this.#aborts.clear();
     for (const close of [...this.#closers]) close();
     this.#page++;
     this.#isSuspended = false;
@@ -280,8 +283,19 @@ export class Tab {
     this.#world.tabs = this.#world.tabs.filter((tab) => tab !== this);
   }
 
-  /** The browser freezes the page: nothing in it runs, until `resume`. */
-  suspend(): void {
+  #leave(): void {
+    for (const listener of [...this.#leaveListeners]) listener();
+    // Chromium ends the requests of a page that goes, and what waits for them still runs
+    for (const abort of this.#aborts) abort();
+  }
+
+  /**
+   * The browser freezes the page: nothing in it runs, until `resume`.
+   *
+   * @param isLeaving the Visitor goes to another page, and may come back to this one
+   */
+  suspend(isLeaving = false): void {
+    if (isLeaving) this.#leave();
     this.visible = false;
     this.#isSuspended = true;
   }
@@ -331,18 +345,20 @@ export class Tab {
     };
   }
 
+  /** Belong to the page that is loading now. Once it is gone, nothing it starts happens any more. */
   #ports(): Ports {
     const world = this.#world;
+    const page = this.#page;
     const { storage: mode = "works", origin = ORIGIN } = this.#options;
     const listen =
       <T>(listeners: Set<T>) =>
       (listener: T) => {
-        listeners.add(listener);
+        if (page === this.#page) listeners.add(listener);
         return () => void listeners.delete(listener);
       };
     let bytes = 0;
     return {
-      clock: { now: world.clock.now, after: (ms, run) => this.#later(ms, run) },
+      clock: { now: world.clock.now, after: (ms, run) => this.#later(ms, run, page) },
       random: world.random,
       randomBytes: (count) => {
         const next = seeded((this.#page + 1) * 7919 + this.#number * 104_729 + ++bytes * 31 + world.clock.time);
@@ -368,7 +384,7 @@ export class Tab {
             new Promise((resolve) =>
               world.lock(
                 name,
-                (run, ms) => void this.#later(ms, run),
+                (run, ms) => void this.#later(ms, run, page),
                 () => resolve(task()),
               ),
             )
@@ -380,8 +396,10 @@ export class Tab {
         firstContact: () => this.landing,
         current: () => this.current,
       },
-      fetch: (input, init) => this.#fetch(String(input), init ?? {}, origin),
-      openSocket: (secret, events) => this.#openSocket(secret, events, origin),
+      fetch: (input, init) =>
+        page === this.#page ? this.#fetch(String(input), init ?? {}, origin) : new Promise(() => {}),
+      openSocket: (secret, events) =>
+        page === this.#page ? this.#openSocket(secret, events, origin) : { send() {}, close() {} },
       challenge: (siteKey) => {
         this.challenges.push(siteKey);
         const solve =
@@ -414,6 +432,7 @@ export class Tab {
     };
     return new Promise((resolve, reject) => {
       const fail = () => reject(new TypeError("Failed to fetch"));
+      this.#aborts.add(fail);
       init.signal?.addEventListener("abort", fail);
       if (!this.online || !world.isUp) return void this.#later(1, fail);
       const fault = world.takeFault(route);

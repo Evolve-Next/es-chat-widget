@@ -62,8 +62,11 @@ const run = async (seed: number, isHostile = false) => {
 
   const watch = (tab: Tab) => {
     const number = tabs.indexOf(tab);
+    const { chat } = tab;
     let last = "";
     const check = (state: ConversationState) => {
+      // The last words of a page that is gone: nobody sees it any more
+      if (tab.chat !== chat) return;
       if (WEBCHAT_SEED) {
         const line = `  tab ${number}: ${state.phase} ${tab.texts.join(" | ")} ${state.ended ? JSON.stringify(state.ended) : ""}`;
         if (line !== last) log((last = line));

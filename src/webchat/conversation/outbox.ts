@@ -68,6 +68,8 @@ export class Outbox {
   private _conversation = FIRST;
   private _running = false;
   private _halted = false;
+  /** Between `release` and `resume`: this page touches no send, as the next one may have it by now. */
+  private _left = false;
   private _connection: Pause;
   private _retry: Pause;
   private _last = 0;
@@ -128,6 +130,7 @@ export class Outbox {
    * @param isBackOnline then the wait before a retry has lost its reason too. The time that the API asked for passes
    */
   resume(isBackOnline = false): void {
+    this._left = false;
     for (const send of this.sends) {
       if (send.failure && send.resumes && this._mayTake(send)) this._reopen(send);
     }
@@ -167,8 +170,12 @@ export class Outbox {
     return { drafts: drafts.flatMap(({ submission }) => textOf(submission)), missing };
   }
 
-  /** The page is going away: let the next page, or another tab, continue at once. */
+  /**
+   * The page is going away: let the next page, or another tab, continue at once. The browser ends our request now, and
+   * that must not start a wait of ours for the next attempt.
+   */
   release(): void {
+    this._left = true;
     for (const send of this.sends) {
       if (send.owner !== this._tab || send.accepted || !this._isStored(send)) continue;
       send.leaseUntil = 0;
@@ -272,9 +279,9 @@ export class Outbox {
     this._saved.add(send.id);
   }
 
-  /** Still to be sent. False after a halt, or when it was settled while we waited for something. */
+  /** Still to be sent, by this page. False after a halt, or when it was settled while we waited for something. */
   private _isOpen(send: Outgoing): boolean {
-    return !this._halted && !send.failure && !send.accepted && this.sends.includes(send);
+    return !this._left && !this._halted && !send.failure && !send.accepted && this.sends.includes(send);
   }
 
   /** Looks again when a tab has not come back to its send in time. One whose time is up waits in our own line already. */

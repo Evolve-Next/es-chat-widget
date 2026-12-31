@@ -11,14 +11,12 @@ export const readWebsite = (backgrounds: Uint8ClampedArray[], scheme: string, pr
 export const websiteIsDark = () => {
   const root = getComputedStyle(document.documentElement);
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
   const ctx = canvas.getContext("2d");
   const pixels = ctx
-    ? [getComputedStyle(document.body), root].map((style) => {
-        ctx.clearRect(0, 0, 1, 1);
+    ? [getComputedStyle(document.body), root].map((style, x) => {
         ctx.fillStyle = style.backgroundColor;
-        ctx.fillRect(0, 0, 1, 1);
-        return ctx.getImageData(0, 0, 1, 1).data;
+        ctx.fillRect(x, 0, 1, 1);
+        return ctx.getImageData(x, 0, 1, 1).data;
       })
     : [];
   return readWebsite(pixels, root.colorScheme || "", window.matchMedia("(prefers-color-scheme: dark)").matches);

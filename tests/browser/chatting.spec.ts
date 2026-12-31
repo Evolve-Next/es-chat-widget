@@ -104,6 +104,25 @@ test("each message type of the contract is readable, and the unknown one says wh
   expect(before).toBe(types.length + 1);
 });
 
+test("a reload in the middle of a send: the next page sends it at once", async ({ page }) => {
+  await visit(page);
+  const { launcher, field, send, sent } = chat(page);
+  await launcher.click();
+  await expect(field).toBeVisible();
+  let asked = 0;
+  await page.route(/\/webchat\/conversations$/, async (route) => {
+    // The first one never gets an answer
+    if (route.request().method() !== "POST" || ++asked > 1) await route.fallback();
+  });
+  await field.fill("Hello");
+  await send.click();
+  await expect.poll(() => asked).toBe(1);
+  await page.reload();
+  await launcher.click();
+  await expect(sent).toContainText("Sent", { timeout: 5000 });
+  await expect(sent).toHaveCount(1);
+});
+
 test("no empty band under the last message", async ({ page }) => {
   const { network } = await visit(page);
   const { host } = await startChat(page, network);

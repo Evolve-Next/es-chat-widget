@@ -44,6 +44,40 @@ describe("coming back", () => {
     expect(tab.texts).toEqual(["Hello", "Hi!"]);
   });
 
+  it("a reload in the middle of a send: the next page sends it at once, although the browser ended the request", async () => {
+    const before = await talking();
+    // On its way, and it never arrives
+    const { latency } = world;
+    world.latency = () => 200;
+    world.lose("request", "POST /messages");
+    before.chat.send("Is it in stock?");
+    await world.advance(100);
+    world.latency = latency;
+    before.close();
+    // The old page has its last words before the next one starts
+    await world.advance(0);
+    const tab = open();
+    await world.advance(1500);
+    expect(tab.texts).toEqual(["Hello", "Hi!", "Is it in stock?"]);
+    expect(world.api.leads[0]!.messages).toHaveLength(3);
+  });
+
+  it("another page and back again in the middle of a send: it goes out once", async () => {
+    const tab = await talking();
+    const { latency } = world;
+    world.latency = () => 200;
+    world.lose("request", "POST /messages");
+    tab.chat.send("Is it in stock?");
+    await world.advance(100);
+    world.latency = latency;
+    tab.suspend(true);
+    await world.advance(5000);
+    tab.resume();
+    await world.advance(1500);
+    expect(tab.texts).toEqual(["Hello", "Hi!", "Is it in stock?"]);
+    expect(world.api.leads[0]!.messages).toHaveLength(3);
+  });
+
   it("resumes after a reload, when the chat is opened", async () => {
     const tab = await talking();
     tab.reload();
