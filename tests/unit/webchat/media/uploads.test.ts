@@ -650,6 +650,76 @@ describe("limits", () => {
   });
 });
 
+describe("a file that the API no longer keeps, as no message took it within a day", () => {
+  const DAY = 24 * 60 * 60_000;
+  const ids = () => new Set(files().uploads.map(({ clientId }) => clientId));
+  const failed = () => me.tab.state.items.filter(({ failure }) => failure);
+
+  it("the message was on its way when the connection went: the file goes again, once, with a new ID", async () => {
+    await me.start();
+    world.lose("request", "POST /messages");
+    add("1.pdf");
+    while (me.uploads.length) await world.advance(1);
+    me.tab.goOffline();
+    expect(count("POST /messages")).toBe(0);
+    await world.advance(DAY + 60_000);
+    me.tab.goOnline();
+    await world.advance(30_000);
+    expect(received()).toEqual(["1.pdf"]);
+    expect(count("POST /messages")).toBe(2);
+    expect(ids().size).toBe(2);
+    expect(failed()).toEqual([]);
+    expect(me.uploads).toEqual([]);
+    expect(me.media.uploads.getState().unsent).toBe(0);
+    settled();
+  });
+
+  it("the check was not over when the connection went: the same", async () => {
+    await me.start();
+    add("1.pdf");
+    while (shown()[0] !== "1.pdf checking") await world.advance(1);
+    me.tab.goOffline();
+    await world.advance(DAY + 60_000);
+    me.tab.goOnline();
+    await world.advance(60_000);
+    // Whether the page had given up meanwhile or not
+    if (me.uploads.length) retry("1.pdf");
+    await world.advance(60_000);
+    expect(received()).toEqual(["1.pdf"]);
+    expect(ids().size).toBe(2);
+    expect(me.uploads).toEqual([]);
+    settled();
+  });
+
+  it("gone every time: no loop, and 'Try again' sends it with a new ID", async () => {
+    await me.start();
+    world.api.refuseNext("POST /messages", "FILE_NOT_FOUND", 100);
+    add("1.pdf");
+    await world.advance(600_000);
+    expect(count("POST /messages")).toBe(3);
+    expect(ids().size).toBe(3);
+    expect(failed()).toEqual([]);
+    expect(me.uploads).toMatchObject([{ name: "1.pdf", failure: "UPLOAD_EXPIRED", canRetry: true }]);
+    expect(uploadProblem("UPLOAD_EXPIRED")).toBe("The file was not sent. Please try again.");
+    settled();
+    world.api.refuseNothing();
+    retry("1.pdf");
+    await world.advance(30_000);
+    expect(received()).toEqual(["1.pdf"]);
+    expect(ids().size).toBe(4);
+    expect(me.uploads).toEqual([]);
+  });
+
+  it("the chat ends before it went again: it counts as not sent", async () => {
+    await me.start();
+    world.api.refuseNext("POST /messages", "FILE_NOT_FOUND");
+    add("1.pdf");
+    while (ids().size < 2) await world.advance(1);
+    me.tab.chat.reset();
+    expect(me.media.uploads.getState().unsent).toBe(1);
+  });
+});
+
 describe("the chat takes nothing now, and nobody says why", () => {
   it.each(["POST /uploads", "POST /uploads/:id/complete"])(
     "%s: every file stops, the chat knows, and nothing is tried again by itself",

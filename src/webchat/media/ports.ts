@@ -4,7 +4,7 @@ import type { Conversation, Ports } from "../conversation";
 /** The part of the conversation engine that files build on. */
 export type Chat = Pick<
   Conversation,
-  "getState" | "subscribe" | "send" | "checkAvailability" | "secret" | "reportFailure"
+  "getState" | "subscribe" | "send" | "discard" | "checkAvailability" | "secret" | "reportFailure"
 >;
 
 export interface PutRequest {

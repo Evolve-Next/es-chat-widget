@@ -32,6 +32,8 @@ interface StoredFile {
 }
 
 const GRANT_MS = 600_000;
+/** A file that no message takes goes after this time. */
+const KEPT_MS = 24 * 60 * 60_000;
 
 export class FakeFiles {
   uploads: FakeUpload[] = [];
@@ -113,6 +115,7 @@ export class FakeFiles {
   attach(lead: FakeLead, content: Json): Json | string {
     const upload = this.uploads.find((candidate) => candidate.mediaId === content.id && candidate.lead === lead);
     if (!lead.business.takesUploads) return "UPLOADS_DISABLED";
+    if (upload) this.#update(upload);
     if (upload?.state !== "ready" || upload.isAttached) return "FILE_NOT_FOUND";
     upload.isAttached = true;
     this.#files.set(upload.mediaId, { lead, type: upload.type, content: upload.content ?? upload.name });
@@ -214,10 +217,13 @@ export class FakeFiles {
 
   #update(upload: FakeUpload): void {
     if (upload.state === "pending" && this.#now() > upload.grantedAt + GRANT_MS) upload.state = "expired";
+    const isKept = this.#now() <= upload.completedAt + this.scanMs + KEPT_MS;
+    if (upload.state === "ready" && !upload.isAttached && !isKept) upload.state = "expired";
     if (upload.state !== "processing" || !this.scannerWorks) return;
     if (this.#now() < upload.completedAt + this.scanMs) return;
     const reason = this.verdicts.get(upload.name);
     upload.state = !reason ? "ready" : reason === "PROCESSING_FAILED" ? "failed" : "rejected";
     if (reason) upload.reason = reason;
+    else if (!isKept) upload.state = "expired";
   }
 }

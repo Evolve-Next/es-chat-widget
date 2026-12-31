@@ -117,7 +117,7 @@ export class UploadQueue {
   /** All that the API may still hold for a file without a message. */
   private _reservations = new Set<Reservation>();
   /** Messages with a file that the engine has not got accepted yet. */
-  private _sending = new Set<string>();
+  private _sending = new Map<string, Item>();
   /** Those of them that the API refused because Visitors can send no files any more. */
   private _turnedOff = new Set<string>();
 
@@ -224,9 +224,13 @@ export class UploadQueue {
   /** Something changed in the chat: a file that is ready may be able to go now. */
   handOver(): void {
     const { items } = this._chat.getState();
-    for (const key of this._sending) {
+    for (const [key, sent] of this._sending) {
       const item = items.find((item) => item.key === key && item.id === null);
       if (!item) this._sending.delete(key);
+      if (item?.failure === "FILE_NOT_FOUND") {
+        this._takeBack(key, sent);
+        continue;
+      }
       if (item?.failure !== "UPLOADS_DISABLED") this._turnedOff.delete(key);
       else if (!this._turnedOff.has(key)) {
         this._turnedOff.add(key);
@@ -245,7 +249,7 @@ export class UploadQueue {
         item.isHandedOver = false;
         continue;
       }
-      this._sending.add(key);
+      this._sending.set(key, item);
       if (item.reservation) this._reservations.delete(item.reservation);
       this.items = this.items.filter((other) => other !== item);
       item.work?.close();
@@ -296,13 +300,30 @@ export class UploadQueue {
       item.mediaId = outcome.mediaId;
       return this.handOver();
     }
-    if (outcome.renew && item.renewals < MAX_RENEWALS) {
-      item.renewals++;
-      this._stop(item);
-      this._wait(item);
-      return this._next();
-    }
-    this._fail(item, outcome);
+    if (!outcome.renew || !this._renew(item)) this._fail(item, outcome);
+  }
+
+  /** Starts from the beginning, with a new reservation. @returns false when that was done often enough */
+  private _renew(item: Item): boolean {
+    if (item.renewals >= MAX_RENEWALS) return false;
+    item.renewals++;
+    this._stop(item);
+    this._wait(item);
+    this._next();
+    return true;
+  }
+
+  /**
+   * The API keeps a file for a day until a message takes it. This message came later, such as after a night without a
+   * connection. The file is still here, so it goes again instead of the message.
+   */
+  private _takeBack(key: string, item: Item): void {
+    this._sending.delete(key);
+    item.isHandedOver = false;
+    item.mediaId = null;
+    this.items.push(item);
+    this._chat.discard(key);
+    if (!this._renew(item)) this._fail(item, { code: "UPLOAD_EXPIRED" });
   }
 
   private async _attempt(item: Item, work: Scope): Promise<Outcome> {
