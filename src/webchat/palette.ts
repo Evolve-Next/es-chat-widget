@@ -82,6 +82,7 @@ export const createPalette = (primary: string, isDark = false, visitor?: string 
   const button = paint(isDark ? readable([L, C, H], [ground], 3, 0.01) : brand, DEFAULT_LAUNCHER.primaryColor);
   const headingSource = parseHex(visitor);
   const scrim = toHex(tint(0.21, 0.04, 0.01));
+  const rim = readable(tint(isDark ? 0.5 : 0.7, 0.3, 0.04), [ground, raised], 3, step);
   const map = isDark ? "#233026" : "#dbe7dc";
 
   return {
@@ -92,7 +93,9 @@ export const createPalette = (primary: string, isDark = false, visitor?: string 
     well,
     line,
     /** Edge of interactive controls: 3 to 1 (WCAG 1.4.11). */
-    rim: readable(tint(isDark ? 0.5 : 0.7, 0.3, 0.04), [ground, raised], 3, step),
+    rim,
+    /** Edge of a button in the primary colour: only a white one needs it, on the white around it. */
+    edge: contrast(button.background, raised) < 1.2 ? rim : "transparent",
     ink: readable(tint(isDark ? 0.95 : 0.24, isDark ? 0.05 : 0.2, isDark ? 0.008 : 0.03), grounds, 4.5, step),
     quiet: readable(tint(isDark ? 0.7 : 0.53, 0.2, 0.025), grounds, 4.5, step),
     accent: readable([L, C, H], grounds, 4.5, step),

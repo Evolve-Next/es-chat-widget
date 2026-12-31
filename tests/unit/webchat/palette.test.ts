@@ -289,3 +289,13 @@ describe("createPalette", () => {
     expectReadable(createPalette("#0a8", false, "#f00", "#000"), false, "short hex");
   });
 });
+
+it("gives a button an edge only where its colour is lost on the white around it", () => {
+  for (const colour of ["#ffffff", "#fcfbf9", "#f8fafc"]) {
+    const { edge, rim, raised } = createPalette(colour);
+    expect(edge).toBe(rim);
+    expect(contrast(edge, raised)).toBeGreaterThanOrEqual(3);
+  }
+  for (const colour of ["#ffd54f", "#2563eb", "#000000"]) expect(createPalette(colour).edge).toBe("transparent");
+  expect(createPalette("#ffffff", true).edge).toBe("transparent");
+});

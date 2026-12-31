@@ -368,6 +368,68 @@ test("built app.js over real long-polling: multi-packet batch, emoji + 100 KB bo
   }
 });
 
+test("built app.js: a first answer over long-polling that cannot be read throws nothing on the page, and the next one connects", async ({
+  page,
+}) => {
+  const rig = await startLiveRig();
+  try {
+    const errors: Error[] = [];
+    page.on("pageerror", (error) => errors.push(error));
+    await blockWebSockets(page, 999);
+    let broken = 0;
+    await page.route("**/socket.io/**", (route) =>
+      broken++
+        ? route.fallback()
+        : route.fulfill({
+            headers: { "Access-Control-Allow-Origin": "*" },
+            contentType: "text/plain",
+            body: "0not-json",
+          }),
+    );
+    const parts = await openAndStart(page, rig.pageOrigin);
+    await expect.poll(() => rig.transports, { timeout: 15_000 }).toEqual(["polling"]);
+    rig.pushMessage("Connected after all");
+    await expect(parts.received.last()).toHaveText("Connected after all");
+    expect(errors).toEqual([]);
+  } finally {
+    await rig.stop();
+  }
+});
+
+test("built app.js connects to an API whose address is an IPv6 number", async ({ page }) => {
+  const rig = await startLiveRig();
+  try {
+    const tried: string[] = [];
+    await page.exposeFunction("tried", (url: string) => tried.push(url));
+    await page.addInitScript(() => {
+      class NoSocket {
+        constructor(url: string) {
+          (window as unknown as { tried(url: string): void }).tried(url);
+        }
+        close() {}
+      }
+      Object.assign(window, { WebSocket: NoSocket });
+    });
+    // Nothing listens there: the page's requests go to the real API, and its socket only says where it wants to go
+    const address = "http://[::1]:5999";
+    await page.route(`${rig.pageOrigin}/`, async (route) => {
+      const answer = await route.fetch();
+      await route.fulfill({ response: answer, body: (await answer.text()).replace(rig.apiOrigin, address) });
+    });
+    await page.route(
+      (url) => url.origin === address,
+      async (route) =>
+        route.fulfill({
+          response: await route.fetch({ url: route.request().url().replace(address, rig.apiOrigin) }),
+        }),
+    );
+    await openAndStart(page, `${rig.pageOrigin}/`);
+    await expect.poll(() => tried[0]).toContain("ws://[::1]:5999/socket.io/?");
+  } finally {
+    await rig.stop();
+  }
+});
+
 test("built app.js: fallback to long-polling, reconnect begins with WebSocket again, and refused session ends chat", async ({
   page,
 }) => {

@@ -47,12 +47,14 @@ const UNUSED = {
       _ask(options, done) {
         fetch(this.uri(), options)
           .then((answer) => (answer.ok ? answer.text() : Promise.reject(answer.status)))
-          .then(done, (reason) => this._stop.signal.aborted || this.onError("fetch error", reason));
+          .then(done)
+          // Also when the first packet cannot be read: it would throw on the page of the business, and nothing would connect
+          .catch((reason) => this._stop.signal.aborted || this.onError("fetch error", reason));
       }
     }`,
   "/engine.io-client/build/esm/contrib/parseuri.js": `export const parse = (text) => {
       const { protocol, hostname, port, pathname, search } = new URL(text);
-      return { protocol: protocol.slice(0, -1), host: hostname, port, path: pathname, query: search.slice(1) };
+      return { protocol: protocol.slice(0, -1), host: hostname.replace(/^\\[|]$/g, ""), port, path: pathname, query: search.slice(1) };
     };`,
   "/socket.io-client/build/esm/url.js": `import { parse } from "engine.io-client";
     export const url = (uri, path) => {
@@ -110,9 +112,11 @@ const hasSocket = (context) => [...context.getModuleIds()].some((id) => id.inclu
  */
 const OWN_NAMES = `
   addPictures brandName businessBubbleColor businessName businessTyping canChoose checkAvailability
-  confirmNewChat declineNewChat focusHome getState hasNewsBelow isAvailable isInSight isLoadingOlder
-  isMemoryOnly isMuted isResetIncomplete isVerifying limitedUntil loadOlder markViewed menuButton menuItems
-  onClosed onLost onSent onStuck onToggle privacyUrl setMuted toNews visitorBubbleColor whatsappUrl
+  confirmNewChat declineNewChat fileFailed fileUnavailable focusHome getState hasNewsBelow isAllowed
+  isAvailable isConfirmed isHandedOver isInSight isLoadingOlder isMemoryOnly isMuted isOnline isOpen isReady
+  isResetIncomplete isVerifying limitedUntil loadOlder markViewed menuButton menuItems onChange onClosed
+  onLost onSent onStuck onToggle privacyUrl setMuted stoppedBy toNews unavailableMessage visitorBubbleColor
+  welcomeMessage whatsappUrl
 `
   .trim()
   .split(/\s+/);
@@ -120,7 +124,12 @@ const OWN_NAMES = `
 const KEPT = [
   "contract/webchat/v1/openapi.json",
   "contract/webchat/v1/schemas.json",
+  "src/webchat/contract/features.ts",
+  "src/webchat/contract/files-api.ts",
+  "src/webchat/contract/live-socket.ts",
+  "src/webchat/contract/visitor-api.ts",
   "src/webchat/contract/visitor.ts",
+  "src/webchat/contract/wire-settings.ts",
   "src/webchat/conversation/store.ts",
   "src/webchat/app-interface.ts",
 ];
