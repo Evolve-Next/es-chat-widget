@@ -2,9 +2,9 @@ import { h } from "../../core/dom";
 
 /** Everything that changes its place together takes this duration and curve. */
 export const MOVE_MS = 340;
+const FADE_MS = 100;
 export const MOVE_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-const CLOSE_EASE = "cubic-bezier(0.5, 0, 0.2, 1)";
-const CLOSING = ".choice, h3, tr, .zone";
+const CLOSING = ".choice, .starter, h3, thead, td, .zone";
 const RISE: Keyframe[] = [{ opacity: 0, transform: "translateY(6px)" }, {}];
 
 /** Checked at the moment of each animation, never cached once. */
@@ -17,9 +17,10 @@ export const runAnimation = (
   duration = MOVE_MS,
   delay = 0,
   easing = MOVE_EASE,
+  fill: FillMode = "backwards",
 ): Animation | null => {
   if (reduced() || typeof element.animate !== "function") return null;
-  const anim = element.animate(frames, { duration, delay, easing, fill: "backwards" });
+  const anim = element.animate(frames, { duration, delay, easing, fill });
   anim.finished?.catch(() => {});
   return anim;
 };
@@ -41,9 +42,15 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
   let flyingKey: string | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let cameFrom: DOMRect | null = null;
+  let hasClosing = false;
+  let shade: HTMLElement | null = null;
+  const clearShade = () => {
+    shade?.remove();
+    shade = null;
+  };
 
-  const go = (el: Element, frames: Keyframe[], ms = MOVE_MS, delay = 0, easing = MOVE_EASE) => {
-    const anim = runAnimation(el, frames, ms, delay, easing);
+  const go = (el: Element, frames: Keyframe[], ms = MOVE_MS, delay = 0, easing = MOVE_EASE, fill?: FillMode) => {
+    const anim = runAnimation(el, frames, ms, delay, easing, fill);
     if (anim) anims.push(anim);
     return anim;
   };
@@ -51,11 +58,13 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
   const stop = (notify = false, allAnims = false) => {
     const wasFlying = flyingKey !== null;
     flyingKey = null;
+    hasClosing = false;
     clearTimeout(timer);
     timer = undefined;
     for (const anim of anims.splice(0)) anim.cancel();
     inner.style.paddingBottom = "";
     flight.replaceChildren();
+    clearShade();
     if (hiddenSaid) {
       hiddenSaid.style.opacity = "";
       hiddenSaid = null;
@@ -67,40 +76,34 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
     if (wasFlying && notify) onLand();
   };
 
-  const closeRows = (chosen: HTMLElement) => {
-    const choices = chosen.closest<HTMLElement>(".choices");
-    const target = chosen.closest<HTMLElement>(".choice, tr");
-    if (!choices || !target) return;
+  /** Fades unchosen choices/dates/starters in place before the chosen words fly across their area. */
+  const closeRows = (chosen: HTMLElement): boolean => {
+    const group = chosen.closest<HTMLElement>(".choices, .starters");
+    const target = chosen.closest<HTMLElement>(".choice, .starter, td");
+    if (!group || !target) return false;
     const v = box(view);
-    const c = box(choices);
+    const c = box(group);
     const top = Math.max(c.top, v.top);
     const bottom = Math.min(c.bottom, v.bottom);
-    if (bottom <= top) return;
+    if (bottom <= top) return false;
 
-    const rows = all(choices);
-    const targetTop = box(target).top;
-    const ways = rows.map((r) => targetTop - box(r).top);
-    const hit = rows.indexOf(chosen);
-    const copy = choices.cloneNode(true) as HTMLElement;
+    const originals = all(group);
+    const hit = originals.indexOf(target);
+    const copy = group.cloneNode(true) as HTMLElement;
     all(copy, "[id]").forEach((n) => n.removeAttribute("id"));
     copy.style.marginTop = `${c.top - top}px`;
     const layer = h("div", { className: "closing" }, [copy]);
     lay(layer, c.left, top, c.width, bottom - top);
 
     const copies = all(copy);
-    const hidden = hit >= 0 ? copies[hit] : all(copy, ".day")[all(choices, ".day").indexOf(chosen)];
-    if (hidden) hidden.style.visibility = "hidden";
-
-    let last: Animation | null = null;
-    copies.forEach((row, i) => {
-      if (i !== hit) {
-        row.style.opacity = "0";
-        last =
-          go(row, [{ opacity: 1 }, { opacity: 0, transform: `translateY(${ways[i]}px)` }], 240, 0, CLOSE_EASE) ?? last;
-      }
+    if (typeof copy.animate !== "function") {
+      layer.remove();
+      return false;
+    }
+    copies.forEach((item, i) => {
+      go(item, [{ opacity: 1 }, { opacity: 0 }], FADE_MS, 0, i === hit ? "steps(1,end)" : "ease-out", "both");
     });
-    if (last) (last as Animation).onfinish = () => layer.remove();
-    else layer.remove();
+    return copies.length > 0;
   };
 
   return {
@@ -118,11 +121,13 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
       const rect = box(source);
       if (!rect.width && !rect.height) return;
       cameFrom = rect;
-      if (close) closeRows(source);
+      if (close) hasClosing = closeRows(source);
     },
     fly(row: HTMLElement, key: string, shift: number) {
       const from = cameFrom;
+      const delay = hasClosing ? FADE_MS : 0;
       cameFrom = null;
+      hasClosing = false;
       const said = row.querySelector<HTMLElement>(".bubble");
       if (!said || !from || reduced()) return;
       const to = box(said);
@@ -146,13 +151,24 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
 
       if (Math.abs(shift) > 0.5) {
         if (shift < 0) inner.style.paddingBottom = `${8 - shift}px`;
-        go(inner, [{ transform: `translateY(${shift}px)` }, {}]);
+        go(inner, [{ transform: `translateY(${shift}px)` }, {}], MOVE_MS, delay);
       }
-      const way = go(holder, [{ transform: `translate(${x}px, ${y}px)` }, {}]);
+      if (delay) holder.style.opacity = "0";
+      const way = go(
+        holder,
+        [
+          { opacity: 1, transform: `translate(${x}px,${y}px)` },
+          { opacity: 1, transform: "none" },
+        ],
+        MOVE_MS,
+        delay,
+        MOVE_EASE,
+        delay ? "forwards" : "backwards",
+      );
       if (!way) return stop();
       const land = () => flyingKey && stop(true);
       way.onfinish = land;
-      timer = setTimeout(() => way.playState !== "paused" && way.playbackRate >= 1 && land(), MOVE_MS + 16);
+      timer = setTimeout(() => way.playState !== "paused" && way.playbackRate >= 1 && land(), delay + MOVE_MS + 16);
     },
     rise(row: HTMLElement) {
       const bubble = row.querySelector<HTMLElement>(".bubble");
@@ -174,6 +190,23 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
           .map((n) => `${Math.max(0, n)}px`)
           .join(" ");
         const r = isPhone ? "0" : isLeft ? "0 28px 0 0" : "28px 0 0 0";
+        if (!isPhone && p.width && p.height) {
+          shade = h("div", { className: "panel-shadow", attrs: { "aria-hidden": "true" } });
+          panel.before(shade);
+          const shadow = go(
+            shade,
+            [
+              {
+                opacity: 0.4,
+                transform: `translate(${from.left - p.left}px,${from.top - p.top}px) scale(${from.width / p.width},${from.height / p.height})`,
+              },
+              {},
+            ],
+            420,
+          );
+          if (shadow) shadow.onfinish = clearShade;
+          else clearShade();
+        }
         go(
           panel,
           [

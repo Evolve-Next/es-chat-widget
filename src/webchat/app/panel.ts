@@ -217,7 +217,7 @@ export const mountPanel = (
       sound.allow();
       // The next chat runs already, and the notice about the last one asks nothing
       if (phase !== "welcome" && ended && !ended.drafts.length) conversation.confirmNewChat();
-      motion.pick(from ?? composer.element.querySelector<HTMLElement>(".field"));
+      motion.pick(from ?? composer.element.querySelector<HTMLElement>(".field"), Boolean(from));
       // While the end of the last chat is not settled, the text joins the ones that the question is about
       const sent = conversation.send(text) !== null;
       if (!sent) motion.pick(null);
@@ -313,10 +313,9 @@ export const mountPanel = (
       settings.visitorBubbleColor,
       settings.businessBubbleColor,
     );
-    for (const { style } of [panel, viewer.element]) {
-      style.colorScheme = isDark ? "dark" : "light";
-      for (const [token, value] of Object.entries(palette)) style.setProperty(`--${token}`, value);
-    }
+    const scheme = isDark ? "dark" : "light";
+    panel.style.colorScheme = viewer.element.style.colorScheme = scheme;
+    for (const [token, value] of Object.entries(palette)) frame.container.style.setProperty(`--${token}`, value);
   };
 
   panel.addEventListener("click", tools.clicked);
@@ -447,12 +446,16 @@ export const mountPanel = (
       items.some(({ sender }) => sender === "visitor"),
     );
     panel.classList.toggle("fresh", !items.length);
-    starterGroup.hidden = phase !== "welcome" || !starters.length || status === "unavailable";
     const isStarting = items.some(({ status }) => status === "sending");
+    starterGroup.hidden = phase !== "welcome" || !starters.length || status === "unavailable" || isStarting;
     for (const button of starters) button.setAttribute("aria-disabled", String(isStarting));
     loading.hidden = phase !== "loading" || items.length > 0;
     drawOlder(state);
-    list.update(items, phase !== "outdated");
+    list.update(
+      items,
+      phase !== "outdated",
+      !state.isOnline ? APP_TEXT.status.sending : state.limitedUntil ? APP_TEXT.sendingLater : null,
+    );
     typing.hidden = !state.businessTyping;
     later.hidden = !laterKey;
     const hasNewUploads = uploads.update();

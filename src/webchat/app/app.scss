@@ -4,27 +4,14 @@
 // All colours come from palette.ts as CSS variables.
 // `content` twice: the second one, with what a screen reader says instead (nothing), is unknown to older browsers.
 
-.panel {
-  --gutter: 32px;
+.panel,
+.panel-shadow {
   position: fixed;
   top: 0;
   bottom: 0;
-  z-index: 1;
   width: min(460px, 100vw);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-bottom: 0;
   border-radius: 28px 0 0;
-  background: var(--ground);
-  color: var(--ink);
   box-shadow: 0 0 80px -8px var(--shade);
-  overscroll-behavior: contain;
-
-  &:focus {
-    outline: none;
-  }
 
   [data-side="right"] & {
     right: 0;
@@ -36,18 +23,28 @@
     border-left: 0;
     border-radius: 0 28px 0 0;
   }
+}
 
-  @media #{$phone} {
-    --gutter: 24px;
-    [data-side] & {
-      inset: var(--view-top, 0) 0 auto;
-      width: 100%;
-      height: var(--view-height, 100%);
-      border: 0;
-      border-radius: 0;
-      // Hides the page around the chat while the on-screen keyboard slides in and out
-      box-shadow: 0 0 0 100vmax var(--ground);
-    }
+.panel-shadow {
+  z-index: 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.panel {
+  --gutter: 32px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  background: var(--ground);
+  color: var(--ink);
+  overscroll-behavior: contain;
+
+  &:focus {
+    outline: none;
   }
 }
 
@@ -108,7 +105,7 @@ time,
   unicode-bidi: plaintext;
 }
 
-.past .status {
+.past .status:not(.pending) {
   position: absolute;
   clip-path: inset(50%);
 }
@@ -133,11 +130,6 @@ time,
   padding-inline: var(--gutter) 14px;
   // Dragging the header must not scroll the page behind
   touch-action: none;
-
-  @media #{$phone} {
-    padding-block: calc(8px + env(safe-area-inset-top, 0px)) 4px;
-    padding-inline: var(--gutter) 8px;
-  }
 }
 
 .logo {
@@ -420,7 +412,7 @@ time,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 12px;
+  gap: 4px 12px;
   max-width: 100%;
   padding: 0;
   color: var(--quiet);
@@ -711,16 +703,13 @@ code {
 // Composer
 
 .composer {
+  --pad: 20px;
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px 20px 0;
+  padding: 12px var(--pad) 0;
   touch-action: none;
-
-  @media #{$phone} {
-    padding-inline: 12px;
-  }
 }
 
 .composer-box {
@@ -744,8 +733,8 @@ code {
 }
 
 .hint {
-  margin: 0;
-  padding-inline: 6px;
+  margin: 0 0 6px;
+  padding-inline: calc(var(--gutter) - var(--pad));
   color: var(--quiet);
   font-size: 13px;
   line-height: 18px;
@@ -812,8 +801,34 @@ code {
   .privacy {
     margin-inline-start: auto;
   }
+}
 
-  @media #{$phone} {
+@media #{$phone} {
+  .panel {
+    --gutter: 24px;
+  }
+
+  [data-side] .panel {
+    inset: var(--view-top, 0) 0 auto;
+    width: 100%;
+    height: var(--view-height, 100%);
+    border: 0;
+    border-radius: 0;
+    // Hides the page around the chat while the on-screen keyboard slides in and out
+    box-shadow: 0 0 0 100vmax var(--ground);
+  }
+
+  .header {
+    padding-block: calc(8px + env(safe-area-inset-top, 0px)) 4px;
+    padding-inline: var(--gutter) 8px;
+  }
+
+  .composer {
+    --pad: 12px;
+  }
+
+  .foot,
+  .check {
     padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   }
 }

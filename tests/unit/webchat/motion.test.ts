@@ -201,11 +201,12 @@ describe("createMotion", () => {
       expect(heading.id).toBe("section-1");
       expect(first.style.visibility).toBe("");
       expect(second.style.visibility).toBe("");
-      // Copy on flight has no duplicate ids, hides the chosen row, and animates the others over 240 ms
+      // Copy on flight has no duplicate ids and fades other rows in place over 100 ms without moving them
       const closing = panel.querySelector(".flight .closing")!;
       expect(closing).not.toBeNull();
       expect(closing.querySelector("[id]")).toBeNull();
-      expect(stub.created.every((c) => c.options.duration === 240)).toBe(true);
+      expect(stub.created.every((c) => c.options.duration === 100)).toBe(true);
+      expect(stub.created.every((c) => c.frames.every((f) => f.transform === undefined))).toBe(true);
       motion.stop(false, true);
       expect(panel.querySelector(".flight .closing")).toBeNull();
     } finally {
@@ -250,7 +251,7 @@ describe("createMotion", () => {
       rightDay.getBoundingClientRect = () => rect(322, 300, 44, 44);
       motion.pick(rightDay);
       motion.fly(row, "ltr-day", 0);
-      expect(stub.created.at(-1)!.frames[0]!.transform).toBe("translate(162px, 216.5px)");
+      expect(stub.created.at(-1)!.frames[0]!.transform).toBe("translate(162px,216.5px)");
       motion.stop(false, true);
 
       // RTL: text is right-aligned (186..366), day button on the far left (24..68) -> clamped to min x = 24 - 186 = -162
@@ -260,7 +261,7 @@ describe("createMotion", () => {
       leftDay.getBoundingClientRect = () => rect(24, 300, 44, 44);
       motion.pick(leftDay);
       motion.fly(row, "rtl-day", 0);
-      expect(stub.created.at(-1)!.frames[0]!.transform).toBe("translate(-162px, 216.5px)");
+      expect(stub.created.at(-1)!.frames[0]!.transform).toBe("translate(-162px,216.5px)");
       motion.stop(false, true);
     } finally {
       stub.restore();

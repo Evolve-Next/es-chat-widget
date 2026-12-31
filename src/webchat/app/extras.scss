@@ -53,7 +53,6 @@
   align-items: center;
   gap: 8px;
   padding-block: 4px;
-  border-block: 1px solid var(--line);
 }
 
 .file-icon {
@@ -64,6 +63,7 @@
   place-items: center;
   overflow: hidden;
   border-radius: 8px;
+  background: var(--well);
   color: var(--accent);
 
   svg {
@@ -111,7 +111,7 @@
 }
 
 .bubble .file-problem {
-  margin: 4px 0 0;
+  margin: 8px 0 0;
   font-weight: 500;
 
   &:empty {
@@ -493,6 +493,10 @@ a.option {
   }
 }
 
+.upload .meta {
+  margin-top: 6px;
+}
+
 .meta .text-button {
   min-height: 44px;
   margin-block: -8px;
@@ -504,7 +508,7 @@ a.option {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding-inline: 6px;
+  padding-inline: calc(var(--gutter) - var(--pad));
   color: var(--wrong);
   font-size: 13px;
   font-weight: 500;
@@ -525,7 +529,7 @@ a.option {
 .sheet-problem {
   flex: none;
   margin: 0;
-  padding: 10px 20px 0;
+  padding: 10px var(--gutter) 0;
   color: var(--wrong);
   font-size: 13px;
   font-weight: 500;
@@ -536,7 +540,7 @@ a.option {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 20px 8px;
+  padding: 12px var(--gutter) 8px;
 
   > * {
     flex: none;
@@ -635,6 +639,7 @@ a.option {
 
 .field.words {
   width: 100%;
+  padding-inline: 0;
   border-bottom: 1px solid var(--rim);
 
   &:focus {
@@ -741,7 +746,7 @@ a.option {
 
 @media (max-width: 340px) {
   .composer {
-    padding-inline: 8px;
+    --pad: 8px;
   }
 
   .overlay-body {

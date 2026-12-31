@@ -356,16 +356,20 @@ test("polish details: closed screen, notice gap, WhatsApp button, upload bar, te
     });
   expect(welcomeGap).toBeGreaterThanOrEqual(20);
 
-  // 5, 6, 7. Business message spacing (~14 px), text button left edge, Turnstile wording
+  // 7. Turnstile wording
+  const verifyNet = newNetwork();
+  verifyNet.api.business.needsVerification = true;
+  await visit(page, { network: verifyNet });
+  await chat(page).launcher.click();
+  await chat(page).field.fill("Hello");
+  await chat(page).field.press("Enter");
+  await expect(chat(page).host.locator(".check")).toHaveText(/Checked by Cloudflare Turnstile\s*Privacy terms/);
+
+  // 4, 5, 6, 19, 20. Business spacing (~14 px), limit notice edge/gap, borderless files, tray alignment, 3 px bar
+  await page.evaluate(() => localStorage.clear());
   const chatNet = newNetwork();
-  chatNet.api.business.needsVerification = true;
   await visit(page, { network: chatNet });
-  const parts = chat(page);
-  await parts.launcher.click();
-  await parts.field.fill("Hello");
-  await parts.field.press("Enter");
-  await expect(parts.host.locator(".check")).toHaveText(/Checked by Cloudflare Turnstile\s*Privacy terms/);
-  await expect(parts.sent).toContainText("Sent");
+  const parts = await startChat(page, chatNet);
 
   chatNet.api.say(chatNet.api.lead, "First business line.");
   chatNet.api.say(chatNet.api.lead, "Second business line.");
@@ -377,21 +381,53 @@ test("polish details: closed screen, notice gap, WhatsApp button, upload bar, te
   expect(gap).toBeGreaterThanOrEqual(12);
   expect(gap).toBeLessThanOrEqual(16);
 
-  // 4 & 5. Upload progress bar (3 px flat, no border) and text button alignment
-  chatNet.storage = new Promise(() => {});
-  await parts.host.locator("input[type=file]").setInputFiles({
-    name: "doc.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4"),
-  });
-  const addMoreAlign = await parts.host.locator(".tray").evaluate((tray) => {
-    const fileLeft = tray.querySelector(".file")!.getBoundingClientRect().left;
-    const btn = tray.querySelector(".text-button")!;
+  chatNet.api.refuseNext("POST /messages", "MESSAGE_RATE_LIMITED");
+  await parts.field.fill("One too many");
+  await parts.field.press("Enter");
+  await expect(parts.host.locator(".hint").first()).toBeVisible();
+  const hintAlign = await parts.host.locator(".panel").evaluate((panel) => {
+    const convLeft = panel.querySelector(".message.visitor .bubble")!.getBoundingClientRect().left;
+    const hint = panel.querySelector(".hint")!;
+    const box = panel.querySelector(".composer-box")!;
     const range = document.createRange();
-    range.selectNodeContents(btn);
-    return range.getBoundingClientRect().left - fileLeft;
+    range.selectNodeContents(hint);
+    return {
+      leftDiff: Math.abs(range.getBoundingClientRect().left - convLeft),
+      gap: box.getBoundingClientRect().top - hint.getBoundingClientRect().bottom,
+    };
   });
-  expect(Math.abs(addMoreAlign)).toBeLessThanOrEqual(1);
+  expect(hintAlign.leftDiff).toBeLessThanOrEqual(1);
+  expect(hintAlign.gap).toBeGreaterThanOrEqual(10);
+
+  chatNet.storage = new Promise(() => {});
+  await parts.host.locator("input[type=file]").setInputFiles([
+    { name: "doc.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") },
+    { name: "bad.html", mimeType: "text/html", buffer: Buffer.from("<p>x</p>") },
+  ]);
+  const trayAlign = await parts.host.locator(".panel").evaluate((panel) => {
+    const convLeft = panel.querySelector(".message.visitor .bubble")!.getBoundingClientRect().left;
+    const file = panel.querySelector(".tray .file")!;
+    const fileStyle = getComputedStyle(file);
+    const caption = panel.querySelector(".tray .field.words")!;
+    const refused = panel.querySelector(".tray .refused li")!;
+    const addBtn = panel.querySelector(".tray .text-button")!;
+    const range = document.createRange();
+    range.selectNodeContents(addBtn);
+    return {
+      borderTop: fileStyle.borderTopWidth,
+      borderBottom: fileStyle.borderBottomWidth,
+      fileDiff: Math.abs(file.getBoundingClientRect().left - convLeft),
+      captionDiff: Math.abs(caption.getBoundingClientRect().left - convLeft),
+      refusedDiff: Math.abs(refused.getBoundingClientRect().left - convLeft),
+      addDiff: Math.abs(range.getBoundingClientRect().left - convLeft),
+    };
+  });
+  expect(trayAlign).toMatchObject({ borderTop: "0px", borderBottom: "0px" });
+  expect(trayAlign.fileDiff).toBeLessThanOrEqual(1);
+  expect(trayAlign.captionDiff).toBeLessThanOrEqual(1);
+  expect(trayAlign.refusedDiff).toBeLessThanOrEqual(1);
+  expect(trayAlign.addDiff).toBeLessThanOrEqual(1);
+
   await parts.host.getByRole("button", { name: "Send 1 file" }).click();
   const bar = parts.host.getByRole("progressbar");
   await expect(bar).toBeVisible();

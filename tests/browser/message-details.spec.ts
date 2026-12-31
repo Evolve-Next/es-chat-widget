@@ -91,7 +91,12 @@ test("only the latest visitor status shows and a quick send stays quiet", async 
   await page.clock.install();
   const { network } = await visit(page);
   const { field, sent } = await startChat(page, network);
-  await page.context().setOffline(true);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/webchat\/messages$/, async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.fallback();
+  });
   await field.fill("Another");
   await page.clock.pauseAt(new Date(Date.now() + 3000));
   await field.press("Enter");
@@ -100,8 +105,50 @@ test("only the latest visitor status shows and a quick send stays quiet", async 
   await expect(pending).toHaveClass(/sr-only/);
   await page.clock.runFor(1001);
   await expect(pending).not.toHaveClass(/sr-only/);
-  await expect(sent.first().locator(".status")).toHaveText("Sent");
+  expect(await sent.first().locator(".status").textContent()).toBe("Sent");
   await expect(sent.first().locator(".status")).toHaveCSS("clip-path", "inset(50%)");
+  release();
+  await expect(pending).toHaveText("Sent");
+});
+
+test("every unsent visitor message says its true state: rate-limited, offline, and failed", async ({ page }) => {
+  await page.clock.install();
+  const { network } = await visit(page);
+  const { api } = network;
+  const { field, sent } = await startChat(page, network);
+
+  // 1. Rate-limited: immediately states that it waits and sends on its own, then goes out automatically
+  api.refuseNext("POST /messages", "MESSAGE_RATE_LIMITED");
+  await field.fill("One too many");
+  await field.press("Enter");
+  const limited = sent.last().locator(".status");
+  await expect(limited).toHaveText("Waiting — sends on its own");
+  await expect(limited).not.toHaveClass(/sr-only/);
+  await page.clock.runFor(13_000);
+  await expect(sent.last().locator(".status")).toHaveText("Sent");
+
+  // 2. Offline: immediately shows Sending… on every unsent message, including earlier ones in .past
+  await page.context().setOffline(true);
+  await field.fill("Offline one");
+  await field.press("Enter");
+  await field.fill("Offline two");
+  await field.press("Enter");
+  for (const row of [sent.nth(-2), sent.last()]) {
+    const status = row.locator(".status");
+    await expect(status).toHaveText("Sending…");
+    await expect(status).not.toHaveClass(/sr-only/);
+    await expect(status).toHaveCSS("clip-path", "none");
+  }
+  await page.context().setOffline(false);
+  await expect(sent.last().locator(".status")).toHaveText("Sent", { timeout: 15_000 });
+
+  // 3. Refused for good vs retryable failure
+  api.refuseNext("POST /messages", "VALIDATION_FAILED");
+  await field.fill("Not accepted");
+  await field.press("Enter");
+  await expect(sent.last().locator(".failure")).toHaveText("This message was not accepted. Please change it.");
+  await expect(sent.last().getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect(sent.last().getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
 test("selection and interactive controls do not toggle message details", async ({ page }) => {
