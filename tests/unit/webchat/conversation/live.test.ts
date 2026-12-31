@@ -919,3 +919,39 @@ describe("a connection that breaks", () => {
     expect(tab.socketsOpened - opened).toBeLessThan(60);
   });
 });
+
+it("the Visitor sees a whole burst in order even when it overtakes the first page", async () => {
+  const tab = world.tab();
+  tab.chat.send("Hello");
+  await world.advance(500);
+  tab.reload();
+  tab.chat.open();
+  // GET /conversation has taken its checkpoint, GET /messages has not run yet.
+  await world.advance(15);
+  const replies = Array.from({ length: 31 }, (_, i) => "Reply " + i);
+  for (const text of replies) world.api.say(world.api.lead, text);
+  await world.advance(2000);
+  expect(world.api.violations).toEqual([]);
+  expect(tab.texts).toEqual(replies);
+});
+
+it("the Visitor sees the latest reaction when older messages arrive", async () => {
+  const tab = world.tab();
+  tab.chat.send("Oldest message");
+  await world.advance(500);
+  const lead = world.api.lead;
+  for (let i = 0; i < 30; i++) world.api.say(lead, String(i));
+  tab.reload();
+  tab.chat.open();
+  await world.advance(500);
+  expect(tab.state.hasOlder).toBe(true);
+  void tab.chat.loadOlder();
+  world.latency = () => 500;
+  await world.advance(11);
+  world.latency = () => 10;
+  world.api.react(lead, lead.messages[0]!.id, "👍");
+  await world.advance(1000);
+  expect(tab.texts[0]).toBe("Oldest message");
+  expect(world.api.violations).toEqual([]);
+  expect(tab.state.items[0]!.reactions.business).toBe("👍");
+});

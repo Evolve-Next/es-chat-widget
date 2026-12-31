@@ -29,6 +29,9 @@ export class Stream {
   /** How far the Visitor read here. The API follows once a socket is there to tell it. */
   viewed: string | null = null;
 
+  private _lastAtCheckpoint: string | null = null;
+  private _prefix: Map<string, Message> | null = null;
+  private _pendingChanges: ((message: Message) => Message)[] | null = null;
   private _unreadInAll = 0;
   private _newest = 0;
   private _early = new Map<number, Change>();
@@ -44,6 +47,7 @@ export class Stream {
     this.loaded = false;
     this.checkpoint = conversation.eventCursor;
     this.sequence = conversation.eventSequence;
+    this._lastAtCheckpoint = conversation.lastMessageId;
     this.receipts = { business: { ...conversation.receipts.business }, visitor: { ...conversation.receipts.visitor } };
     this._unreadInAll = conversation.unreadCount;
     this._dropEarly();
@@ -52,12 +56,29 @@ export class Stream {
   load({ messages, older }: HistoryAnswer): void {
     this.messages = messages;
     this.older = older;
+    // If the checkpoint fell off the page, the first creations belong BEFORE it. Wait for the
+    // overlap so even a burst spanning several event pages appears together, in sequence order.
+    this._prefix = older && this.indexOf(this._lastAtCheckpoint) < 0 ? new Map() : null;
     this.loaded = true;
+  }
+
+  get isLoadingOlder(): boolean {
+    return this._pendingChanges !== null;
+  }
+
+  set isLoadingOlder(active: boolean) {
+    this._pendingChanges = active ? [] : null;
   }
 
   addOlder({ messages, older }: HistoryAnswer): void {
     const known = new Set(this.messages.map((message) => message.id));
-    this.messages = [...messages.filter((message) => !known.has(message.id)), ...this.messages];
+    const fresh = messages
+      .filter((message) => !known.has(message.id))
+      .map((message) => {
+        this._prefix?.delete(message.id);
+        return this._pendingChanges?.reduce((current, change) => change(current), message) ?? message;
+      });
+    this.messages = [...fresh, ...this.messages];
     this.older = older;
   }
 
@@ -179,7 +200,11 @@ export class Stream {
     const { what } = change;
     switch (what.kind) {
       case "created":
-        if (this.indexOf(what.message.id) === -1) this.messages = [...this.messages, what.message];
+        if (this.indexOf(what.message.id) !== -1) {
+          if (this._prefix) this.messages = [...this._prefix.values(), ...this.messages];
+          this._prefix = null;
+        } else if (this._prefix) this._prefix.set(what.message.id, what.message);
+        else this.messages = [...this.messages, what.message];
         if (what.message.sender === "business") this._unreadInAll++;
         for (const id of what.closedPrompts) this._closePrompt(id, what.message);
         break;
@@ -211,6 +236,10 @@ export class Stream {
 
   /** Messages are never changed in place, so that a listener can compare by identity. */
   private _change(id: string, change: (message: Message) => Message): void {
-    this.messages = this.messages.map((message) => (message.id === id ? change(message) : message));
+    const apply = (message: Message) => (message.id === id ? change(message) : message);
+    this._pendingChanges?.push(apply);
+    const waiting = this._prefix?.get(id);
+    if (waiting) this._prefix!.set(id, change(waiting));
+    this.messages = this.messages.map(apply);
   }
 }

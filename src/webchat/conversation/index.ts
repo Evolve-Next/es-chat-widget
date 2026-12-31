@@ -163,7 +163,6 @@ interface Session {
   opened: Scope | null;
   /** Last answer of GET /unread, of this tab or another one. */
   unread: number;
-  isLoadingOlder: boolean;
   /** The API said here that the conversation exists. */
   isConfirmed: boolean;
 }
@@ -225,7 +224,6 @@ export const createConversation = (options: ConversationOptions): Conversation =
       live: null,
       opened: null,
       unread: 0,
-      isLoadingOlder: false,
       isConfirmed: false,
     };
   }
@@ -537,7 +535,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
         if (!isOpen) store.saveSeen(identity.id, { untold: stream.readUntold });
       });
     }
-    session.isLoadingOlder = false;
+    stream.isLoadingOlder = false;
     watch();
     pollUnread();
     changed();
@@ -757,7 +755,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       phase: phase(),
       items,
       hasOlder: stream.older !== null,
-      isLoadingOlder: session.isLoadingOlder,
+      isLoadingOlder: stream.isLoadingOlder,
       unreadCount: hasConversation ? (isOpen && stream.loaded ? stream.unread : session.unread) : 0,
       connection: live?.connection ?? null,
       isOnline: page.state().online,
@@ -911,14 +909,14 @@ export const createConversation = (options: ConversationOptions): Conversation =
     async loadOlder() {
       const { opened, stream, identity, live } = session;
       const cursor = stream.older;
-      if (!opened || !identity || !cursor || session.isLoadingOlder) return;
-      session.isLoadingOlder = true;
+      if (!opened || !identity || !cursor || stream.isLoadingOlder) return;
+      stream.isLoadingOlder = true;
       changed();
       const answer = await opened.settle(api.history(identity.secret, cursor));
-      session.isLoadingOlder = false;
       // The history may have been loaded anew in the meantime
       if (answer.ok && stream.older === cursor) stream.addOlder(answer.value);
-      else if (!answer.ok && answer.verdict === "cursor") live?.reload();
+      stream.isLoadingOlder = false;
+      if (!answer.ok && answer.verdict === "cursor") live?.reload();
       else if (!answer.ok && !["transient", "refused"].includes(answer.verdict)) return over(answer);
       applied([]);
     },
