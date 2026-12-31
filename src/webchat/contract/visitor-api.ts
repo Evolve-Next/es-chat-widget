@@ -30,6 +30,12 @@ export type Answer<T> = { ok: true; value: T } | Failure;
 /** One send, ready to go out. */
 export type OutgoingRequest = Submission & { client_message_id: string; context?: VisitorContext };
 
+export const outgoingRequest = (id: string, submission: Submission, context: VisitorContext): OutgoingRequest => ({
+  client_message_id: id,
+  ...submission,
+  context,
+});
+
 export interface VisitorApi {
   start(secret: string, request: OutgoingRequest, proof: string | null): Promise<Answer<AcceptedAnswer>>;
   send(secret: string, request: OutgoingRequest): Promise<Answer<AcceptedAnswer>>;

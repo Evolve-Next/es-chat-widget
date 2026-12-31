@@ -2,7 +2,8 @@
  * What a Visitor can do with a message besides reading it, without a screen: answer a prompt and react. The rules are
  * those of the message decision; the API has the last word, and the engine delivers.
  */
-import type { ChatItem, Conversation, ConversationState, Option, Question, ReplyKind } from "../conversation";
+import { answerPrompt, reactTo } from "../contract/visitor";
+import type { ChatItem, Conversation, ConversationState, Option, Question } from "../conversation";
 import { Observable } from "../media/observable";
 
 export type { Calendar, CalendarDay } from "./dates";
@@ -49,13 +50,6 @@ export interface Actions {
   subscribe(listener: () => void): () => void;
   destroy(): void;
 }
-
-const REPLY: Record<Question["kind"], ReplyKind> = {
-  button: "button_reply",
-  list: "list_reply",
-  date_picker: "date_reply",
-  csat: "csat_reply",
-};
 
 /** Characters of the contract's `Emoji`. */
 const EMOJI_LENGTH = 16;
@@ -161,8 +155,7 @@ export const createActions = (
     }
     if (failed) chat.discard(failed.key);
     refused.delete(promptId);
-    const type = REPLY[question.kind];
-    return chat.send({ type: "interactive", reply_to: promptId, interactive: { type, [type]: { id: optionId } } });
+    return chat.send(answerPrompt(question.kind, promptId, optionId));
   };
 
   const canReact = ({ id, sender }: ChatItem) => {
@@ -180,7 +173,7 @@ export const createActions = (
     const pending: PendingReaction = { key: "", emoji, next: null, before: item.reactions, was };
     reactions.set(messageId, pending);
     unreacted.delete(messageId);
-    const key = chat.send({ type: "reaction", reaction: { message_id: messageId, emoji } });
+    const key = chat.send(reactTo(messageId, emoji));
     if (key) pending.key = key;
     else reactions.delete(messageId);
     return key !== null;

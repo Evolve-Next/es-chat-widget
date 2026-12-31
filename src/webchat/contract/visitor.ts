@@ -36,6 +36,23 @@ export type Submission =
   | { type: "interactive"; reply_to: string; interactive: { type: ReplyKind; [reply: string]: unknown } }
   | { type: "reaction"; reaction: { message_id: string; emoji: string } };
 
+const REPLY: Record<Question["kind"], ReplyKind> = {
+  button: "button_reply",
+  list: "list_reply",
+  date_picker: "date_reply",
+  csat: "csat_reply",
+};
+
+export const answerPrompt = (kind: Question["kind"], promptId: string, optionId: string): Submission => {
+  const type = REPLY[kind];
+  return { type: "interactive", reply_to: promptId, interactive: { type, [type]: { id: optionId } } };
+};
+
+export const reactTo = (messageId: string, emoji: string): Submission => ({
+  type: "reaction",
+  reaction: { message_id: messageId, emoji },
+});
+
 export interface VisitorContext {
   page_url?: string;
   page_title?: string;

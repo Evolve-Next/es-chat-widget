@@ -1,5 +1,6 @@
 import type { AcceptedAnswer, Failure, Submission } from "../contract/visitor";
 import type { Answer, OutgoingRequest, VisitorApi } from "../contract/visitor-api";
+import { outgoingRequest } from "../contract/visitor-api";
 import { backoff, MAX_RETRIES } from "./backoff";
 import type { Capabilities } from "./message";
 import type { Ports } from "./ports";
@@ -354,7 +355,7 @@ export class Outbox {
         }
         send.isStart ||= !identity.accepted;
         this._save(send);
-        const request = { client_message_id: send.id, ...send.submission, context: send.context };
+        const request = outgoingRequest(send.id, send.submission, send.context);
         answer = await this._scope.settle(
           send.isStart ? this._api.start(identity.secret, request, proof) : this._api.send(identity.secret, request),
         );
