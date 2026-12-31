@@ -136,11 +136,12 @@ export const createPrompt = (first: ChatItem, content: PromptContent, options: P
     }
     notice.hidden = !problem;
     notice.textContent = problem ? TEXT_OF[problem] : "";
+    const isOver = isOpen && !canChoose;
+    // Before anything is said: nobody would hear it from a list that closes
+    if (isOver) sheet.close();
     if (problem && before && before.notice !== problem) say(TEXT_OF[problem]);
-    if (!isOpen || canChoose) return;
-    sheet.close();
     // Another tab was faster
-    if (state === "answered") say(APP_TEXT.answeredElsewhere(titleOf(selectedOptionId)));
+    if (isOver && state === "answered") say(APP_TEXT.answeredElsewhere(titleOf(selectedOptionId)));
   };
   draw();
 

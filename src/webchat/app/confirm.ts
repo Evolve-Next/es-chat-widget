@@ -14,6 +14,8 @@ export interface Confirm {
 
 /** Asks before a chat is given up. Covers the chat until there is an answer. */
 export const createConfirm = (options: {
+  /** Speaks up inside the question. */
+  region: HTMLElement;
   /** What the question covers. */
   behind: () => HTMLElement[];
   onConfirm(): void;
@@ -21,6 +23,7 @@ export const createConfirm = (options: {
 }): Confirm => {
   const set = (open: boolean) => {
     element.hidden = !open;
+    options.region.replaceChildren();
     for (const part of options.behind()) part.toggleAttribute("inert", open);
   };
   const cancel = button("button", APP_TEXT.cancel, () => {
@@ -48,6 +51,7 @@ export const createConfirm = (options: {
       h("h2", { attrs: { id: "confirm-title" }, text: APP_TEXT.resetTitle }),
       h("p", { attrs: { id: "confirm-text" }, text: APP_TEXT.resetText }),
       h("div", { className: "actions" }, [cancel, confirm]),
+      options.region,
     ],
   );
   const element = h("div", { className: "confirm" }, [box]);

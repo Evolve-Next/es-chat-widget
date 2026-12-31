@@ -177,8 +177,8 @@ export const chat = (page: Page | FrameLocator) => {
     badge: host.locator(".badge"),
     strip: host.locator(".strip"),
     jump: host.getByRole("button", { name: /new messages?$/ }),
-    /** Everything the chat has said by itself, for a screen reader. */
-    announcer: host.locator("[aria-live=polite]:not([role])"),
+    /** Everything the chat has said by itself, for a screen reader, with nothing in front of it. */
+    announcer: host.locator(".panel > [aria-live=polite]"),
   };
 };
 

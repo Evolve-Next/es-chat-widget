@@ -127,6 +127,7 @@ export const mountPanel = (
   /** A picture, on the whole screen. */
   const viewer = createOverlay({
     className: "viewer",
+    region: announcer.region(),
     behind: () => [panel],
     focusHome: () => focusHome(),
     onClosed: () => scroller.uncovered(),
@@ -134,6 +135,7 @@ export const mountPanel = (
   /** A list or a calendar, over the chat. */
   const sheet = createOverlay({
     className: "chooser",
+    region: announcer.region(),
     behind: () => behind(),
     focusHome: () => focusHome(),
     onClosed: () => scroller.uncovered(),
@@ -237,6 +239,7 @@ export const mountPanel = (
 
   const behind = () => present([header, strip, view, jump, tools.sheet, composer.element, attribution]);
   const confirm = createConfirm({
+    region: announcer.region(),
     behind,
     onConfirm() {
       // A text of the chat before this one, which is still asked about, was not meant
@@ -257,9 +260,20 @@ export const mountPanel = (
       className: "panel",
       attrs: { role: "dialog", "aria-labelledby": "name", "aria-describedby": "welcome", tabindex: "-1" },
     },
-    present([header, strip, view, jump, tools.sheet, composer.element, attribution, confirm.element, sheet.element]),
+    present([
+      header,
+      strip,
+      view,
+      jump,
+      tools.sheet,
+      composer.element,
+      attribution,
+      confirm.element,
+      sheet.element,
+      announcer.region(),
+    ]),
   );
-  panel.hidden = announcer.element.hidden = true;
+  panel.hidden = true;
 
   const primary = paint(settings.primaryColor, DEFAULT_SETTINGS.primaryColor);
   const bubble = paint(settings.businessBubbleColor, DEFAULT_SETTINGS.businessBubbleColor);
@@ -290,8 +304,8 @@ export const mountPanel = (
   for (const name of ["--primary", "--on-primary", "--accent"]) {
     viewer.element.style.setProperty(name, panel.style.getPropertyValue(name));
   }
-  // The announcer outside of both: the panel is inert while a picture covers it, and nobody hears what is in there
-  frame.container.append(panel, viewer.element, announcer.element);
+  // Beside the panel, which is inert while a picture covers it
+  frame.container.append(panel, viewer.element);
 
   // Full screen on a phone: the page behind is out of reach, for the eye, the keyboard and a screen reader alike
   const phone = window.matchMedia(PHONE_QUERY);
@@ -450,7 +464,7 @@ export const mountPanel = (
 
   return {
     open(takeFocus) {
-      panel.hidden = announcer.element.hidden = false;
+      panel.hidden = false;
       isOpen = true;
       showPicture();
       scroller.opened();
@@ -471,7 +485,8 @@ export const mountPanel = (
       list.pause();
       // Loading older messages ends here, and that is no failure
       firstBefore = null;
-      panel.hidden = announcer.element.hidden = true;
+      panel.hidden = true;
+      announcer.clear();
       conversation.minimise();
     },
     reattached: () => scroller.restore(),

@@ -176,8 +176,9 @@ src/webchat/
   `location-sheet.ts`. The draft stays in the field. `upload-list.ts` shows files on their way below the messages.
 - **In front of the chat** (`overlay.ts`): a list, a calendar or a picture. Escape closes that and not the chat, Tab stays
   inside, and focus goes back. Keys reach the panel only through `handleKey`: the loader keeps them from every listener.
-- **Speaking up**: only `announcer.ts` is a live region of the open chat. The message list is not one, or a screen reader
-  would read out the history. It is outside of the panel, which is `inert` while a picture covers it. `news.ts` says each new message once. While minimised the loader's status line says the count.
+- **Speaking up**: only `announcer.ts` has live regions in the open chat. The message list is not one, or a screen reader
+  would read out the history. Each dialog has its own (the panel, a picture, a list, the question before a new chat), as
+  nothing outside of a modal dialog may be heard, and only the one in front speaks. `news.ts` says each new message once. While minimised the loader's status line says the count.
 - **Loader and app of two releases** (`app-interface.ts`): what was added after the first release is optional on both sides.
   `tests/browser/versions.spec.ts` pairs each with the first one.
 - **Conversation engine**: `createConversation` (`conversation/index.ts`) gives a state to read, a subscription and what a

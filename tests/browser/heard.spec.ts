@@ -18,10 +18,14 @@ const answerAtOnce = ({ api }: Network, text: string) => {
 const listen = (page: Page) =>
   page.evaluate(() => {
     const heard: string[] = ((window as unknown as { heard: string[] }).heard = []);
-    const region = document.querySelector("es-webchat")!.shadowRoot!.querySelector("[aria-live=polite]:not([role])")!;
-    new MutationObserver((all) =>
+    const observer = new MutationObserver((all) =>
       all.forEach(({ addedNodes }) => addedNodes.forEach((node) => heard.push(node.textContent!))),
-    ).observe(region, { childList: true });
+    );
+    // One in each dialog
+    document
+      .querySelector("es-webchat")!
+      .shadowRoot!.querySelectorAll("[aria-live=polite]:not([role])")
+      .forEach((region) => observer.observe(region, { childList: true }));
   });
 const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard: string[] }).heard);
 

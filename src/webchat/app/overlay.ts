@@ -31,6 +31,8 @@ export interface Overlay {
  */
 export const createOverlay = (options: {
   className: string;
+  /** Speaks up inside it. */
+  region: HTMLElement;
   /** What it covers, out of reach as long as it is open. */
   behind: () => HTMLElement[];
   /** The opener is gone, or cannot have focus. */
@@ -47,7 +49,7 @@ export const createOverlay = (options: {
       className: "overlay-box",
       attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": `${options.className}-title` },
     },
-    [head, body],
+    [head, body, options.region],
   );
   const element = h("div", { className: options.className }, [box]);
   element.hidden = true;
@@ -56,6 +58,8 @@ export const createOverlay = (options: {
 
   const cover = (isOpen: boolean) => {
     element.hidden = !isOpen;
+    // Or it would be said again when this opens the next time
+    options.region.replaceChildren();
     for (const part of options.behind()) part.toggleAttribute("inert", isOpen);
   };
   const close = () => {
