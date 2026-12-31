@@ -97,6 +97,7 @@ time,
   unicode-bidi: plaintext;
 }
 
+.past .status,
 .sr-only {
   position: absolute;
   width: 1px;
@@ -372,10 +373,6 @@ time,
   &.visitor.heading.past .bubble {
     color: var(--quiet);
   }
-}
-
-.group:first-child > .message.visitor:first-child {
-  margin-top: 24px;
 }
 
 .intro.past .welcome {

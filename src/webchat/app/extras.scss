@@ -1,24 +1,47 @@
 // Files, voice notes, choices, dates, locations and reactions. Beside app.scss, with the same rules.
 @use "look" as *;
 
-.message.business {
-  flex-flow: row wrap;
+.message {
+  position: relative;
+}
+.person,
+.break,
+.extra {
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 20px;
+}
+.person {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.extra {
+  position: absolute;
+  bottom: calc(100% - 8px);
+  display: flex;
   align-items: center;
-  gap: 2px 4px;
+  z-index: 1;
+  background: var(--ground);
+  opacity: 0;
+  pointer-events: none;
 
-  .bubble {
-    flex: 1 0 100%;
-    min-width: 0;
+  .message:is(.pointed, .asked, :focus-within) & {
+    opacity: 1;
+    pointer-events: auto;
   }
-
-  .meta {
-    flex: 1 1 auto;
+  .visitor & {
+    bottom: auto;
+    top: 100%;
+    inset-inline-start: 0;
   }
-
-  .emoji-line {
-    flex: 1 0 100%;
-    order: 3;
-  }
+}
+.emoji-line {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 100%;
+  width: min(270px, calc(100vw - 48px));
 }
 
 // A file in a message or in the list of files to send

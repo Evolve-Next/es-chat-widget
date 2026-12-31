@@ -42,6 +42,10 @@ const LONG_HEADING = 90;
 interface Row {
   element: HTMLElement;
   body: HTMLElement;
+  author: HTMLElement;
+  extra: HTMLElement;
+  before?: ChatItem;
+  delay?: ReturnType<typeof setTimeout>;
   meta: HTMLElement;
   shown: Shown | null;
   /** On messages of the business. */
@@ -63,9 +67,6 @@ const sameMeta = (item: ChatItem, other: ChatItem) =>
   (["createdAt", "status", "failure", "canRetry"] as const).every((name) => item[name] === other[name]) &&
   item.reactions.business === other.reactions.business;
 
-const isReplyContent = ({ content }: ChatItem) =>
-  content.type === "reply" || (content.type === "outgoing" && content.submission.type === "interactive");
-
 const headingLength = ({ sender, content }: ChatItem, body: HTMLElement): number | null => {
   if (sender !== "visitor") return null;
   const text =
@@ -81,33 +82,32 @@ const headingLength = ({ sender, content }: ChatItem, body: HTMLElement): number
   return text === null ? null : [...text].length;
 };
 
-/** Only the time for today, else with the date: a chat can go on for weeks. */
-const when = (createdAt: string): HTMLElement | null => {
-  const date = new Date(createdAt);
-  if (Number.isNaN(date.getTime())) return null;
-  return h("time", { attrs: { datetime: createdAt }, text: momentText(date.getTime()) });
-};
-
 const textButton = (label: string, onClick: () => void) => button("text-button", label, onClick);
 
 export const createMessageList = (options: MessageListOptions): MessageList => {
   const element = h("div", { className: "messages" });
   const rows = new Map<string, Row>();
 
+  let today = "";
+  let midnight: ReturnType<typeof setTimeout>;
   const create = (item: ChatItem, canAct: boolean): Row => {
     // Who wrote it: seen by its typography, and heard
-    const author = item.sender === "visitor" ? APP_TEXT.you : options.businessName;
+    const author = h("bdi");
     const body = h("div", { className: "bubble", attrs: { dir: "auto", lang: "" } });
     const meta = h("div", { className: "meta" });
     const reaction = item.sender === "business" ? options.reactions.control() : null;
-    const row = h("div", { className: `message ${item.sender}` }, [
-      h("span", { className: "sr-only", text: `${author}: ` }),
-      body,
-      ...(reaction ? [reaction.button] : []),
-      meta,
-    ]);
+    const extra = h("div", { className: "extra" }, reaction ? [reaction.button] : []);
+    const row = h("div", { className: `message ${item.sender}` }, [author, body, extra, meta]);
     const marks = { mine: null, problem: null };
-    return { element: row, body, meta, shown: null, reaction, marks, item: null, canAct, isPast: false };
+    let hover: ReturnType<typeof setTimeout>;
+    row.onpointerenter = (event) => {
+      if (event.pointerType === "mouse") hover = setTimeout(() => row.classList.add("pointed"), 350);
+    };
+    row.onpointerleave = () => {
+      clearTimeout(hover);
+      row.classList.remove("pointed");
+    };
+    return { element: row, body, author, extra, meta, shown: null, reaction, marks, item: null, canAct, isPast: false };
   };
 
   const rowAfter = (row: Element | null) =>
@@ -158,13 +158,8 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
       }
     }
     if (status !== "failed") {
-      const time = when(item.createdAt);
-      if (time) nodes.push(time);
       if (status) {
-        nodes.push(
-          h("span", { attrs: { "aria-hidden": "true" }, text: "·" }),
-          h("span", { className: "status", text: APP_TEXT.status[status] }),
-        );
+        nodes.push(h("span", { className: "status", text: APP_TEXT.status[status] }));
       }
       if (problem) nodes.push(h("span", { className: "failure", text: problem }));
       return nodes;
@@ -187,13 +182,21 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
       return shown?.heard ?? body?.innerText ?? "";
     },
     pause() {
+      clearTimeout(midnight);
       for (const { shown } of rows.values()) shown?.pause?.();
     },
     update(items, canAct) {
+      clearTimeout(midnight);
+      const now = new Date();
+      const changedDay = today !== now.toDateString();
+      today = now.toDateString();
+      if (items.length)
+        midnight = setTimeout(() => this.update(items, canAct), now.setHours(24, 0, 0, 0) - Date.now() + 1);
       const shown = new Set(items.map(({ key }) => key));
       for (const [key, row] of rows) {
         if (shown.has(key)) continue;
         row.shown?.close?.();
+        clearTimeout(row.delay);
         take(row.element);
         rows.delete(key);
       }
@@ -205,7 +208,26 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
       for (const [index, item] of items.entries()) {
         let row = rows.get(item.key);
         if (!row) rows.set(item.key, (row = create(item, canAct)));
-        const { item: shownItem } = row;
+        const { item: shownItem, author, extra } = row;
+        const before = items[index - 1];
+        if (!shownItem || item.senderName !== shownItem.senderName || before?.senderName !== row.before?.senderName) {
+          author.textContent = item.senderName || (item.sender === "visitor" ? APP_TEXT.you : options.businessName);
+          author.className = item.senderName && item.senderName !== before?.senderName ? "person" : "sr-only";
+        }
+        if (changedDay || item.createdAt !== shownItem?.createdAt || before?.createdAt !== row.before?.createdAt) {
+          row.element.querySelector(".break")?.remove();
+          extra.querySelector("time")?.remove();
+          const date = new Date(item.createdAt);
+          if (Number.isFinite(+date)) {
+            const text = momentText(+date);
+            extra.prepend(h("time", { attrs: { datetime: item.createdAt }, text }));
+            const prior = before && new Date(before.createdAt);
+            if (date.toDateString() !== (prior?.toDateString() ?? today) || (prior && +date - +prior >= 3600000))
+              row.element.prepend(h("span", { className: "break", attrs: { "aria-hidden": "true" }, text }));
+          }
+        }
+        if (item.replyTo || shownItem?.replyTo) row.element.classList.toggle("reply", item.replyTo === before?.id);
+        row.before = before;
         if (!row.shown || !shownItem || !sameContent(item, shownItem)) {
           row.shown?.close?.();
           row.shown = options.render(item);
@@ -213,7 +235,6 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
           const length = headingLength(item, row.body);
           if (length !== null) {
             row.element.classList.add("heading");
-            row.element.classList.toggle("reply", isReplyContent(item));
             row.element.classList.toggle("long", length > LONG_HEADING);
           }
         } else {
@@ -230,6 +251,12 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
         if (marks.problem && !row.marks.problem) options.say(marks.problem);
         if (!shownItem || row.canAct !== canAct || hasNewMarks || !sameMeta(item, shownItem)) {
           row.meta.replaceChildren(...drawMeta(item, marks, canAct));
+          clearTimeout(row.delay);
+          if (item.status === "sending") {
+            const status = row.meta.querySelector(".status")!;
+            status.classList.add("sr-only");
+            row.delay = setTimeout(() => status.classList.remove("sr-only"), 1000);
+          }
         }
         row.marks = marks;
         row.item = item;
