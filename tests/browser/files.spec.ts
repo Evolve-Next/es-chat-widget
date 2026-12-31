@@ -141,11 +141,15 @@ test("sounds: play, pause, seek by keyboard, and never two at once", async ({ pa
 
 test("a sound starts where the Visitor put the slider before it was loaded", async ({ page }) => {
   const { api, received, finish } = await start(page);
-  api.say(api.lead, giveSound(api));
+  // So long that it neither ends nor gets there by itself while this waits
+  api.say(api.lead, {
+    type: "audio",
+    audio: give(api, "audio/wav", silence(60), { duration_seconds: 60, voice: false }),
+  });
   const slider = received.getByRole("slider", { name: "Position: Audio" });
-  await slider.fill("4");
+  await slider.fill("30");
   await received.getByRole("button", { name: "Play: Audio" }).click();
-  // Sooner than it would get there from the start. Both in one look, as the sound ends two seconds later
+  // Both in one look, as the sound goes on
   const times = () =>
     received.evaluate((bubble) =>
       [
@@ -153,7 +157,7 @@ test("a sound starts where the Visitor put the slider before it was loaded", asy
         bubble.querySelector(".seek")!.getAttribute("aria-valuetext"),
       ].join(),
     );
-  await expect.poll(times, { timeout: 2500, intervals: [50] }).toMatch(/^0:0([45]) \/ 0:06,0:0\1 of 0:06$/);
+  await expect.poll(times, { intervals: [50] }).toMatch(/^0:(3\d) \/ 1:00,0:\1 of 1:00$/);
   finish();
 });
 
