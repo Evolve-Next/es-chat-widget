@@ -10,6 +10,7 @@ import { createPalette } from "../palette";
 import type { WebChatSettings } from "../settings";
 import { APP_TEXT } from "../strings";
 import { createAnnouncer } from "./announcer";
+import { handleCalendarKey } from "./calendar-view";
 import { createComposer, isComposing } from "./composer";
 import { createConfirm } from "./confirm";
 import { createContent } from "./content";
@@ -138,16 +139,8 @@ export const mountPanel = (
     focusHome: () => focusHome(),
     onClosed: () => scroller.uncovered(),
   });
-  /** A list or a calendar, over the chat. */
-  const sheet = createOverlay({
-    className: "chooser",
-    region: announcer.region(),
-    behind: () => behind(),
-    focusHome: () => focusHome(),
-    onClosed: () => scroller.uncovered(),
-  });
   const list = createMessageList({
-    render: createContent({ files: media.files, actions, viewer, sheet, getState: conversation.getState, say }),
+    render: createContent({ files: media.files, actions, viewer, getState: conversation.getState, say }),
     reactions,
     say,
     remove: (key) => conversation.discard(key),
@@ -291,7 +284,6 @@ export const mountPanel = (
       foot,
       composer.check,
       confirm.element,
-      sheet.element,
       announcer.region(),
     ]),
   );
@@ -332,7 +324,7 @@ export const mountPanel = (
     list,
     room,
     conversation,
-    isInSight: () => isOpen && !confirm.isOpen && !sheet.isOpen && !viewer.isOpen,
+    isInSight: () => isOpen && !confirm.isOpen && !viewer.isOpen,
     onMove: () => drawJump(),
   });
   const drawJump = () => {
@@ -529,7 +521,7 @@ export const mountPanel = (
       isOpen = false;
       openAnim?.cancel();
       openAnim = null;
-      for (const part of [confirm, viewer, sheet, reactions, tools]) part.close();
+      for (const part of [confirm, viewer, reactions, tools]) part.close();
       list.pause();
       // Loading older messages ends here, and that is no failure
       firstBefore = null;
@@ -540,7 +532,8 @@ export const mountPanel = (
     reattached: () => scroller.restore(),
     unmount: () => destroy(),
     handleKey(event) {
-      if ([viewer, sheet, confirm, tools, reactions, composer].some((part) => part.handleKey(event))) return;
+      if ([viewer, confirm, tools, reactions, composer].some((part) => part.handleKey(event))) return;
+      if (handleCalendarKey(event)) return;
       if (event.key === "Escape" && !isComposing(event)) {
         event.preventDefault();
         frame.requestClose();

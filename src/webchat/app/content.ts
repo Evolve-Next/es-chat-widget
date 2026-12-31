@@ -28,8 +28,6 @@ export interface ContentOptions {
   actions: Pick<Actions, "choice" | "choose">;
   /** For a picture on the whole screen. */
   viewer: Overlay;
-  /** For a list or a calendar, over the chat. */
-  sheet: Overlay;
   getState(): Pick<ConversationState, "items">;
   say(text: string): void;
 }

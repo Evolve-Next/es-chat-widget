@@ -9,18 +9,21 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
 
 .message.business {
   flex-flow: row wrap;
-  align-items: flex-start;
-  gap: 2px 0;
+  align-items: center;
+  gap: 2px 4px;
 
   .bubble {
-    // Full column width beside the reaction button
-    flex: 1 1 0;
+    flex: 1 0 100%;
     min-width: 0;
   }
 
-  .meta,
+  .meta {
+    flex: 1 1 auto;
+  }
+
   .emoji-line {
     flex: 1 0 100%;
+    order: 3;
   }
 }
 
@@ -287,20 +290,68 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   margin-top: 6px;
 }
 
-// Choices
+// Choices in the text
 
-.options {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
+.choices {
+  width: 100%;
+  padding-top: 10px;
 
-  &.in-rows {
-    flex-flow: row wrap;
+  .section + .section {
+    margin-top: 8px;
+  }
+
+  h3 {
+    margin: 0;
+    padding: 14px 0 6px;
+    color: var(--quiet);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
   }
 }
 
-// Twice, to win over the links and lines of a bubble
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+
+  .choice-title {
+    color: var(--accent);
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 24px;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .choice-more {
+    color: var(--quiet);
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  &:hover .choice-title {
+    transform: translateX(6px);
+  }
+
+  [dir="rtl"] &:hover .choice-title {
+    transform: translateX(-6px);
+  }
+
+  @include focus-ring;
+}
+
+// Link button in a message
 .option.option {
   min-height: 44px;
   display: inline-flex;
@@ -319,31 +370,13 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   text-decoration: none;
   overflow-wrap: anywhere;
 
-  svg {
-    flex: none;
-    width: 18px;
-    height: 18px;
-  }
-
   @include focus-ring;
 
   &:focus-visible {
     outline-color: currentcolor;
   }
 
-  &[aria-disabled="true"] {
-    border-color: var(--line);
-    color: var(--quiet);
-    cursor: default;
-  }
-
-  &.chosen {
-    border-color: transparent;
-    background: var(--solid);
-    color: var(--on-solid);
-  }
-
-  &:not([aria-disabled="true"], .chosen):hover {
+  &:hover {
     box-shadow: inset 0 0 0 1px var(--accent);
   }
 }
@@ -366,6 +399,72 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
 .bubble .prompt-footer {
   font-size: 13px;
   color: var(--quiet);
+}
+
+// Inline calendar
+
+.calendar {
+  table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 2px 0;
+    text-align: center;
+  }
+
+  th {
+    height: 28px;
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 20px;
+  }
+
+  .day-off {
+    display: inline-block;
+    color: var(--quiet);
+    font-size: 15px;
+    line-height: 44px;
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, currentcolor 45%, transparent);
+  }
+}
+
+.day {
+  width: 44px;
+  max-width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 1.5px solid var(--rim);
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  &:hover {
+    border-color: transparent;
+    background: var(--solid);
+    color: var(--on-solid);
+  }
+
+  @include focus-ring;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.zone {
+  margin: 10px 0 2px;
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 18px;
 }
 
 // Reactions
@@ -637,17 +736,7 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   }
 }
 
-// In front of the chat: a list or a calendar over it, a picture over the whole page
-
-.chooser {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  align-items: end;
-  padding: 12px 6px 6px;
-  background: var(--ground);
-}
+// In front of the chat: a picture over the whole page
 
 .overlay-box {
   min-height: 0;
@@ -682,130 +771,6 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   padding: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-.section + .section {
-  margin-top: 8px;
-}
-
-.section h3 {
-  margin: 0;
-  padding: 8px 8px 4px;
-  color: var(--quiet);
-  font-size: 13px;
-}
-
-.row {
-  width: 100%;
-  min-height: 48px;
-  display: grid;
-  align-content: center;
-  padding: 8px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: inherit;
-  text-align: start;
-  overflow-wrap: anywhere;
-
-  &:hover {
-    background: var(--well);
-  }
-
-  @include focus-ring;
-
-  &:focus-visible {
-    outline-offset: -2px;
-  }
-
-  span + span {
-    color: var(--quiet);
-    font-size: 13px;
-  }
-}
-
-.row-title {
-  font-weight: 600;
-}
-
-.month-nav {
-  display: flex;
-  align-items: center;
-
-  .month {
-    flex: 1;
-    margin: 0;
-    font-weight: 600;
-    text-align: center;
-  }
-
-  .back svg {
-    transform: scaleX(-1);
-  }
-
-  // Still there, and still with its focus: what is hidden loses it, and Escape then reaches nobody
-  .icon-button[aria-disabled="true"] {
-    background: none;
-    cursor: default;
-
-    svg {
-      color: var(--line);
-    }
-  }
-
-  &.single .icon-button {
-    visibility: hidden;
-  }
-}
-
-.calendar table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-}
-
-.calendar th,
-.calendar td {
-  height: 44px;
-  padding: 0;
-  color: var(--quiet);
-  font-size: 13px;
-  font-weight: 400;
-  text-align: center;
-}
-
-.calendar th {
-  height: 28px;
-}
-
-.day {
-  width: 44px;
-  max-width: 100%;
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--accent);
-  border-radius: 10px;
-  background: var(--raised);
-  color: var(--accent);
-  font-size: 15px;
-  font-weight: 600;
-
-  &:hover {
-    background: var(--solid);
-    color: var(--on-solid);
-  }
-
-  @include focus-ring;
-
-  &:focus-visible {
-    outline-offset: -4px;
-  }
-}
-
-.zone {
-  margin: 8px 8px 4px;
-  color: var(--quiet);
-  font-size: 13px;
 }
 
 .viewer {
@@ -888,13 +853,20 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
   }
 }
 
+@media (max-width: 360px) {
+  .conversation {
+    padding-inline: 16px;
+  }
+
+  .calendar {
+    // 7 × 44 px = 308 px fits inside 320 px with 6 px on each side
+    margin-inline: -10px;
+  }
+}
+
 @media (max-width: 340px) {
   .composer {
     padding-inline: 8px;
-  }
-
-  .chooser {
-    padding-inline: 0;
   }
 
   .overlay-body {
@@ -915,16 +887,10 @@ $own-text: ".file-gone, .file-problem, .file-facts, .sheet-line, .sheet-problem,
     color: ButtonText;
   }
 
-  .option.option.chosen,
   .emoji[aria-pressed="true"] {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
-  }
-
-  .option.option[aria-disabled="true"]:not(.chosen) {
-    border-color: GrayText;
-    color: GrayText;
   }
 
   .progress::before {

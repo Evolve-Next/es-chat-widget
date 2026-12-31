@@ -1173,7 +1173,7 @@ it("the Visitor can type an answer when no offered date exists", async () => {
   dates[0]!.date = "2027-02-30";
   expect(problem("VisitorMessage", message)).toBeFalsy();
   const months = calendar({ kind: "date_picker", dates, timeZone });
-  expect(() => createCalendarView(months, vi.fn(), vi.fn())).not.toThrow();
+  expect(() => createCalendarView(months, timeZone, vi.fn())).not.toThrow();
   const question = received(ask({ kind: "date_picker", dates, timeZone }));
   const { button, find, container } = await mount(active([question]));
   expect(button("Choose a date")).toBeUndefined();
