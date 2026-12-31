@@ -159,8 +159,7 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
       download.hidden = true;
       viewer.open(
         {
-          title: APP_TEXT.image,
-          actions: [download],
+          action: download,
           body: [stage, problem, ...captionOf(media.caption)],
           onClose() {
             isViewing = false;

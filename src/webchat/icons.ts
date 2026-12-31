@@ -4,10 +4,6 @@ export const CHAT_PATH =
 export const DOWN_PATH = "M11 4h2v12.2l4.6-4.6L19 13l-7 7-7-7 1.4-1.4 4.6 4.6V4Z";
 export const CLOSE_PATH =
   "M6.7 5.3a1 1 0 0 0-1.4 1.4l5.3 5.3-5.3 5.3a1 1 0 1 0 1.4 1.4l5.3-5.3 5.3 5.3a1 1 0 0 0 1.4-1.4L13.4 12l5.3-5.3a1 1 0 0 0-1.4-1.4L12 10.6 6.7 5.3Z";
-export const MENU_PATH =
-  "M12 7.5a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5Zm0 6.25a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5ZM12 20a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5Z";
-export const SEND_PATH =
-  "M3.4 20.4 21.2 12.9a1 1 0 0 0 0-1.8L3.4 3.6a.8.8 0 0 0-1.1 1L4.7 11l8.3 1-8.3 1-2.4 6.4a.8.8 0 0 0 1.1 1Z";
 export const PLUS_PATH = "M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7V4Z";
 export const MIC_PATH =
   "M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4Zm-7-4h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.92V21h-2v-3.08A7 7 0 0 1 5 11Z";
@@ -19,5 +15,3 @@ export const FILE_PATH = "M5 2h9l5 5v15H5V2Zm8 1.5V8h4.5L13 3.5Z";
 export const PHOTO_PATH = "M3 4h18v16H3V4Zm2 13h14l-4.5-6-3.5 4.5-2.5-3L5 17Z";
 export const PIN_PATH =
   "M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z";
-export const CHECK_PATH = "M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6L20.5 8l-1.4-1.4-9.6 9.6Z";
-export const NEXT_PATH = "M9 5l7 7-7 7-1.4-1.4 5.6-5.6-5.6-5.6L9 5Z";

@@ -266,3 +266,46 @@ test("answer from another tab hides the choices and shows the answer once", asyn
   await expect(second.received.locator(".choice:visible")).toHaveCount(0);
   await expect(second.host.locator(".message").filter({ hasText: "Good" })).toHaveCount(1);
 });
+
+test("send button stays in solid colour while empty, focuses field without sending, buttons have no card, and '+' menu items use ink without icon indent", async ({
+  page,
+}) => {
+  const { network } = await visit(page);
+  const { api } = network;
+  const { launcher, field, send, close, menuButton, received, sent, host } = chat(page);
+  await launcher.click();
+  await close.focus();
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect(field).toBeFocused();
+  await expect(sent).toHaveCount(0);
+  expect(api.leads).toHaveLength(0);
+
+  await field.fill("Hi");
+  await send.click();
+  await expect(sent).toContainText("Sent");
+  api.say(api.lead, PROMPTS.buttons);
+  await expect(received.locator(".choice")).toHaveCount(3);
+
+  const groupStyle = await received.locator(".choices").evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { borderTopWidth: s.borderTopWidth, backgroundColor: s.backgroundColor };
+  });
+  expect(groupStyle.borderTopWidth).toBe("0px");
+  expect(groupStyle.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+
+  await menuButton.click();
+  const menuLook = await host.locator(".panel").evaluate((panel) => {
+    const ink = getComputedStyle(panel).color;
+    const items = [...panel.querySelectorAll<HTMLElement>("#menu .menu-item")];
+    return {
+      ink,
+      colors: items.map((item) => getComputedStyle(item).color),
+      icons: items.filter((item) => item.querySelector("svg")).length,
+      paddings: items.map((item) => getComputedStyle(item).paddingLeft),
+    };
+  });
+  expect(menuLook.icons).toBe(0);
+  expect(new Set(menuLook.colors)).toEqual(new Set([menuLook.ink]));
+  expect(new Set(menuLook.paddings)).toEqual(new Set(["14px"]));
+});

@@ -71,23 +71,12 @@ export const createPalette = (primary: string, isDark = false, visitor?: string 
   const step = isDark ? 0.01 : -0.01;
 
   const groundSource = parseHex(business);
-  const [gL, gC, gH] = groundSource ? toLch(groundSource) : [L, C, H];
-  const groundL = groundSource ? Math.max(gL, 0.96) : 0.992;
-  // In light mode the ground stays light (OKLCH L >= 0.955); in dark mode the business colour gives only its hue
-  const ground = toHex(
-    isDark
-      ? tint(0.2, 0.1, 0.014, gC, gH)
-      : groundSource
-        ? [groundL, Math.min(gL >= 0.96 ? gC : gC * 0.14, 0.014), gH]
-        : tint(0.992, 0.02, 0.004),
-  );
+  const [, gC, gH] = groundSource ? toLch(groundSource) : [L, C, H];
+  // Only the hue of the business colour counts: light ground stays nearly white, dark ground stays dark
+  const ground = toHex(tint(isDark ? 0.2 : 0.992, isDark ? 0.1 : 0.02, isDark ? 0.014 : 0.004, gC, gH));
   const raised = isDark ? toHex(tint(0.245, 0.12, 0.018, gC, gH)) : "#ffffff";
-  const well = toHex(
-    tint(isDark ? 0.29 : Math.min(groundL - 0.025, 0.958), isDark ? 0.16 : 0.07, isDark ? 0.026 : 0.012, gC, gH),
-  );
-  const line = toHex(
-    tint(isDark ? 0.37 : Math.min(groundL - 0.08, 0.895), isDark ? 0.16 : 0.1, isDark ? 0.026 : 0.018, gC, gH),
-  );
+  const well = toHex(tint(isDark ? 0.29 : 0.958, isDark ? 0.16 : 0.07, isDark ? 0.026 : 0.012, gC, gH));
+  const line = toHex(tint(isDark ? 0.37 : 0.895, isDark ? 0.16 : 0.1, isDark ? 0.026 : 0.018, gC, gH));
   const grounds = [ground, raised, well];
 
   const button = paint(isDark ? readable([L, C, H], [ground], 3, 0.01) : brand, DEFAULT_LAUNCHER.primaryColor);
@@ -113,7 +102,6 @@ export const createPalette = (primary: string, isDark = false, visitor?: string 
     "warn-line": isDark ? "#785712" : "#fcd34d",
     "warn-ink": isDark ? "#fde68a" : "#78350f",
     whatsapp: "#146c36",
-    "whatsapp-icon": isDark ? "#4ade80" : "#146c36",
     scrim,
     "on-scrim": "#ffffff",
     "scrim-line": readable(tint(0.45, 0.06, 0.015), [scrim], 3, 0.01),

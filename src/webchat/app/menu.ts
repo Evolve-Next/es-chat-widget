@@ -17,10 +17,6 @@ export interface Menu {
 /** The "+" menu beside the message field: opens a list of links and actions, by mouse or keyboard (ARIA menu button pattern). */
 export const createMenu = (items: HTMLElement[]): Menu => {
   const list = h("div", { className: "menu", attrs: { id: "menu", role: "menu", "aria-label": APP_TEXT.menu } }, items);
-  list.classList.toggle(
-    "with-icons",
-    items.some((item) => item.querySelector("svg")),
-  );
   const button = iconButton("icon-button", APP_TEXT.menu, PLUS_PATH, () => {
     set(list.hidden === true);
     if (!list.hidden) focusItem(0);

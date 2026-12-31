@@ -70,7 +70,7 @@ export const createPrompt = (first: ChatItem, content: PromptContent, options: P
   };
 
   const group = h("div", {
-    className: `choices ${question.kind}`,
+    className: "choices",
     attrs: { role: "group", "aria-label": groupLabel },
   });
   const notice = h("p", { className: "choice-notice", attrs: { lang: "en" } });

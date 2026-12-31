@@ -216,7 +216,7 @@ test("has the names, roles and description a screen reader needs", async ({ page
           - log "Messages"
         - button "Chat menu"
         - textbox "Message"
-        - button "Send message" [disabled]
+        - button "Send message"
         - paragraph:
           - text: Powered by EasySocial
           - link "Privacy Policy (opens in a new tab)"

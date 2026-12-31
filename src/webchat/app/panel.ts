@@ -57,9 +57,9 @@ export const mountPanel = (
   const { say } = announcer;
   // Business text is in the language of the page, as far as anyone knows; ours is English
   const business = { lang: document.documentElement.lang, dir: "auto" };
-  const whatsappLink = (className: string) =>
+  const whatsappLink = (className: string, withIcon = true) =>
     settings.whatsappUrl
-      ? newTabLink(className, APP_TEXT.whatsapp, settings.whatsappUrl, [glyph(WHATSAPP_PATH)])
+      ? newTabLink(className, APP_TEXT.whatsapp, settings.whatsappUrl, withIcon ? [glyph(WHATSAPP_PATH)] : [])
       : null;
   const present = (nodes: (HTMLElement | null)[]) => nodes.filter((node) => node !== null);
 
@@ -134,7 +134,7 @@ export const mountPanel = (
   /** A picture, on the whole screen. */
   const viewer = createOverlay({
     region: announcer.region(),
-    behind: () => [panel],
+    behind: () => panel,
     focusHome: () => focusHome(),
     onClosed: () => scroller.uncovered(),
   });
@@ -214,7 +214,7 @@ export const mountPanel = (
     media,
     features,
     geolocation,
-    menuItems: present([newChatItem, soundItem, whatsappLink("menu-item")]),
+    menuItems: present([newChatItem, soundItem, whatsappLink("menu-item", false)]),
     onChange() {
       composer.element.hidden = tools.isOpen;
       redraw();

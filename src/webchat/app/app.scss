@@ -93,8 +93,7 @@ time,
 .sheet-line,
 .sheet-problem,
 .choice-notice,
-.problem span,
-.unsent p {
+.problem span {
   unicode-bidi: plaintext;
 }
 
@@ -184,6 +183,7 @@ time,
 
 .menu-anchor {
   position: relative;
+  flex: none;
 }
 
 .menu {
@@ -197,6 +197,7 @@ time,
   border: 1px solid var(--line);
   border-radius: 18px;
   background: var(--raised);
+  color: var(--ink);
   box-shadow: 0 16px 40px -8px var(--shade);
 }
 
@@ -220,19 +221,6 @@ time,
 
   &:focus-visible {
     outline-offset: -2px;
-  }
-
-  // All labels start at the same place, with and without an icon
-  .with-icons > & {
-    padding-inline-start: 42px;
-  }
-
-  svg {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    margin-inline-start: -30px;
-    color: var(--whatsapp-icon);
   }
 }
 
@@ -743,12 +731,6 @@ code {
   background: var(--solid);
   color: var(--on-solid);
 
-  &:disabled {
-    background: var(--well);
-    color: var(--quiet);
-    cursor: default;
-  }
-
   svg {
     width: 22px;
     height: 22px;
@@ -859,7 +841,7 @@ code {
 
   .menu-item:focus,
   .button.primary,
-  .send:not(:disabled),
+  .send,
   .emoji[aria-pressed="true"] {
     forced-color-adjust: none;
     background: Highlight;

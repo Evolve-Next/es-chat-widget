@@ -69,7 +69,6 @@ export const createComposer = ({ send, typing, say, onCheck, above, before }: Co
   const extra = () => [...field.value.trim()].length - TEXT_LIMIT;
 
   const draw = () => {
-    button.disabled = !field.value.trim();
     field.style.height = "auto";
     field.style.height = `${Math.min(field.scrollHeight, MAX_HEIGHT)}px`;
     // Never more characters than UTF-16 units, so most texts need no counting
@@ -85,9 +84,9 @@ export const createComposer = ({ send, typing, say, onCheck, above, before }: Co
   };
 
   const submit = () => {
+    field.focus();
     const text = field.value.trim();
     if (!text) return;
-    field.focus();
     const over = extra();
     if (over > 0) return say(APP_TEXT.tooLong(over));
     if (!send(text)) return;

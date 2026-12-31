@@ -218,9 +218,9 @@ const SAMPLES = [
 
 const expectReadable = (palette: Palette, isDark: boolean, label: string) => {
   const grounds = [palette.ground, palette.raised, palette.well];
-  // Light mode ground stays light (OKLCH L >= 0.955); dark mode stays dark
+  // Light mode ground stays nearly white (OKLCH L >= 0.985); dark mode stays dark
   if (isDark) expect(toLch(palette.ground)[0], `${label} ground lightness`).toBeLessThanOrEqual(0.25);
-  else expect(toLch(palette.ground)[0], `${label} ground lightness`).toBeGreaterThanOrEqual(0.955);
+  else expect(toLch(palette.ground)[0], `${label} ground lightness`).toBeGreaterThanOrEqual(0.985);
 
   // Text: at least 4.5 to 1
   expect(contrast(palette.solid, palette["on-solid"]), `${label} on-solid`).toBeGreaterThanOrEqual(4.5);
@@ -240,9 +240,6 @@ const expectReadable = (palette: Palette, isDark: boolean, label: string) => {
     expect(contrast(palette.solid, palette.ground), `${label} solid on dark ground`).toBeGreaterThanOrEqual(3);
   for (const surface of [palette.ground, palette.raised]) {
     expect(contrast(palette.rim, surface), `${label} rim on ${surface}`).toBeGreaterThanOrEqual(3);
-    expect(contrast(palette["whatsapp-icon"], surface), `${label} whatsapp icon on ${surface}`).toBeGreaterThanOrEqual(
-      3,
-    );
   }
   expect(contrast(palette.wrong, palette.map), `${label} map pin`).toBeGreaterThanOrEqual(3);
   expect(contrast(palette["scrim-line"], palette.scrim), `${label} scrim-line`).toBeGreaterThanOrEqual(3);
@@ -274,11 +271,13 @@ describe("createPalette", () => {
     });
   }
 
-  it("derives the ground from primary when business colour is null, and tints it when set", () => {
+  it("derives the ground from primary when business colour is null, and keeps only the hue when set", () => {
     const derived = createPalette("#2563eb", false, null, null);
     const warm = createPalette("#2563eb", false, null, "#f59a05");
+    const grey = createPalette("#2563eb", false, null, "#757575");
     expect(derived.ground).not.toBe(warm.ground);
-    expect(toLch(warm.ground)[0]).toBeGreaterThanOrEqual(0.955);
+    expect(toLch(warm.ground)[0]).toBeGreaterThanOrEqual(0.985);
+    expect(toLch(grey.ground)[0]).toBeGreaterThanOrEqual(0.985);
   });
 
   it("uses visitor colour for headings and falls back cleanly on invalid inputs", () => {

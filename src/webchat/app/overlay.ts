@@ -4,9 +4,8 @@ import { APP_TEXT } from "../strings";
 import { activeIn, iconButton, trapTab } from "./ui";
 
 export interface OverlayContent {
-  title: string;
   /** Next to the button that closes it. */
-  actions?: HTMLElement[];
+  action: HTMLElement;
   body: Node[];
   onClose?: () => void;
 }
@@ -22,19 +21,19 @@ export interface Overlay {
 }
 
 /**
- * Something in front of the chat that is dealt with first: a picture, a list or a calendar. Escape closes it and not the
- * chat, Tab stays inside, and focus goes back to where it came from.
+ * Full-screen photo viewer in front of the chat. Escape closes it and not the chat, Tab stays inside, and focus goes
+ * back to where it came from.
  */
 export const createOverlay = (options: {
   /** Speaks up inside it. */
   region: HTMLElement;
   /** What it covers, out of reach as long as it is open. */
-  behind: () => HTMLElement[];
+  behind: () => HTMLElement;
   /** The opener is gone, or cannot have focus. */
   focusHome: () => void;
   onClosed: () => void;
 }): Overlay => {
-  const title = h("h2", { attrs: { id: "viewer-title", dir: "auto" } });
+  const title = h("h2", { attrs: { id: "viewer-title" }, text: APP_TEXT.image });
   const closer = iconButton("icon-button", APP_TEXT.closeOverlay, CLOSE_PATH, () => close());
   const head = h("div", { className: "overlay-head" });
   const body = h("div", { className: "overlay-body" });
@@ -49,13 +48,13 @@ export const createOverlay = (options: {
   const element = h("div", { className: "viewer" }, [box]);
   element.hidden = true;
   let opener: HTMLElement | null = null;
-  let shown: OverlayContent | null = null;
+  let onClose: (() => void) | undefined;
 
   const cover = (isOpen: boolean) => {
     element.hidden = !isOpen;
     // Or it would be said again when this opens the next time
     options.region.replaceChildren();
-    for (const part of options.behind()) part.toggleAttribute("inert", isOpen);
+    options.behind().toggleAttribute("inert", isOpen);
   };
   const close = () => {
     if (element.hidden) return;
@@ -64,9 +63,9 @@ export const createOverlay = (options: {
     cover(false);
     body.replaceChildren();
     head.replaceChildren();
-    const { onClose } = shown ?? {};
-    shown = null;
-    onClose?.();
+    const after = onClose;
+    onClose = undefined;
+    after?.();
     options.onClosed();
     if (!hadFocus) return;
     opener?.focus({ preventScroll: true });
@@ -81,9 +80,8 @@ export const createOverlay = (options: {
     open(content, from) {
       close();
       opener = from;
-      shown = content;
-      title.textContent = content.title;
-      head.replaceChildren(title, ...(content.actions ?? []), closer);
+      onClose = content.onClose;
+      head.replaceChildren(title, content.action, closer);
       body.replaceChildren(...content.body);
       cover(true);
       closer.focus();
