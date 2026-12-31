@@ -279,8 +279,9 @@ time,
   overflow: hidden auto;
   overscroll-behavior: contain;
   // scroller.ts does it, the same in every browser
+  --fade: 28px;
   overflow-anchor: none;
-  scroll-padding-block: var(--fade, 28px) 8px;
+  scroll-padding-block: var(--fade) 8px;
 
   &:focus-visible {
     outline-offset: -4px;
@@ -302,7 +303,7 @@ time,
 }
 
 .panel:not(.fresh) .conversation {
-  mask-image: linear-gradient(transparent, #000 var(--fade, 28px));
+  mask-image: linear-gradient(transparent, #000 var(--fade));
 }
 
 .flight {

@@ -180,7 +180,8 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
       ]) {
         if (part) runAnimation(part, RISE, 260);
       }
-      if (choices) all(choices).forEach((piece, i) => runAnimation(piece, RISE, 260, (i + 1) * 40));
+      if (choices)
+        all(choices, ".choice, h3, tr, .zone").forEach((piece, i) => runAnimation(piece, RISE, 260, (i + 1) * 40));
     },
     open(from: DOMRect | undefined, isPhone: boolean, isLeft: boolean, faders: HTMLElement[], sliders: HTMLElement[]) {
       stop();

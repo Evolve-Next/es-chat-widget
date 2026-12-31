@@ -216,7 +216,6 @@ test("choosing from a scrolled 10-row list closes other rows and headings on a c
   const view = host.locator(".conversation");
   const seventh = received.getByRole("button", { name: /Support 2/ });
   await seventh.scrollIntoViewIfNeeded();
-  const viewBox = (await view.boundingBox())!;
 
   await ctrl.clearLog();
   await ctrl.pauseNew(true);
@@ -226,6 +225,7 @@ test("choosing from a scrolled 10-row list closes other rows and headings on a c
   await expect(received.locator(".choice")).toHaveCount(0);
   const closing = host.locator(".flight .closing");
   await expect(closing).toBeVisible();
+  const viewBox = (await view.boundingBox())!;
   const closingBox = (await closing.boundingBox())!;
   expect(closingBox.y).toBeGreaterThanOrEqual(viewBox.y - 1);
   expect(closingBox.y + closingBox.height).toBeLessThanOrEqual(viewBox.y + viewBox.height + 1);

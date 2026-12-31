@@ -519,7 +519,6 @@ export const mountPanel = (
     }
 
     const focus = activeElement();
-    const hadStarters = !starterGroup.hidden;
     const anchor = lastKey ? list.find(lastKey) : !intro.hidden ? intro : null;
     const anchorTopBefore = anchor ? anchor.getBoundingClientRect().top : null;
     const wasFollowing = isFollowing;
@@ -568,12 +567,10 @@ export const mountPanel = (
     if (focus === older && older.hidden) view.focus({ preventScroll: true });
     else if (
       (focus && (!now || (panel.contains(now) && now.closest("[hidden]")))) ||
-      (starterUsed &&
-        (state.phase !== "welcome" || (hadStarters && starterGroup.hidden)) &&
-        (!now || now === panel || now === view))
+      (starterUsed && starterGroup.hidden && (!now || now === panel || now === view))
     )
       focusHome();
-    if (state.phase !== "welcome") starterUsed = false;
+    if (state.phase !== "welcome" || !starterGroup.hidden) starterUsed = false;
   };
   // Several changes often come at once
   const redraw = () => {

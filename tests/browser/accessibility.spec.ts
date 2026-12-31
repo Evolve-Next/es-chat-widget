@@ -469,6 +469,7 @@ for (const scheme of ["light", "dark"] as const) {
     await menuButton.click();
     await expect(menu).toBeVisible();
     await menuButton.click();
+    await expect.poll(() => dialog.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
     expect(await findings(page)).toEqual([]);
   });
 }
