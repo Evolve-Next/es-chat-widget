@@ -79,11 +79,12 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
   const create = (item: ChatItem, canAct: boolean): Row => {
     // Who wrote it: seen by its typography, and heard
     const author = h("bdi");
-    const body = h("div", { className: "bubble", attrs: { dir: "auto", lang: "" } });
+    const body = h("div", { className: "bubble", attrs: { lang: "" } });
     const meta = h("div", { className: "meta" });
     const reaction = item.sender === "business" ? options.reactions.control() : null;
     const extra = h("div", { className: "extra" }, reaction ? [reaction.button] : []);
-    const row = h("div", { className: `message ${item.sender}` }, [author, body, extra, meta]);
+    // The first letter of the message decides at which edge all of it stands, also its time, state and error
+    const row = h("div", { className: `message ${item.sender}`, attrs: { dir: "auto" } }, [author, body, extra, meta]);
     const marks = { mine: null, problem: null };
     let hover: ReturnType<typeof setTimeout>;
     row.onpointerenter = (event) => {
@@ -233,7 +234,7 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
             extra.prepend(h("time", { attrs: { datetime: item.createdAt }, text }));
             const prior = before && new Date(before.createdAt);
             if (date.toDateString() !== (prior?.toDateString() ?? today) || (prior && +date - +prior >= 3600000))
-              row.element.prepend(h("span", { className: "break", attrs: { "aria-hidden": "true" }, text }));
+              row.element.prepend(h("bdi", { className: "break", attrs: { "aria-hidden": "true" }, text }));
           }
         }
         if (item.replyTo || shownItem?.replyTo) row.element.classList.toggle("reply", item.replyTo === before?.id);

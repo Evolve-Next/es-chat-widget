@@ -134,6 +134,7 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
       if (!to.width && !to.height) return;
 
       const holder = said.cloneNode(true) as HTMLElement;
+      holder.dir = getComputedStyle(said).direction;
       holder.className = `bubble fly${row.classList.contains("long") ? " long" : ""}`;
       lay(holder, to.left, to.top, to.width, to.height);
 
@@ -141,7 +142,7 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
       range.selectNodeContents(holder);
       const content = range.getBoundingClientRect();
       const text = content.width > 0 ? content : to;
-      const rawX = getComputedStyle(said).direction === "rtl" ? from.right - text.right : from.left - text.left;
+      const rawX = holder.dir === "rtl" ? from.right - text.right : from.left - text.left;
       const x = Math.min(Math.max(rawX, Math.min(0, to.left - text.left)), Math.max(0, to.right - text.right));
       const y = from.top + from.height / 2 - (to.top + to.height / 2);
 

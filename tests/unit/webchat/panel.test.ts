@@ -948,7 +948,7 @@ describe("message details", () => {
     });
     await settle();
     expect(find(".business .bubble")).toBe(bubble);
-    expect(all(".business > bdi").map((node) => node.textContent)).toEqual([
+    expect(all(".business > bdi:not(.break)").map((node) => node.textContent)).toEqual([
       "Acme Support",
       "<Ada>",
       "Acme Support",

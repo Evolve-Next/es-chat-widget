@@ -20,7 +20,7 @@ export interface PromptOptions {
 }
 
 const words = (className: string, text: string | null): Node[] =>
-  text ? [h("p", { className, attrs: { dir: "auto" } }, formatted(text))] : [];
+  text ? [h("p", { className }, formatted(text))] : [];
 
 const TEXT_OF = { stale: STALE_TEXT, failed: APP_TEXT.choiceFailed };
 let nextSectionId = 0;

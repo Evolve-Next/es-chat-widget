@@ -34,7 +34,7 @@ export interface ContentOptions {
 }
 
 const line = (text: string | null | undefined, className = ""): Node[] =>
-  text ? [h("p", { className, attrs: { dir: "auto" } }, formatted(text))] : [];
+  text ? [h("p", { className }, formatted(text))] : [];
 const words = (text: string): Shown => ({ nodes: [document.createTextNode(text)] });
 
 /** A file whose message is on its way. The file itself comes with the accepted message. */

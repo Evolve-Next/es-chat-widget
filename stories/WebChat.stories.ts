@@ -258,7 +258,11 @@ const departments: Question = {
 const dates: Question = {
   kind: "date_picker",
   timeZone: "Asia/Kolkata",
-  dates: ["2027-01-07", "2027-01-08", "2027-02-01"].map((date) => ({ id: date, title: `Date ${date}`, date })),
+  dates: [
+    { id: "a", title: "Thursday - 7 Jan 2027", date: "2027-01-07" },
+    { id: "b", title: "Friday - 8 Jan 2027", date: "2027-01-08" },
+    { id: "c", title: "Monday - 1 Feb 2027", date: "2027-02-01" },
+  ],
 };
 export const Choices: Story = types(
   ask("Choose a plan", { kind: "button", options: options("Pro", "Basic", "Talk to a person") }),

@@ -257,15 +257,15 @@ test("choosing from calendar and right-to-left choices flies and closes cleanly"
   await expect(received.locator("button.day")).toHaveCount(4);
   await ctrl.clearLog();
   await ctrl.pauseNew(true);
-  await received.getByRole("button", { name: "8, Date 08/01/2027" }).click();
+  await received.getByRole("button", { name: "8, Friday - 08/01/2027" }).click();
   await expect(host.locator(".flight .closing")).toBeVisible();
-  await expect(host.locator(".flight .fly")).toHaveText("Date 08/01/2027");
+  await expect(host.locator(".flight .fly")).toHaveText("Friday - 08/01/2027");
   expect((await ctrl.log()).some((a) => a.tag === "TD" && a.duration === 100)).toBe(true);
 
   await ctrl.pauseNew(false);
   await ctrl.finishAll();
   await expect(host.locator(".flight *")).toHaveCount(0);
-  await expect(sent.last().locator(".bubble")).toHaveText("Date 08/01/2027");
+  await expect(sent.last().locator(".bubble")).toHaveText("Friday - 08/01/2027");
 });
 
 test("interruptions during flight (close, second send, scroll, resize, reset) end cleanly with nothing left behind", async ({
@@ -566,7 +566,7 @@ test("choosing a day on the right side of the calendar keeps travelling words in
     await ctrl.clearLog();
     await ctrl.pauseNew(true);
     // Day 15 is Friday (near the right edge of the 7-column calendar)
-    await received.getByRole("button", { name: "15, Date 15/01/2027" }).click();
+    await received.getByRole("button", { name: "15, Friday - 15/01/2027" }).click();
     // Seek to flight start (100 ms) where the travelling words become visible
     await ctrl.seekAll(100);
     const bounds = await host.locator(".panel").evaluate((panel) => {
@@ -581,6 +581,54 @@ test("choosing a day on the right side of the calendar keeps travelling words in
     expect(bounds.textRight).toBeLessThanOrEqual(bounds.panelRight + 1);
     await ctrl.pauseNew(false);
     await ctrl.finishAll();
+  }
+});
+
+test("the longest dates stay inside a page of 320 px, on their way from the calendar and as a heading", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await installAnimControl(page);
+  const dates = [
+    { id: "opt_date_sat", title: "Saturday - 25 Sep 2027", date: "2027-09-25" },
+    { id: "opt_date_wed", title: "Wednesday - 29 Sep 2027", date: "2027-09-29" },
+  ];
+  for (const dir of ["ltr", "rtl"]) {
+    const { network } = await visit(page, { html: { attributes: `dir="${dir}"` } });
+    const { api } = network;
+    const ctrl = animControl(page);
+    const { received, sent, host } = await startChat(page, network);
+    /** How far the words stand from the left and from the right edge of the page, at the nearest line. */
+    const room = (selector: string) =>
+      host.locator(selector).evaluate((words) => {
+        const range = document.createRange();
+        range.selectNodeContents(words);
+        const lines = [...range.getClientRects()];
+        return Math.min(...lines.map(({ left }) => left), ...lines.map(({ right }) => innerWidth - right));
+      });
+    for (const { title, date } of dates) {
+      api.say(api.lead, {
+        ...PROMPTS.date,
+        interactive: { ...PROMPTS.date.interactive, action: { time_zone: "Asia/Kolkata", dates } },
+      });
+      await expect(received.last().locator("button.day")).toHaveCount(2);
+      await ctrl.finishAll();
+      await ctrl.pauseNew(true);
+      await received
+        .last()
+        .getByRole("button", { name: `${Number(date.slice(-2))}, ${title}` })
+        .click();
+      for (const ms of [100, 180, 270, 360, 439]) {
+        await ctrl.seekAll(ms);
+        expect(await room(".flight .fly"), `${title} at ${ms} ms, ${dir}`).toBeGreaterThanOrEqual(0);
+      }
+      await ctrl.pauseNew(false);
+      await ctrl.finishAll();
+      await expect(sent.last().locator(".bubble")).toHaveText(title);
+      await expect(host.locator(".flight .fly")).toHaveCount(0);
+      expect(await room(".message.visitor:last-child .bubble"), `${title} as a heading, ${dir}`).toBeGreaterThan(15);
+      expect(await host.locator(".conversation").evaluate((view) => view.scrollWidth - view.clientWidth)).toBe(0);
+    }
   }
 });
 
@@ -679,8 +727,8 @@ test("chosen words never overlap visible other choices, dates or starters at any
   await ctrl.finishAll();
   await ctrl.clearLog();
   await ctrl.pauseNew(true);
-  await received.last().getByRole("button", { name: "15, Date 15/01/2027" }).click();
-  await expect(host.locator(".flight .fly")).toHaveText("Date 15/01/2027");
+  await received.last().getByRole("button", { name: "15, Friday - 15/01/2027" }).click();
+  await expect(host.locator(".flight .fly")).toHaveText("Friday - 15/01/2027");
   await checkNoOverlap(host, ctrl);
   await ctrl.pauseNew(false);
   await ctrl.finishAll();
@@ -805,7 +853,7 @@ test("nothing jumps at 0 ms before movement starts for starters, typed messages,
   api.say(api.lead, PROMPTS.date);
   await expect(received.last().locator("button.day")).toHaveCount(4);
   await assertStillAtZero("calendar", () =>
-    received.last().getByRole("button", { name: "15, Date 15/01/2027" }).click(),
+    received.last().getByRole("button", { name: "15, Friday - 15/01/2027" }).click(),
   );
   await expect(sent.last()).toContainText("Sent");
 });

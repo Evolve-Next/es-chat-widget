@@ -156,7 +156,7 @@ test("scrolled-up Visitor is not moved by arriving messages, and seen/'new messa
 test("older messages load without a jump while the spacer is there", async ({ page }) => {
   const { network } = await visit(page);
   const { api } = network;
-  const { field, received, host, launcher } = await startChat(page, network);
+  const { field, received, sent, host, launcher } = await startChat(page, network);
   for (let i = 1; i <= 50; i++) api.say(api.lead, `History ${String(i).padStart(2, "0")}`);
   await expect(received).toHaveCount(50);
   await readAll(chat(page), network);
@@ -167,6 +167,8 @@ test("older messages load without a jump while the spacer is there", async ({ pa
   // Send a new message so the spacer is active while hasOlder is still true
   await field.fill("Latest turn");
   await field.press("Enter");
+  // Until it is accepted, the view follows its heading and takes a scroll of this same moment back
+  await expect(sent.last()).toContainText("Sent");
   await expect(host.locator(".room")).toBeVisible();
   expect(await host.locator(".room").evaluate((el) => parseFloat(getComputedStyle(el).height))).toBeGreaterThan(200);
 

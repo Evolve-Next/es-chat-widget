@@ -232,7 +232,7 @@ describe("createMotion", () => {
       row.className = "message visitor heading";
       const bubble = document.createElement("div");
       bubble.className = "bubble";
-      bubble.textContent = "Date 15/01/2027";
+      bubble.textContent = "Friday - 15/01/2027";
       bubble.getBoundingClientRect = () => rect(24, 90, 342, 31);
       row.append(bubble);
       inner.append(row);

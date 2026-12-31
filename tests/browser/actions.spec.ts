@@ -81,19 +81,19 @@ test("a date: only the offered weeks across months, also with the arrow keys", a
   await expect(calendar.locator("button.day")).toHaveText(["7", "8", "15", "1"]);
   await expect(calendar.locator("tbody tr")).toHaveCount(3);
   await calendar.locator("button.day").first().focus();
-  expect(await focused(page)).toBe("7, Date 07/01/2027");
+  expect(await focused(page)).toBe("7, Thursday - 07/01/2027");
   await page.keyboard.press("ArrowDown");
-  await expect(calendar.getByRole("button", { name: "15, Date 15/01/2027" })).toBeFocused();
+  await expect(calendar.getByRole("button", { name: "15, Friday - 15/01/2027" })).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(calendar.getByRole("button", { name: "1, Date 01/02/2027" })).toBeFocused();
+  await expect(calendar.getByRole("button", { name: "1, Monday - 01/02/2027" })).toBeFocused();
   // ArrowRight at the last offered day keeps focus there
   await page.keyboard.press("ArrowRight");
-  await expect(calendar.getByRole("button", { name: "1, Date 01/02/2027" })).toBeFocused();
+  await expect(calendar.getByRole("button", { name: "1, Monday - 01/02/2027" })).toBeFocused();
   // A day that is not offered is no button
   await calendar.getByRole("gridcell", { name: "9", exact: true }).click({ force: true });
   await expect(calendar).toBeVisible();
-  await calendar.getByRole("button", { name: "8, Date 08/01/2027" }).click();
-  await expect(sent.last()).toContainText("Date 08/01/2027");
+  await calendar.getByRole("button", { name: "8, Friday - 08/01/2027" }).click();
+  await expect(sent.last()).toContainText("Friday - 08/01/2027");
   await expect(calendar).toBeHidden();
   expect(answers()[0]).toMatchObject({ interactive: { date_reply: { id: "opt_20270108" } } });
   finish();

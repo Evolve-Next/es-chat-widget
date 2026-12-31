@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import { contrast } from "../../src/webchat/colour.ts";
@@ -425,6 +425,59 @@ for (const [side, field] of [
     const { network } = await visit(page, { settings });
     await startChat(page, network);
     expect(await findings(page)).toEqual([]);
+  });
+}
+
+for (const pageDir of ["rtl", "ltr"] as const) {
+  test(`name, time, state and error stand at the edge of their message, on a page that is ${pageDir}`, async ({
+    page,
+  }) => {
+    const { network } = await visit(page, { html: { attributes: `dir="${pageDir}"` } });
+    const { api } = network;
+    const { host, field, send, sent } = chat(page);
+    const answers = host.locator(".message.business");
+    await startChat(page, network);
+    /** For each part: how far its words are from the left and from the right edge of the message. */
+    const edges = (message: Locator, parts: string[]) =>
+      message.evaluate((row, selectors) => {
+        const own = row.getBoundingClientRect();
+        return selectors.map((selector) => {
+          const range = document.createRange();
+          range.selectNodeContents(row.querySelector(selector)!);
+          const { left, right } = range.getBoundingClientRect();
+          return [left - own.left, own.right - right].map((space) => space < 3).join();
+        });
+      }, parts);
+    const [atLeft, atRight] = ["true,false", "false,true"];
+    for (const [text, edge] of [
+      ["Hello", atLeft],
+      ["مرحباً بكم", atRight],
+    ] as const) {
+      await field.fill(text);
+      await send.click();
+      await expect(sent.last().locator(".status")).toHaveText("Sent");
+      expect(await edges(sent.last(), [".bubble", ".status"]), text).toEqual([edge, edge]);
+
+      const count = await answers.count();
+      api.say(api.lead, { type: "text", text: { body: text }, sender_name: "Maya" });
+      api.say(api.lead, {
+        ...PROMPTS.buttons,
+        interactive: { ...PROMPTS.buttons.interactive, body: { text } },
+      });
+      await expect(answers).toHaveCount(count + 2);
+      expect(await edges(answers.nth(count), [".bubble", ".person", "time"]), text).toEqual([edge, edge, edge]);
+      expect(await edges(answers.nth(count + 1), [".bubble p", "time"]), text).toEqual([edge, edge]);
+    }
+    for (const [text, edge] of [
+      ["Not this one", atLeft],
+      ["ليس هذه", atRight],
+    ] as const) {
+      api.refuseNext("POST /messages", "VALIDATION_FAILED");
+      await field.fill(text);
+      await send.click();
+      await expect(sent.last().locator(".failure")).toBeVisible();
+      expect(await edges(sent.last(), [".bubble", ".failure"]), text).toEqual([edge, edge]);
+    }
   });
 }
 

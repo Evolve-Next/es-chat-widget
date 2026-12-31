@@ -16,7 +16,7 @@ export type FileType = "image" | "video" | "audio" | "document";
 const shapeOf = ({ width, height }: MediaContent, usual: number) => String(width && height ? width / height : usual);
 
 export const captionOf = (text: string | null | undefined): Node[] =>
-  text ? [h("p", { className: "caption", attrs: { dir: "auto", lang: "" } }, formatted(text))] : [];
+  text ? [h("p", { className: "caption", attrs: { lang: "" } }, formatted(text))] : [];
 
 /** The icon, name, type and size of a file. */
 export const fileLine = (name: string, size: number | null, kind: string = APP_TEXT.document) => {

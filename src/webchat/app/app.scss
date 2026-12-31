@@ -102,7 +102,8 @@ time,
 .sheet-problem,
 .choice-notice,
 .later,
-.problem span {
+.problem span,
+.bubble p {
   unicode-bidi: plaintext;
 }
 
@@ -434,6 +435,9 @@ time,
 
 .failure {
   flex: 1 0 100%;
+  // At the edge of its message, although it is always English. Chromium and Safari know only the first name
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
 }
 
 .failure,
@@ -675,7 +679,7 @@ code {
   }
 
   &.primary {
-    border-color: transparent;
+    border-color: var(--edge);
     background: var(--solid);
     color: var(--on-solid);
   }
@@ -780,7 +784,7 @@ code {
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1px solid transparent;
+  border: 1px solid var(--edge);
   border-radius: 13px;
   background: var(--solid);
   color: var(--on-solid);

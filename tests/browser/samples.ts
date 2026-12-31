@@ -75,6 +75,7 @@ const ask = (type: string, body: string, action: unknown) => ({
   type: "interactive",
   interactive: { type, body: { text: body }, action },
 });
+const WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "long", timeZone: "UTC" });
 /** The four ways to ask for an answer. */
 export const PROMPTS = {
   buttons: ask("button", "Choose a plan", {
@@ -90,11 +91,12 @@ export const PROMPTS = {
       { title: "After you bought", rows: options(["Support", "Returns"]) },
     ],
   }),
+  // The API writes the weekday too, and the business chooses the form of the date
   date: ask("date_picker", "When may we call you?", {
     time_zone: "Asia/Kolkata",
     dates: ["2027-01-07", "2027-01-08", "2027-01-15", "2027-02-01"].map((date) => ({
       id: `opt_${date.replaceAll("-", "")}`,
-      title: `Date ${date.split("-").reverse().join("/")}`,
+      title: `${WEEKDAY.format(new Date(date))} - ${date.split("-").reverse().join("/")}`,
       date,
     })),
   }),
