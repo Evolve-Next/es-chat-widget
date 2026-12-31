@@ -345,12 +345,8 @@ time,
 }
 
 // Blocks, not one flex box with a gap: that would measure every message again for each new one
-.messages {
-  padding-bottom: 20px;
-
-  &:empty {
-    display: none;
-  }
+.messages:empty {
+  display: none;
 }
 
 .room {

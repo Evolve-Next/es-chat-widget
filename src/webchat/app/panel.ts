@@ -568,10 +568,12 @@ export const mountPanel = (
     if (focus === older && older.hidden) view.focus({ preventScroll: true });
     else if (
       (focus && (!now || (panel.contains(now) && now.closest("[hidden]")))) ||
-      (starterUsed && hadStarters && starterGroup.hidden && (!now || now === panel || now === view))
+      (starterUsed &&
+        (state.phase !== "welcome" || (hadStarters && starterGroup.hidden)) &&
+        (!now || now === panel || now === view))
     )
       focusHome();
-    if (starterGroup.hidden) starterUsed = false;
+    if (state.phase !== "welcome") starterUsed = false;
   };
   // Several changes often come at once
   const redraw = () => {

@@ -92,6 +92,7 @@ test("the suite's axe check notices unreadable text", async ({ page }) => {
 });
 
 test("code in a message is readable on a ground derived from the default blue", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const settings = {
     ...wireFixtures.formatted,
     appearance: { ...wireFixtures.formatted.appearance, business_bubble_color: "#2563EB" },
