@@ -1184,6 +1184,7 @@ it("the Visitor cannot download a file again after it was removed", async () => 
   const id = world.api.files.give(lead, "application/pdf", "contents");
   const { panel, container, host } = await mount(page.tab.chat, page.media);
   const save = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     world.api.say(lead, { type: "document", document: { id, filename: "brief.pdf" } });
     await world.advance(500);
@@ -1191,6 +1192,10 @@ it("the Visitor cannot download a file again after it was removed", async () => 
     download.click();
     await world.advance(500);
     expect(save).toHaveBeenCalledOnce();
+    // The browser may still read it. Then its memory is free
+    vi.advanceTimersByTime(10_000);
+    expect(page.urls.size).toBe(1);
+    vi.advanceTimersByTime(60_000);
     expect(page.urls.size).toBe(0);
     world.api.files.remove(id);
     download.click();
@@ -1199,6 +1204,7 @@ it("the Visitor cannot download a file again after it was removed", async () => 
     expect(save).toHaveBeenCalledOnce();
     expect(container.textContent).toContain("This attachment is no longer available");
   } finally {
+    vi.useRealTimers();
     save.mockRestore();
     panel.unmount?.();
     host.remove();
@@ -1241,7 +1247,7 @@ it("the Visitor cannot save a removed photo from the open viewer", async () => {
     button("Download photo")!.click();
     await world.advance(500);
     expect(save).toHaveBeenCalledOnce();
-    expect(page.urls.size).toBe(1);
+    expect(page.urls.size).toBe(2);
     world.api.files.remove(id);
     button("Download photo")!.click();
     await world.advance(500);

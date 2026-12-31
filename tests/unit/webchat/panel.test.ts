@@ -229,7 +229,11 @@ describe("messages", () => {
   };
   const words = { header: null, body: "Choose a plan", footer: null };
   const types: [string, Content, string][] = [
-    ["a photo", { type: "image", media: { ...media, caption: "Front view" } }, "Loading…Front view"],
+    [
+      "a photo",
+      { type: "image", media: { ...media, previewId: "small", caption: "Front view" } },
+      "Loading…Front view",
+    ],
     [
       "a removed file",
       { type: "video", media: { ...media, available: false } },
@@ -637,6 +641,31 @@ it("a reset question from the first conversation cannot revoke the next one", as
     if (!question.hidden) question.querySelector<HTMLElement>(".primary")!.click();
     await world.advance(500);
     expect(world.api.leads[1]!.over).toBeNull();
+  } finally {
+    panel.unmount?.();
+    host.remove();
+  }
+});
+
+it("the reset question stays when the first message of the same conversation is accepted, and counts", async () => {
+  const world = new World();
+  const tab = world.tab();
+  const { host, panel, container } = setup(tab.chat);
+  try {
+    world.latency = () => 1000;
+    tab.chat.send("First message");
+    await world.advance(100);
+    container.querySelector<HTMLElement>('[aria-controls="menu"]')!.click();
+    container.querySelector<HTMLElement>("#menu button")!.click();
+    const question = container.querySelector<HTMLElement>(".confirm")!;
+    expect(tab.chat.secret()).toBeNull();
+    await world.advance(5000);
+    expect(tab.chat.secret()).not.toBeNull();
+    expect(question.hidden).toBe(false);
+    question.querySelector<HTMLElement>(".primary")!.click();
+    await world.advance(5000);
+    expect(world.api.leads[0]!.over).not.toBeNull();
+    expect(tab.texts).toEqual([]);
   } finally {
     panel.unmount?.();
     host.remove();

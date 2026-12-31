@@ -74,11 +74,15 @@ export const mountPanel = (
     image.addEventListener("error", () => image.remove(), { once: true });
     avatar.append(image);
   };
-  // A failed first send can be reset even before the chat has a secret.
-  const resetTarget = () => conversation.secret() ?? conversation.getState().items[0]?.key;
-  let askedFor: string | undefined;
+  /** The conversation that the reset question is about. Before its first message is accepted it has no secret yet. */
+  let askedFor: { secret: string | null; first?: string } = { secret: null };
+  const isAskedFor = () => {
+    const secret = conversation.secret();
+    if (askedFor.secret || !secret) return askedFor.secret === secret;
+    return conversation.getState().items.some(({ key }) => key === askedFor.first);
+  };
   const newChatItem = button("menu-item", APP_TEXT.newChat, () => {
-    askedFor = resetTarget();
+    askedFor = { secret: conversation.secret(), first: conversation.getState().items[0]?.key };
     confirm.open();
   });
   const soundItem = h("button", { className: "menu-item", attrs: { type: "button", role: "menuitemcheckbox" } }, [
@@ -248,7 +252,7 @@ export const mountPanel = (
     region: announcer.region(),
     behind,
     onConfirm() {
-      if (!askedFor || askedFor !== resetTarget()) return focusHome();
+      if (!isAskedFor()) return focusHome();
       // A text of the chat before this one, which is still asked about, was not meant
       const { ended } = conversation.getState();
       if (ended) composer.restore(ended.drafts.join("\n"));
@@ -422,7 +426,7 @@ export const mountPanel = (
     frame.setUnread?.(state.unreadCount);
     if (!isOpen) return;
 
-    if (confirm.isOpen && askedFor !== resetTarget()) confirm.close();
+    if (confirm.isOpen && !isAskedFor()) confirm.close();
     const focus = activeElement();
     const status = statusOf(state);
     scroller.update(state, () => drawConversation(state, status));

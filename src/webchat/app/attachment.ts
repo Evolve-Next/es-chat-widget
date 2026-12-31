@@ -60,6 +60,9 @@ const whenInView = (element: Element, run: () => void) => {
   return () => observer.disconnect();
 };
 
+/** The browser reads a file that it saves after the click, Safari also after a question to the Visitor. */
+const SAVING_MS = 60_000;
+
 export const createAttachments = (options: { files: Files; viewer: Overlay; say(text: string): void }) => {
   const { files, viewer, say } = options;
   /** Keeps looking at one file at a time. */
@@ -85,17 +88,27 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
       button("text-button", APP_TEXT.retry, () => files.retry(id)),
     ]);
 
+  /** Each tap asks the API anew: a file that was removed cannot be saved again from memory. */
   const saver = (media: MediaContent, label: string, gone: () => void) => {
     const problem = h("p", { className: "file-problem" });
-    let stop = () => {};
+    let release: ReturnType<typeof setTimeout> | undefined;
+    let forget = () => {};
+    const stop = () => {
+      clearTimeout(release);
+      forget();
+    };
     const download = iconButton("icon-button", label, DOWNLOAD_PATH, () => {
       if (download.classList.contains("busy")) return;
       stop();
-      stop = files.view({ ...media, download: true }, (view) => {
+      forget = files.view({ ...media, download: true }, (view) => {
         download.classList.toggle("busy", view.state === "loading");
         problem.textContent = view.state === "failed" ? MEDIA_TEXT.fileFailed : "";
         if (view.state === "loading") return;
-        if (view.state === "ready") save(view.url, safeFileName(media.filename, media.mimeType));
+        if (view.state === "ready") {
+          save(view.url, safeFileName(media.filename, media.mimeType));
+          release = setTimeout(stop, SAVING_MS);
+          return;
+        }
         if (view.state === "failed") say(MEDIA_TEXT.fileFailed);
         if (view.state === "unavailable") {
           gone();
@@ -104,7 +117,7 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
         stop();
       });
     });
-    return { download, problem, close: () => stop() };
+    return { download, problem, close: stop };
   };
 
   const document_ = (media: MediaContent, kind?: string): Shown => {
@@ -182,6 +195,7 @@ export const createAttachments = (options: { files: Files; viewer: Overlay; say(
     const local = files.takePicture(key);
     const { previewId } = media;
     if (media.available && previewId) {
+      place.append(h("span", { className: "sr-only", text: APP_TEXT.loadingFile }));
       place.classList.add("busy");
       stopWaiting = whenInView(place, () =>
         watch.see({ id: previewId, available: true }, (view) => {
