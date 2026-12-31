@@ -144,9 +144,15 @@ test("a sound starts where the Visitor put the slider before it was loaded", asy
   const slider = received.getByRole("slider", { name: "Position: Audio" });
   await slider.fill("4");
   await received.getByRole("button", { name: "Play: Audio" }).click();
-  // Sooner than it would get there from the start
-  await expect(received.locator(".time")).toHaveText(/^0:0[45] \/ 0:06$/, { timeout: 2500 });
-  await expect(slider).toHaveAttribute("aria-valuetext", /^0:0[45] of 0:06$/, { timeout: 500 });
+  // Sooner than it would get there from the start. Both in one look, as the sound ends two seconds later
+  const times = () =>
+    received.evaluate((bubble) =>
+      [
+        bubble.querySelector(".time")!.textContent,
+        bubble.querySelector(".seek")!.getAttribute("aria-valuetext"),
+      ].join(),
+    );
+  await expect.poll(times, { timeout: 2500, intervals: [50] }).toMatch(/^0:0([45]) \/ 0:06,0:0\1 of 0:06$/);
   finish();
 });
 
