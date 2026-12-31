@@ -6,7 +6,7 @@ import type { Ports } from "../../../../src/webchat/conversation/ports";
 import type { ApiAnswer, ApiRequest } from "../../../webchat/fake-api";
 import { examples, FakeApi, without } from "../../../webchat/fake-api";
 import type { Tab } from "../../../webchat/world";
-import { FakeClock, KEY, ORIGIN, World } from "../../../webchat/world";
+import { FakeClock, KEY, ORIGIN, STORED, World } from "../../../webchat/world";
 
 type Json = Record<string, unknown>;
 
@@ -104,10 +104,7 @@ describe("pinned recovery scenarios", () => {
       return { status: step.response.status as number, body: step.response };
     };
     world.api = api;
-    world.storage.set(
-      "es-webchat:id:wc_7kP9mX2q",
-      JSON.stringify({ id: "c1", secret: "s".repeat(43), accepted: true }),
-    );
+    world.storage.set(`${STORED}id:wc_7kP9mX2q`, JSON.stringify({ id: "c1", secret: "s".repeat(43), accepted: true }));
     const tab = world.tab();
     tab.chat.open();
     await world.advance(1000);

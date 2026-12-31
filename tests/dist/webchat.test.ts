@@ -73,6 +73,15 @@ describe.runIf(existsSync(hosting))("Web chat files", () => {
     for (const code of [loader(), app()]) expect(code.replace(/^\/\*!.*?\*\//, "")).not.toMatch(/(^|\n)\s*(\/\/|\/\*)/);
   });
 
+  it("app.js names the licences of the packages in it", () => {
+    expect(app().slice(0, 300)).toContain("/THIRD-PARTY-NOTICES.md");
+    const notices = readFileSync(new URL("../../THIRD-PARTY-NOTICES.md", import.meta.url), "utf8");
+    for (const name of ["socket.io-client", "socket.io-parser", "engine.io-client", "engine.io-parser"]) {
+      expect(notices).toContain(`\`${name}\``);
+    }
+    expect(notices).toContain("`@socket.io/component-emitter`");
+  });
+
   it("the loader is a classic script that asks for exactly this app.js", () => {
     expect(loader()).not.toMatch(/(^|[;}\n])\s*(import\s*[{*"'\w]|export\s)/);
     const hash = createHash("sha256").update(read("webchat/v1/app.js")).digest("hex").slice(0, 10);

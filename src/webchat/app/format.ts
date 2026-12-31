@@ -19,6 +19,13 @@ export const link = (address: string, text = address): Node | null => {
   }
 };
 
+/** Without the punctuation and the closing markers at the end. A pattern would take far longer for a hostile text. */
+const withoutEnd = (address: string): string => {
+  let end = address.length;
+  while (end && ".,;:!?'\")]}*_~".includes(address[end - 1] as string)) end--;
+  return address.slice(0, end);
+};
+
 /** Index of the marker that closes the one at `start`, on the same line; -1 if none does. */
 const closing = (text: string, start: number): number => {
   const marker = text[start];
@@ -65,7 +72,7 @@ export const formatted = (text: string): Node[] => {
       }
     } else if (/[hmt]/i.test(char) && !isWord(text[at - 1])) {
       // Punctuation (and closing formatting markers) after an address belongs to the sentence
-      const address = LINK.exec(text.slice(at))?.[0].replace(/[.,;:!?'")\]}*_~]+$/, "");
+      const address = withoutEnd(LINK.exec(text.slice(at))?.[0] ?? "");
       const node = address ? link(address) : null;
       if (address && node) {
         push(node);

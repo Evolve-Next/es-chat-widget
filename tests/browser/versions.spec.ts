@@ -5,7 +5,8 @@
 import { expect, test } from "@playwright/test";
 
 import type { WebChatApp } from "../../src/webchat/app-interface.ts";
-import { CDN, chat, newNetwork, SITE, visit } from "./harness.ts";
+import { storagePrefix } from "../../src/webchat/conversation/store.ts";
+import { API, CDN, chat, newNetwork, SITE, visit } from "./harness.ts";
 
 /** An app of the first release: no conversation, and nothing that was added to the panel later. */
 const FIRST_APP = `export const mountV1 = (frame) => {
@@ -25,7 +26,7 @@ const FIRST_APP = `export const mountV1 = (frame) => {
 };`;
 
 test("this loader with the first app, also for a Visitor who comes back", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("es-webchat:id:wc_test", "{}"));
+  await page.addInitScript((name) => localStorage.setItem(name, "{}"), `${storagePrefix(API)}id:wc_test`);
   const { errors } = await visit(page, { embeds: 0 });
   await page.route(/\/webchat\/v1\/app\.js/, (route) =>
     route.fulfill({

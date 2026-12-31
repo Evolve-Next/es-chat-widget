@@ -21,6 +21,8 @@ const list = (value: unknown): Fields[] => (Array.isArray(value) ? value.map(fie
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 const count = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+/** Counted up one by one, which stops working beyond the safe integers. */
+const sequenceOf = (value: unknown): number | null => (Number.isSafeInteger(value) ? count(value) : null);
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((entry) => typeof entry === "string") : [];
 const side = (value: unknown): Side | null => (value === "business" || value === "visitor" ? value : null);
@@ -221,7 +223,7 @@ const readWhat = (event: Fields): Change["what"] => {
 /** @returns null for an event without a place in the order, such as `typing.changed` */
 export const readChange = (value: unknown): Change | null => {
   const event = fields(value);
-  const sequence = count(event.sequence);
+  const sequence = sequenceOf(event.sequence);
   if (sequence === null) return null;
   return { eventId: text(event.event_id) ?? `#${sequence}`, sequence, what: readWhat(event) };
 };
@@ -244,7 +246,7 @@ const readPosition = (value: unknown): Position => {
 export const readConversation = (payload: unknown): ConversationAnswer | null => {
   const conversation = fields(payload);
   const eventCursor = text(conversation.event_cursor);
-  const eventSequence = count(conversation.event_sequence);
+  const eventSequence = sequenceOf(conversation.event_sequence);
   if (!eventCursor || eventSequence === null) return null;
   const receipts = fields(conversation.receipts);
   return {
@@ -459,7 +461,7 @@ export const readFrame = (value: unknown): Change | Signal | null => {
   const { event, data } = fields(value);
   switch (event) {
     case "conversation.ready":
-      return { kind: "ready", sequence: count(fields(data).sequence) ?? 0 };
+      return { kind: "ready", sequence: sequenceOf(fields(data).sequence) ?? 0 };
     case "typing.changed":
       return { kind: "typing", typing: fields(data).typing === true };
     case "unread.updated": {

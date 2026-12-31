@@ -28,7 +28,13 @@ export const httpSettingsSource = (apiBase: string, fetchImpl: typeof fetch = fe
     let status: number;
     let body: unknown;
     try {
-      const response = await fetchImpl(url, { headers, credentials: "omit", signal: abort.signal });
+      const response = await fetchImpl(url, {
+        headers,
+        credentials: "omit",
+        // The address of the page can hold personal data
+        referrerPolicy: "strict-origin",
+        signal: abort.signal,
+      });
       status = response.status;
       const raw = await response.text();
       try {

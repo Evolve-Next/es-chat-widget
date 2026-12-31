@@ -81,6 +81,8 @@ export const visitorApi = (options: {
         body: body ? JSON.stringify(body) : undefined,
         credentials: "omit",
         cache: "no-store",
+        // The address of the page can hold personal data
+        referrerPolicy: "strict-origin",
         signal: abort.signal,
       });
       const answer: unknown = await response.json().catch(() => null);

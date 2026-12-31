@@ -18,7 +18,11 @@ describe("httpSettingsSource", () => {
     await expect(httpSettingsSource("https://api.test", fetchImpl).load("wc_1")).resolves.toEqual({ enabled: true });
     expect(fetchImpl).toHaveBeenCalledWith(
       "https://api.test/api/v1/webchat/settings",
-      expect.objectContaining({ headers: { "X-Widget-Key": "wc_1" }, credentials: "omit" }),
+      expect.objectContaining({
+        headers: { "X-Widget-Key": "wc_1" },
+        credentials: "omit",
+        referrerPolicy: "strict-origin",
+      }),
     );
   });
 

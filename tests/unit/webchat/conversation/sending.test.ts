@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createActions } from "../../../../src/webchat/actions";
 import type { Submission } from "../../../../src/webchat/contract/visitor";
 import { examples, without } from "../../../webchat/fake-api";
-import { KEY, ORIGIN, World } from "../../../webchat/world";
+import { KEY, ORIGIN, STORED, World } from "../../../webchat/world";
 
 let world: World;
 beforeEach(() => {
@@ -44,7 +44,7 @@ describe("the first message", () => {
     ]);
     // Off to the API, and no answer yet
     await world.advance(15);
-    const [stored] = [...world.storage].filter(([name]) => name.startsWith("es-webchat:id:"));
+    const [stored] = [...world.storage].filter(([name]) => name.startsWith(`${STORED}id:`));
     expect(stored?.[1]).toContain(world.api.requests.at(-1)!.headers.authorization!.replace("Bearer ", ""));
     await world.advance(1000);
 

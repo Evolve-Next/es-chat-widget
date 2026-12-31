@@ -200,7 +200,7 @@ src/webchat/
   reaction that nobody answered stays in sight with `reactionNotice`, as the engine sends it again when it is back online.
 - **A website with a Content-Security-Policy** has to allow the API and the storage in `connect-src`, and `blob:` in
   `img-src` and `media-src`.
-- **What the engine stores** (`localStorage`, from the first send on, keys `es-webchat:…`): the secret, texts without an
+- **What the engine stores** (`localStorage`, from the first send on, keys `es-webchat:<API>:…`, so that no API ever gets the secret of another one): the secret, texts without an
   acknowledgement, the unread count and read position, and after a reset the old secret until the API revoked it. Each
   entry says whose it is: the `scope` of the settings (`readScope`, passed as `ConversationOptions.scope`), or without one
   the widget key. A secret of another scope is never sent. Without scopes a secret of another key is tried once with GET

@@ -40,7 +40,7 @@ describe("the calls about files", () => {
       "GET https://api.easysocial.in/api/v1/webchat/files/media_1 false",
     ]);
     for (const [, init] of calls) {
-      expect(init).toMatchObject({ credentials: "omit", cache: "no-store" });
+      expect(init).toMatchObject({ credentials: "omit", cache: "no-store", referrerPolicy: "strict-origin" });
       expect(init.headers).toMatchObject({ Authorization: `Bearer ${SECRET}`, "X-Widget-Key": "wc_1" });
       expect(String(init.body)).not.toContain(SECRET);
     }

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readScope } from "../../../../src/webchat/contract/visitor";
 import { examples } from "../../../webchat/fake-api";
 import type { Tab } from "../../../webchat/world";
-import { KEY, ORIGIN, World } from "../../../webchat/world";
+import { KEY, ORIGIN, STORED, World } from "../../../webchat/world";
 
 const SCOPE = "biz_7Qm2x9Lk4T";
 const NEW = "wc_new";
@@ -100,7 +100,7 @@ describe("with a scope", () => {
     tab.chat.send("Private");
     await world.advance(100);
     tab.close();
-    world.storage.delete(`es-webchat:id:${SCOPE}`);
+    world.storage.delete(`${STORED}id:${SCOPE}`);
     world.isUp = true;
     const theirs = other({ scope: "biz_other" });
     await world.advance(60_000);
@@ -115,8 +115,8 @@ describe("with a scope", () => {
     const tab = open({ scope: SCOPE, widgetKey: NEW });
     await world.advance(1000);
     expect(tab.texts).toEqual(["Hello"]);
-    expect(world.storage.has(`es-webchat:id:${SCOPE}`)).toBe(true);
-    expect(world.storage.has(`es-webchat:id:${KEY}`)).toBe(false);
+    expect(world.storage.has(`${STORED}id:${SCOPE}`)).toBe(true);
+    expect(world.storage.has(`${STORED}id:${KEY}`)).toBe(false);
   });
 });
 
@@ -128,7 +128,7 @@ describe("when the API begins to tell the scope", () => {
     await world.advance(50);
     tab.reload({ scope: SCOPE });
     expect(tab.state).toMatchObject({ phase: "loading" });
-    expect([...world.storage.keys()].filter((key) => key.includes(":id:"))).toEqual([`es-webchat:id:${SCOPE}`]);
+    expect([...world.storage.keys()].filter((key) => key.includes(":id:"))).toEqual([`${STORED}id:${SCOPE}`]);
     tab.reload({ widgetKey: NEW });
     world.isUp = true;
     tab.chat.open();

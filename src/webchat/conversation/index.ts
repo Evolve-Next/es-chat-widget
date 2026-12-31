@@ -17,7 +17,7 @@ import { canRetry, Outbox, textOf } from "./outbox";
 import type { Ports } from "./ports";
 import { Pause, Scope } from "./scope";
 import type { End, Identity, Seen } from "./store";
-import { leaseLeft, OUTBOX_PREFIX, Store } from "./store";
+import { leaseLeft, Store } from "./store";
 import { Stream } from "./stream";
 
 export type { Connection } from "./live";
@@ -173,7 +173,11 @@ export const createConversation = (options: ConversationOptions): Conversation =
   const { ports } = options;
   const { clock, page } = ports;
   const api = visitorApi({ ...options, fetch: ports.fetch, clock });
-  const store = new Store(ports.storage, { scope: options.scope ?? null, widgetKey: options.widgetKey });
+  const store = new Store(
+    ports.storage,
+    { scope: options.scope ?? null, widgetKey: options.widgetKey },
+    options.apiBase,
+  );
   const newId = (prefix: string, bytes = 16) => prefix + base64url(ports.randomBytes(bytes));
   const tab = newId("");
   const firstContact = page.firstContact();
@@ -810,7 +814,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       }
       session.outbox.look();
       // Last, as only by now we noticed that it is gone
-      if (key?.startsWith(OUTBOX_PREFIX)) missing.delete(key.split(":").pop()!);
+      if (key && store.isPending(key)) missing.delete(key.split(":").pop()!);
       watch();
       changed();
     }),

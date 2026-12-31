@@ -552,6 +552,11 @@ it(
       const ids = () => tab.state.items.map(({ id }) => id);
       expect(ids(), String(seed)).toEqual(lead.messages.slice(1).map(({ id }) => id));
 
+      // The page with the first message is the one that is slow
+      for (let left = lead.messages.length - 30; left > 30; left -= 30) {
+        tab.chat.loadOlder();
+        await world.advance(100);
+      }
       tab.chat.loadOlder();
       world.latency = delay;
       await world.advance(12);

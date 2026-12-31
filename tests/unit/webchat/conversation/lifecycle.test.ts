@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Tab } from "../../../webchat/world";
-import { KEY, ORIGIN, World } from "../../../webchat/world";
+import { KEY, ORIGIN, STORED, World } from "../../../webchat/world";
 
 const DAY = 86_400_000;
 let world: World;
@@ -29,7 +29,7 @@ const talking = async (options = {}): Promise<Tab> => {
   expect(tab.texts).toEqual(["Hello", "Hi!"]);
   return tab;
 };
-const stored = () => [...world.storage.keys()].map((key) => key.split(":")[1]);
+const stored = () => [...world.storage.keys()].map((key) => key.replace(STORED, "").split(":")[0]);
 
 describe("coming back", () => {
   it("a 401 that does not come from Web chat does not cost the Visitor the conversation (H15)", async () => {
@@ -701,7 +701,7 @@ describe("a regenerated widget key", () => {
     await world.advance(1000);
     expect(later.texts).toEqual(["Hello", "Hi!", "Unsent"]);
     expect(world.api.leads).toHaveLength(1);
-    expect(world.storage.has("es-webchat:id:wc_7kP9mX2q")).toBe(false);
+    expect(world.storage.has(`${STORED}id:wc_7kP9mX2q`)).toBe(false);
     later.reload();
     later.chat.open();
     await world.advance(1000);

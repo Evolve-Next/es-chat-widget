@@ -26,9 +26,9 @@ export interface StartOptions {
 }
 
 /** Only looks: the loader never writes. */
-const isReturning = () => {
+const isReturning = (apiBase: string) => {
   try {
-    return hasStoredChat(Object.keys(localStorage));
+    return hasStoredChat(Object.keys(localStorage), apiBase);
   } catch {
     // The browser gives no access, so nothing can be there
     return false;
@@ -227,6 +227,6 @@ export const startWebChat = async ({
   });
   place();
   // Unread messages show before the chat is opened. If this fails, opening the chat tries again
-  if (isReturning()) load().catch(() => {});
+  if (isReturning(apiBase)) load().catch(() => {});
   return host.element;
 };

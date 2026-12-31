@@ -109,6 +109,7 @@ export const filesApi = (options: {
         body: body ? JSON.stringify(body) : undefined,
         credentials: "omit",
         cache: "no-store",
+        referrerPolicy: "strict-origin",
         keepalive,
         signal: abort.signal,
       });

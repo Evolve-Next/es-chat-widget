@@ -9,6 +9,8 @@ import { FakeApi } from "./fake-api";
 
 export const ORIGIN = "https://example.com";
 export const KEY = "wc_7kP9mX2q";
+/** How the names in the storage begin, for the API of this world. */
+export const STORED = "es-webchat:https%3A%2F%2Fapi.easysocial.in:";
 export const START = Date.parse("2026-12-29T10:30:00Z");
 
 /** Numbers that look random and are the same for the same seed (mulberry32). */

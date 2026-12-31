@@ -68,7 +68,16 @@ export interface Seen {
 
 /** Every key of ours starts like this. */
 export const STORAGE_PREFIX = "es-webchat:";
-export const OUTBOX_PREFIX = `${STORAGE_PREFIX}out:`;
+/** One API's part of it. A secret opens a conversation at the API that knows it, so no other one ever gets to see it. */
+export const storagePrefix = (apiBase: string): string => {
+  let api = apiBase;
+  try {
+    api = new URL(apiBase).origin;
+  } catch {
+    // No address: no request gets anywhere
+  }
+  return `${STORAGE_PREFIX}${encodeURIComponent(api)}:`;
+};
 /** Stands for the conversation until the first send has an identity: its text is stored before anything else happens. */
 export const FIRST = "first";
 
@@ -84,15 +93,18 @@ const NOTHING_SEEN: Seen = {
   watchedUntil: 0,
 };
 
-/** Whether this browser holds anything of Web chat: a conversation, or a reset that is not finished. */
-export const hasStoredChat = (keys: string[]): boolean => keys.some((key) => key.startsWith(STORAGE_PREFIX));
+/** Whether this browser holds anything of Web chat with this API: a conversation, or a reset that is not finished. */
+export const hasStoredChat = (keys: string[], apiBase: string): boolean => {
+  const prefix = storagePrefix(apiBase);
+  return keys.some((key) => key.startsWith(prefix));
+};
 
 /**
  * What the tabs of one origin keep together. Each fact has a key of its own, so that two tabs that write different facts
  * at the same moment do not undo each other. What the browser refuses to store is kept in memory instead.
  *
  * Businesses can share a website. Everything here says whose it is (`Place`), and a secret or a text only ever goes to
- * the business it was meant for. What was stored without a scope belongs to its widget key.
+ * the business it was meant for. What was stored without a scope belongs to its widget key. Another API has other keys.
  */
 export class Store {
   /** The browser refused to store something: a reload loses the conversation. */
@@ -101,10 +113,12 @@ export class Store {
   private _memory = new Map<string, { text: string; instead: string | null }>();
   private _shared: SharedStorage | null;
   private _place: Place;
+  private _prefix: string;
 
-  constructor(shared: SharedStorage | null, place: Place) {
+  constructor(shared: SharedStorage | null, place: Place, apiBase: string) {
     this._shared = shared;
     this._place = place;
+    this._prefix = storagePrefix(apiBase);
     this.blocked = shared === null;
     this._keys("");
     this._nameScope();
@@ -159,7 +173,7 @@ export class Store {
   /** Whether the other tabs can know of this conversation. Not if storage was full when it began. */
   isShared(conversation: string): boolean {
     const identity = this._identities().find(({ id }) => id === conversation);
-    return Boolean(identity && this._memory.get(STORAGE_PREFIX + identity.name)?.instead !== null);
+    return Boolean(identity && this._memory.get(this._prefix + identity.name)?.instead !== null);
   }
 
   /** Is this conversation still stored, under whatever key? */
@@ -198,6 +212,11 @@ export class Store {
 
   seen(conversation: string): Seen {
     return { ...NOTHING_SEEN, ...this._read<Partial<Seen>>(`seen:${conversation}`) };
+  }
+
+  /** Whether `key` of the browser's storage is an unsent text of ours. */
+  isPending(key: string): boolean {
+    return key.startsWith(`${this._prefix}out:`);
   }
 
   saveSeen(conversation: string, change: Partial<Seen>): void {
@@ -342,12 +361,12 @@ export class Store {
       this.blocked = true;
     }
     return [...new Set([...this._memory.keys(), ...shared])]
-      .filter((key) => key.startsWith(STORAGE_PREFIX + start) && this._textOf(key) !== null)
-      .map((key) => key.slice(STORAGE_PREFIX.length));
+      .filter((key) => key.startsWith(this._prefix + start) && this._textOf(key) !== null)
+      .map((key) => key.slice(this._prefix.length));
   }
 
   private _text(name: string): string | null {
-    return this._textOf(STORAGE_PREFIX + name);
+    return this._textOf(this._prefix + name);
   }
 
   private _textOf(key: string): string | null {
@@ -380,7 +399,7 @@ export class Store {
   }
 
   private _writeText(name: string, text: string): boolean {
-    const key = STORAGE_PREFIX + name;
+    const key = this._prefix + name;
     let shared: string | null = null;
     const isOnlyOurs = this._memory.get(key)?.instead === null;
     try {
@@ -398,7 +417,7 @@ export class Store {
   }
 
   private _remove(name: string): void {
-    const key = STORAGE_PREFIX + name;
+    const key = this._prefix + name;
     const memory = this._memory.get(key);
     this._memory.delete(key);
     try {

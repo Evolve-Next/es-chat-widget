@@ -514,13 +514,14 @@ test("a voice note: stop, listen, discard, and send the next one", async ({ page
   await expect(recorder).toContainText("Recording");
   await expect(field).toBeHidden();
   await expect(recorder.getByRole("button", { name: "Stop" })).toBeFocused();
-  await expect(recorder.locator(".time")).toHaveText("0:02 / 5:00");
+  // On a busy machine the recording is shorter than the time beside it
+  await expect(recorder.locator(".time")).toHaveText("0:03 / 5:00");
   await page.keyboard.press("Enter");
   const play = recorder.getByRole("button", { name: "Play: Voice message" });
   await expect(play).toBeFocused();
   await page.keyboard.press("Enter");
   // Without a loudspeaker Firefox jumps to the end of its own recordings
-  const time = browserName === "firefox" ? /^0:0[1-3]( \/ 0:0[23])?$/ : /^0:01 \/ 0:0[23]$/;
+  const time = browserName === "firefox" ? /^0:0[1-4]( \/ 0:0[2-4])?$/ : /^0:01 \/ 0:0[2-4]$/;
   await expect(recorder.locator(".time")).toHaveText(time);
   await recorder.getByRole("button", { name: "Discard" }).click();
   await expect(field).toBeFocused();

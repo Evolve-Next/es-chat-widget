@@ -55,6 +55,13 @@ describe("formatted", () => {
     (address) => expect(html(address)).not.toContain("<a"),
   );
 
+  it("a long text of addresses that are none does not hold up the page", () => {
+    const text = `/${"http://[/".repeat(200)}${".".repeat(2296)}a`;
+    const start = performance.now();
+    for (let i = 0; i < 20; i++) formatted(text);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it("handles hostile input quickly", () => {
     const start = performance.now();
     for (const piece of ["*", "*a ", "_*~", "`", "h", "https://"]) formatted(piece.repeat(4096 / piece.length));

@@ -30,7 +30,9 @@ export class Stream {
   viewed: string | null = null;
 
   private _lastAtCheckpoint: string | null = null;
+  /** New messages from before the page that was loaded, until it is clear where they belong. */
   private _prefix: Map<string, Message> | null = null;
+  /** Changes since an older page was asked for, as it may not have them. */
   private _pendingChanges: ((message: Message) => Message)[] | null = null;
   private _unreadInAll = 0;
   private _newest = 0;
@@ -56,8 +58,8 @@ export class Stream {
   load({ messages, older }: HistoryAnswer): void {
     this.messages = messages;
     this.older = older;
-    // If the checkpoint fell off the page, the first creations belong BEFORE it. Wait for the
-    // overlap so even a burst spanning several event pages appears together, in sequence order.
+    // More came since the checkpoint than fits on the page: the first new messages belong before it. They wait until
+    // the changes reach the page, and then appear together
     this._prefix = older && this.indexOf(this._lastAtCheckpoint) < 0 ? new Map() : null;
     this.loaded = true;
   }
@@ -99,7 +101,7 @@ export class Stream {
    *
    * @returns the applied changes, or null when the page does not continue where we are: only a reload helps then
    */
-  receivePage({ changes, after }: EventsAnswer): Change[] | null {
+  receivePage({ changes, after, hasMore }: EventsAnswer): Change[] | null {
     const applied: Change[] = [];
     for (const change of changes) {
       if (change.sequence <= this.sequence) continue;
@@ -108,7 +110,13 @@ export class Stream {
       applied.push(change);
     }
     if (changes.length) this.checkpoint = after;
-    return [...applied, ...this._catchUp()];
+    applied.push(...this._catchUp());
+    // All that happened before the page is here, and did not reach it: what waits came after it
+    if (!hasMore && this._prefix) {
+      this.messages = [...this.messages, ...this._prefix.values()];
+      this._prefix = null;
+    }
+    return applied;
   }
 
   has(clientMessageId: string): boolean {

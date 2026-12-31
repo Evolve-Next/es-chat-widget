@@ -25,6 +25,8 @@ const withoutWebTransport = {
     id.endsWith("/engine.io-client/build/esm/transports/webtransport.js") ? "export const WT = undefined;" : null,
 };
 
+/** The licences of the packages in app.js. The file has to name each of them. */
+const NOTICES = "https://github.com/Evolve-Next/es-chat-widget/blob/master/THIRD-PARTY-NOTICES.md";
 const run = (entry, fileName, format, { define = {}, target, minify = true } = {}) =>
   build({
     root,
@@ -50,7 +52,7 @@ const run = (entry, fileName, format, { define = {}, target, minify = true } = {
         output: {
           minify,
           comments: false,
-          postBanner: `/*! es-webchat v${version} (${mode}) | EasySocial Web chat */`,
+          postBanner: `/*! es-webchat v${version} (${mode}) | EasySocial Web chat${format === "es" ? ` | Licences: ${NOTICES}` : ""} */`,
         },
       },
     },
