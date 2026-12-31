@@ -18,11 +18,28 @@ const { version } = JSON.parse(readFileSync(new URL("../package.json", import.me
 
 rmSync(new URL(`../${outDir}`, import.meta.url), { recursive: true, force: true });
 
-/** Socket.IO brings a third transport, WebTransport, which `live-socket.ts` does not switch on. */
-const withoutWebTransport = {
-  name: "es-webchat:without-webtransport",
-  load: (id) =>
-    id.endsWith("/engine.io-client/build/esm/transports/webtransport.js") ? "export const WT = undefined;" : null,
+/**
+ * Parts of Socket.IO that Web chat never uses. Its third transport, WebTransport, is not switched on in
+ * `live-socket.ts`. Binary data does not exist in the contract: every frame is JSON, and files go over HTTP.
+ */
+const UNUSED = {
+  "/engine.io-client/build/esm/transports/webtransport.js": "export const WT = undefined;",
+  "/engine.io-parser/build/esm/encodePacket.browser.js": `import { PACKET_TYPES } from "./commons.js";
+    export const encodePacket = ({ type, data }, supportsBinary, callback) => callback(PACKET_TYPES[type] + (data || ""));
+    export const encodePacketToBinary = undefined;`,
+  "/engine.io-parser/build/esm/decodePacket.browser.js": `import { ERROR_PACKET, PACKET_TYPES_REVERSE } from "./commons.js";
+    export const decodePacket = (packet) => {
+      const type = typeof packet === "string" && PACKET_TYPES_REVERSE[packet[0]];
+      return type ? { type, ...(packet.length > 1 && { data: packet.slice(1) }) } : ERROR_PACKET;
+    };`,
+  "/socket.io-parser/build/esm/is-binary.js":
+    "export const isBinary = () => false; export const hasBinary = () => false;",
+  "/socket.io-parser/build/esm/binary.js":
+    "export const deconstructPacket = undefined; export const reconstructPacket = (packet) => packet;",
+};
+const withoutUnusedParts = {
+  name: "es-webchat:without-unused-parts",
+  load: (id) => Object.entries(UNUSED).find(([file]) => id.endsWith(file))?.[1] ?? null,
 };
 
 /** The licences of the packages in app.js. The file has to name each of them. */
@@ -35,7 +52,7 @@ const run = (entry, fileName, format, { define = {}, target, minify = true } = {
     logLevel: "warn",
     publicDir: false,
     define,
-    plugins: [withoutWebTransport],
+    plugins: [withoutUnusedParts],
     build: {
       outDir: `${outDir}/webchat/v1`,
       emptyOutDir: false,
