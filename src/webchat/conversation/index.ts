@@ -929,16 +929,27 @@ export const createConversation = (options: ConversationOptions): Conversation =
     typing: (active) => session.live?.typing(active),
     async loadOlder() {
       const { opened, stream, identity, live } = session;
-      const cursor = stream.older;
+      let cursor = stream.older;
       if (!opened || !identity || !cursor || stream.isLoadingOlder) return;
       stream.isLoadingOlder = true;
       changed();
-      const answer = await opened.settle(api.history(identity.secret, cursor));
-      // The history may have been loaded anew in the meantime
-      if (answer.ok && stream.older === cursor) stream.addOlder(answer.value);
+      for (;;) {
+        const answer = await opened.settle(api.history(identity.secret, cursor));
+        if (!answer.ok) {
+          stream.isLoadingOlder = false;
+          if (answer.verdict === "cursor") live?.reload();
+          else if (!["transient", "refused"].includes(answer.verdict)) return over(answer);
+          break;
+        }
+        // The history may have been loaded anew in the meantime.
+        if (stream.older !== cursor) break;
+        const count = stream.messages.length;
+        stream.addOlder(answer.value);
+        // Replay can already have supplied entire pages. Continue until something older appears.
+        if (stream.messages.length > count || !stream.older || stream.older === cursor) break;
+        cursor = stream.older;
+      }
       stream.isLoadingOlder = false;
-      if (!answer.ok && answer.verdict === "cursor") live?.reload();
-      else if (!answer.ok && !["transient", "refused"].includes(answer.verdict)) return over(answer);
       applied([]);
     },
     checkAvailability,

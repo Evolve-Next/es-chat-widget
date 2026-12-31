@@ -167,6 +167,30 @@ describe("older messages", () => {
     expect(world.api.count("GET /messages")).toBe(4);
   });
 
+  it("asking once brings some, also when many messages came while the chat was opening", async () => {
+    for (let wait = 11; wait < 30; wait++) {
+      const world = new World();
+      const tab = world.tab();
+      tab.chat.send("Hello");
+      await world.advance(500);
+      const lead = world.api.lead;
+      for (let index = 0; index < 40; index++) world.api.say(lead, `before ${index}`);
+      tab.reload();
+      tab.chat.open();
+      await world.advance(wait);
+      for (let index = 0; index < 66; index++) world.api.say(lead, `meanwhile ${index}`);
+      await world.advance(2000);
+      while (tab.state.hasOlder) {
+        const count = tab.texts.length;
+        tab.chat.loadOlder();
+        await world.advance(1000);
+        expect(tab.texts.length, String(wait)).toBeGreaterThan(count);
+      }
+      expect(tab.texts, String(wait)).toHaveLength(107);
+      expect(world.api.violations).toEqual([]);
+    }
+  });
+
   it("a failed page can be asked for again; a cursor that is too old reloads the history", async () => {
     const tab = await talking();
     for (let index = 0; index < 40; index++) world.api.say(world.api.lead, `m${index}`);
