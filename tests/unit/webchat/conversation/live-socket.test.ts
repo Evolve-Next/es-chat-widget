@@ -190,4 +190,22 @@ describe("the Visitor socket", () => {
       expect(server.auths).toHaveLength(1);
     },
   );
+
+  it.each<Transport>(["websocket", "polling"])("closed before %s is ready: nothing stays open", async (transport) => {
+    let answer: (() => void) | undefined;
+    const server = await serve([transport], undefined, {
+      allowRequest: (request, decide) => {
+        if (request.url?.includes(`transport=${transport}`)) answer = () => decide(null, true);
+        else decide("not this one", false);
+      },
+    });
+    const { socket, events } = connect(server.url);
+    await expect.poll(() => answer, PATIENCE).toBeDefined();
+    socket.close();
+    answer!();
+    // Left alone, the library would now finish connecting for nobody
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(server.io.engine.clientsCount).toBe(0);
+    expect(events).toEqual([]);
+  });
 });

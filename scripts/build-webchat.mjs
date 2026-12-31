@@ -21,13 +21,35 @@ rmSync(new URL(`../${outDir}`, import.meta.url), { recursive: true, force: true 
 /**
  * Parts of Socket.IO that Web chat never uses. Its third transport, WebTransport, is not switched on in
  * `live-socket.ts`. Binary data does not exist in the contract: every frame is JSON, and files go over HTTP
- * (`contract.test.ts` checks that). Its long-polling uses its own transport for `fetch` instead of the larger one for
- * XMLHttpRequest, and the browser's `URL` and `URLSearchParams` replace its parsers for old browsers.
+ * (`contract.test.ts` checks that). Its long-polling uses `fetch` instead of XMLHttpRequest: like its own transport for
+ * `fetch`, and closing also ends the request that waits for the next message. The browser's `URL` and `URLSearchParams`
+ * replace its parsers for old browsers. `tests/browser` runs the built app.js against a real Socket.IO server.
  */
 const UNUSED = {
   "/engine.io-client/build/esm/contrib/parseqs.js":
     "export const encode = (query) => String(new URLSearchParams(query)); export const decode = undefined;",
-  "/engine.io-client/build/esm/transports/polling-xhr.js": 'export { Fetch as XHR } from "./polling-fetch.js";',
+  "/engine.io-client/build/esm/transports/polling-xhr.js": `import { Polling } from "./polling.js";
+    export class XHR extends Polling {
+      constructor(options) {
+        super(options);
+        this._stop = new AbortController();
+      }
+      doPoll() {
+        this._ask({ signal: this._stop.signal }, (data) => this.onData(data));
+      }
+      doWrite(body, done) {
+        this._ask({ method: "POST", body }, done);
+      }
+      doClose() {
+        super.doClose();
+        this._stop.abort();
+      }
+      _ask(options, done) {
+        fetch(this.uri(), options)
+          .then((answer) => (answer.ok ? answer.text() : Promise.reject(answer.status)))
+          .then(done, (reason) => this._stop.signal.aborted || this.onError("fetch error", reason));
+      }
+    }`,
   "/engine.io-client/build/esm/contrib/parseuri.js": `export const parse = (text) => {
       const { protocol, hostname, port, pathname, search } = new URL(text);
       return { protocol: protocol.slice(0, -1), host: hostname, port, path: pathname, query: search.slice(1) };
@@ -52,16 +74,27 @@ const UNUSED = {
   "/socket.io-parser/build/esm/binary.js":
     "export const deconstructPacket = undefined; export const reconstructPacket = (packet) => packet;",
 };
+/** The versions that `UNUSED` was written for. With another one, compare each replaced file with the new original. */
+const WRITTEN_FOR = {
+  "engine.io-client": "6.6.9",
+  "engine.io-parser": "5.2.3",
+  "socket.io-client": "4.8.4",
+  "socket.io-parser": "4.2.8",
+};
 const withoutUnusedParts = () => {
   const missing = new Set(Object.keys(UNUSED));
   return {
     name: "es-webchat:without-unused-parts",
     load(id) {
       const file = Object.keys(UNUSED).find((file) => id.endsWith(file));
+      if (!file) return null;
       missing.delete(file);
-      return file ? UNUSED[file] : null;
+      const name = file.split("/")[1];
+      const { version } = JSON.parse(readFileSync(`${id.slice(0, -file.length)}/${name}/package.json`, "utf8"));
+      if (version !== WRITTEN_FOR[name])
+        this.error(`${name} is ${version}, and not ${WRITTEN_FOR[name]}: see WRITTEN_FOR`);
+      return UNUSED[file];
     },
-    /** After an update of Socket.IO a file can have another name: then this list has to be checked again. */
     buildEnd(error) {
       if (!error && hasSocket(this) && missing.size) this.error(`Not found in Socket.IO: ${[...missing].join(", ")}`);
     },
@@ -72,14 +105,30 @@ const hasSocket = (context) => [...context.getModuleIds()].some((id) => id.inclu
 
 /**
  * Long names of our own properties that become short ones in app.js. Only names that stay inside it: never one that is
- * stored, sent, handed to the loader or written as a string, because each build shortens them in its own way.
+ * stored, sent, handed to the loader or written as a string, because each build shortens them in its own way. The build
+ * fails if one of them is also a name in `KEPT`, in chat.js, or left in app.js because it is written as a string there.
  */
 const OWN_NAMES = `
   addPictures brandName businessBubbleColor businessName businessTyping canChoose checkAvailability
-  confirmNewChat declineNewChat focusHome getState hasNewsBelow hasOlder isAvailable isInSight isLoadingOlder
+  confirmNewChat declineNewChat focusHome getState hasNewsBelow isAvailable isInSight isLoadingOlder
   isMemoryOnly isMuted isResetIncomplete isVerifying limitedUntil loadOlder markViewed menuButton menuItems
-  onClosed onLost onSent onStuck onToggle privacyUrl setMuted toNews unreadCount visitorBubbleColor whatsappUrl
-`;
+  onClosed onLost onSent onStuck onToggle privacyUrl setMuted toNews visitorBubbleColor whatsappUrl
+`
+  .trim()
+  .split(/\s+/);
+/** Where names stand that others know: the contract, what app.js sends and stores, and what the loader and app.js share. */
+const KEPT = [
+  "contract/webchat/v1/openapi.json",
+  "contract/webchat/v1/schemas.json",
+  "src/webchat/contract/visitor.ts",
+  "src/webchat/conversation/store.ts",
+  "src/webchat/app-interface.ts",
+];
+const failOnOwnName = (file) => {
+  const found = readFileSync(`${root}/${file}`, "utf8").match(new RegExp(`\\b(${OWN_NAMES.join("|")})\\b`));
+  if (found) throw new Error(`${file} has the name "${found[0]}": take it out of OWN_NAMES`);
+};
+KEPT.forEach(failOnOwnName);
 
 /** The licences of the packages in app.js. The file has to name each of them. */
 const NOTICES = "https://github.com/Evolve-Next/es-chat-widget/blob/master/THIRD-PARTY-NOTICES.md";
@@ -123,7 +172,7 @@ await run("src/webchat/app/index.ts", "app.js", "es", {
     mangle: true,
     // Private names, ours and those of Socket.IO, and `OWN_NAMES`. Kept: one that it sends, and two that it writes as strings
     mangleProps: {
-      include: new RegExp(`^(_[a-zA-Z].*|${OWN_NAMES.trim().split(/\s+/).join("|")})$`),
+      include: new RegExp(`^(_[a-zA-Z].*|${OWN_NAMES.join("|")})$`),
       reserved: ["_placeholder", "_destroy", "_reconnecting"],
     },
     codegen: true,
@@ -136,5 +185,7 @@ const appVersion = createHash("sha256").update(app).digest("hex").slice(0, 10);
 await run("src/webchat/loader/index.ts", "chat.js", "iife", {
   define: { __WEBCHAT_APP_VERSION__: JSON.stringify(appVersion) },
 });
+
+for (const file of ["app.js", "chat.js"]) failOnOwnName(`${outDir}/webchat/v1/${file}`);
 
 console.log(`es-webchat v${version} (${mode}) → ${outDir}/webchat/v1/`);
