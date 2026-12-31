@@ -463,7 +463,7 @@ test("starters, choices and calendar days use --heading colour; top fade clears 
 
   await starters.first().click();
   await expect(sent).toContainText("Sent");
-  // Non-fresh conversation has top fade mask, and pinned heading sits completely below the 20 px fade
+  // Non-fresh conversation has top fade mask, and pinned heading sits completely below the 16 px fade
   const mask = await host.locator(".conversation").evaluate((el) => {
     const s = getComputedStyle(el);
     return s.maskImage || s.webkitMaskImage;
@@ -471,7 +471,7 @@ test("starters, choices and calendar days use --heading colour; top fade clears 
   expect(mask).toContain("linear-gradient");
   const viewTop = (await host.locator(".conversation").boundingBox())!.y;
   const headTop = (await sent.first().boundingBox())!.y;
-  expect(headTop - viewTop).toBeGreaterThanOrEqual(20);
+  expect(headTop - viewTop).toBeGreaterThanOrEqual(16);
 
   // Choices and calendar days match --heading
   api.say(api.lead, PROMPTS.buttons);
@@ -486,4 +486,55 @@ test("starters, choices and calendar days use --heading colour; top fade clears 
     return s.maskImage || s.webkitMaskImage;
   });
   expect(forcedMask).toBe("none");
+});
+
+test("dark palette applies to the moving layer, and a team member name rises with their answer", async ({ page }) => {
+  await installAnimControl(page);
+  const darkSettings = {
+    ...wireFixtures.default,
+    appearance: { ...wireFixtures.default.appearance, color_scheme: "dark" as const },
+  };
+  const { network } = await visit(page, { settings: darkSettings });
+  const { api } = network;
+  const ctrl = animControl(page);
+  const { received, sent, host } = await startChat(page, network);
+
+  // Person's name above an incoming answer rises alongside the bubble
+  await ctrl.clearLog();
+  api.say(api.lead, { type: "text", text: { body: "Happy to help!" }, sender_name: "Maya" });
+  await expect(host.locator(".person")).toHaveText("Maya");
+  await expect(received.last()).toHaveText("Happy to help!");
+  const personLog = await ctrl.log();
+  expect(personLog.some((a) => a.cls.includes("person") && a.duration === 260)).toBe(true);
+  expect(personLog.some((a) => a.cls.includes("bubble") && a.duration === 260)).toBe(true);
+
+  // Choices and flying heading inherit the dark palette inside .flight
+  api.say(api.lead, PROMPTS.buttons);
+  await expect(received.last().locator(".choice")).toHaveCount(3);
+  await ctrl.clearLog();
+  await ctrl.pauseNew(true);
+  await received.last().getByRole("button", { name: "Pro" }).click();
+
+  const colors = await host.locator(".panel").evaluate((panel) => {
+    const fly = panel.querySelector<HTMLElement>(".flight .fly")!;
+    const closingTitle = panel.querySelector<HTMLElement>(".flight .closing .choice-title")!;
+    const probe = document.createElement("span");
+    probe.style.color = "var(--heading)";
+    panel.append(probe);
+    const heading = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      scheme: getComputedStyle(panel).colorScheme,
+      heading,
+      flyColor: getComputedStyle(fly).color,
+      closingColor: getComputedStyle(closingTitle).color,
+    };
+  });
+  expect(colors.scheme).toBe("dark");
+  expect(colors.flyColor).toBe(colors.heading);
+  expect(colors.closingColor).toBe(colors.heading);
+
+  await ctrl.pauseNew(false);
+  await ctrl.finishAll();
+  await expect(sent.last().locator(".bubble")).toHaveText("Pro");
 });

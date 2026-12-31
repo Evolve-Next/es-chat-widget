@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
 import type { Chat, PageOptions } from "./harness.ts";
-import { findings, startChat, visit } from "./harness.ts";
+import { chat, findings, startChat, visit } from "./harness.ts";
 import type { Network } from "./network.ts";
 import { giveDocument, givePhoto, giveSound, giveVideo, LINK, pdf, photo, PLACE, PROMPTS } from "./samples.ts";
 
@@ -15,6 +15,24 @@ type State = (parts: Chat, network: Network, page: Page) => Promise<unknown>;
 const pick = (parts: Chat, ...files: ReturnType<typeof pdf>[]) =>
   parts.host.locator("input[type=file]").setInputFiles(files);
 const STATES: Record<string, State> = {
+  "two replies from one person": async ({ launcher, host, received }, { api }, page) => {
+    api.say(api.lead, "Welcome back.");
+    api.say(api.lead, "We have your order.");
+    const handle = api.handle.bind(api);
+    api.handle = (request) => {
+      const answer = handle(request);
+      if (request.method === "GET" && request.path.split("?")[0]?.endsWith("/messages")) {
+        const { messages } = answer.body.payload as { messages: { sender: string; sender_name?: string }[] };
+        for (const message of messages) if (message.sender === "business") message.sender_name = "Rae";
+      }
+      return answer;
+    };
+    await page.reload();
+    await launcher.click();
+    await expect(received).toHaveCount(2);
+    await expect(host.locator(".person")).toHaveText("Rae");
+    await expect(host.locator(".person")).toBeVisible();
+  },
   "received files": async ({ received }, { api }) => {
     for (const file of [givePhoto(api, { caption: "Front view" }), giveVideo(api), giveSound(api), giveDocument(api)])
       api.say(api.lead, file);
@@ -63,6 +81,7 @@ const STATES: Record<string, State> = {
   },
   "the choice of emoji": async ({ host }, { api }) => {
     api.say(api.lead, "Hi!");
+    await host.locator(".business .bubble").click();
     await host.getByRole("button", { name: "React" }).click();
     await expect(host.locator(".emojis")).toBeVisible();
   },
@@ -96,6 +115,7 @@ const STATES: Record<string, State> = {
 
 const LOOKS: Record<string, PageOptions> = {
   default: {},
+  dark: { html: { css: "body{background:#16181a;color:white}" } },
   "light brand colour": { settings: "light-colour" },
   "arabic, right to left": { settings: "arabic", html: { attributes: 'dir="rtl"' } },
 };
@@ -116,6 +136,10 @@ for (const [name, state] of Object.entries(STATES)) {
   for (const [look, options] of Object.entries(LOOKS)) {
     test(`axe finds nothing: ${name}, ${look}`, async ({ page }) => {
       const { errors, network } = await reach(page, state, options);
+      await expect(chat(page).dialog.or(chat(page).host.locator(".viewer:not([hidden])")).first()).toHaveCSS(
+        "color-scheme",
+        look === "dark" ? "dark" : "light",
+      );
       expect(await findings(page)).toEqual([]);
       expect(errors).toEqual([]);
       expect(network.api.violations).toEqual([]);
@@ -335,6 +359,7 @@ test("forced colours: the chosen emoji still stands out", async ({ page, browser
   const { network } = await visit(page);
   const parts = await startChat(page, network);
   network.api.say(network.api.lead, "Hi!");
+  await parts.received.click();
   await parts.host.getByRole("button", { name: "React" }).click();
   await parts.host.getByRole("button", { name: "Heart" }).click();
   await parts.host.getByRole("button", { name: "React" }).click();

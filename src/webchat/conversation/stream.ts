@@ -73,7 +73,11 @@ export class Stream {
   }
 
   addOlder({ messages, older }: HistoryAnswer): void {
-    const known = new Set(this.messages.map((message) => message.id));
+    const known = new Map(this.messages.map((message) => [message.id, message]));
+    for (const { id, senderName } of messages) {
+      const current = known.get(id);
+      if (current && current.senderName !== senderName) this._change(id, (old) => ({ ...old, senderName }));
+    }
     const fresh = messages
       .filter((message) => !known.has(message.id))
       .map((message) => {
@@ -209,6 +213,7 @@ export class Stream {
     switch (what.kind) {
       case "created":
         if (this.indexOf(what.message.id) !== -1) {
+          this._change(what.message.id, (message) => ({ ...message, senderName: what.message.senderName }));
           if (this._prefix) this.messages = [...this._prefix.values(), ...this.messages];
           this._prefix = null;
         } else if (this._prefix) this._prefix.set(what.message.id, what.message);

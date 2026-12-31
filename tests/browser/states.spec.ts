@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import type { Chat, PageOptions, Visit } from "./harness.ts";
-import { chat, findings, newNetwork, readAll, startChat, visit } from "./harness.ts";
+import { chat, draftBeforeClosing, findings, newNetwork, readAll, startChat, visit } from "./harness.ts";
 
 const DAY = 86_400_000;
 
@@ -199,6 +199,7 @@ const STATES: Record<string, State> = {
 
 const LOOKS: Record<string, PageOptions> = {
   default: {},
+  dark: { html: { css: "body{background:#16181a;color:white}" } },
   "light brand colour": { settings: "light-colour" },
   "arabic, right to left": { settings: "arabic", html: { attributes: 'dir="rtl"' } },
 };
@@ -210,6 +211,7 @@ test.describe("axe finds nothing", () => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         const visited = await visit(page, { ...options, ...page_ });
         await reach(page, visited, chat(page));
+        await expect(chat(page).dialog).toHaveCSS("color-scheme", look === "dark" ? "dark" : "light");
         expect(await findings(page)).toEqual([]);
         expect(visited.errors).toEqual([]);
         expect(visited.network.api.violations).toEqual([]);
@@ -230,9 +232,19 @@ test.describe("at 200% zoom and more, everything stays in reach", () => {
         const visited = await visit(page, options);
         const parts = chat(page);
         await reach(page, visited, parts);
+        // Wait for opening slide-in animations (rule 13) to finish before checking resting horizontal overflow
+        await page.evaluate(() =>
+          Promise.all(
+            document
+              .querySelector("es-webchat")!
+              .shadowRoot!.getAnimations()
+              .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+              .map((a) => a.finished.catch(() => {})),
+          ),
+        );
         const view = (await parts.host.locator(".conversation").boundingBox())!;
         expect(view.height).toBeGreaterThanOrEqual(48);
-        await expect(parts.field).toBeInViewport({ ratio: 0.99 });
+        await expect(name === "unavailable" ? parts.unavailable : parts.field).toBeInViewport({ ratio: 0.99 });
         const cut = await parts.dialog.evaluate((panel) =>
           [...panel.querySelectorAll<HTMLElement>("*")]
             .filter((element) => element.clientWidth && element.scrollWidth > element.clientWidth + 1)
@@ -276,12 +288,11 @@ test("unavailable: Try again asks at once, and the draft goes out when it is ove
   api.business.isAvailable = false;
   await visit(page, { network });
   const parts = chat(page);
-  const { launcher, unavailable, field, sent, host, announcer } = parts;
-  await launcher.click();
+  const { unavailable, field, sent, host, announcer } = parts;
+  await draftBeforeClosing(page, "Hello");
   await expect(unavailable).toContainText("We're currently unavailable.");
   await expect(unavailable.getByRole("link", { name: /Continue on WhatsApp/ })).toBeVisible();
-  await say(parts, "Hello");
-  await expect(field).toHaveValue("Hello");
+
   expect(api.leads).toEqual([]);
   const again = host.getByRole("button", { name: "Try again" });
   const asked = api.count("GET /availability");
@@ -295,6 +306,7 @@ test("unavailable: Try again asks at once, and the draft goes out when it is ove
   await expect(unavailable).toBeHidden();
   // The button is gone, and nothing was sent by itself
   await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Hello");
   expect(api.leads).toEqual([]);
   await field.press("Enter");
   await expect(sent).toContainText("Sent");
@@ -309,6 +321,9 @@ test("a message that arrives while the business stops: kept, and sent once on re
   await expect(parts.unavailable).toBeVisible();
   await expect(parts.sent.last()).toContainText("Not sent");
   api.business.isAvailable = true;
+  await expect(parts.host.getByRole("button", { name: "Try again" })).toHaveCount(1);
+  await parts.unavailable.getByRole("button").click();
+  await expect(parts.unavailable).toBeHidden();
   await parts.sent.last().getByRole("button", { name: "Try again" }).click();
   await expect(parts.sent.last()).toContainText("Sent");
   await expect(parts.field).toBeFocused();
@@ -622,4 +637,29 @@ test("Cloudflare's notice stays as long as the check takes", async ({ page }) =>
   await expect(link).toBeVisible();
   await page.clock.runFor(12_000);
   await expect(link).toBeVisible();
+});
+
+test("the verification line fits in place at 320 px and keeps keyboard focus", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.clock.install();
+  const { network } = await visit(page);
+  network.api.business.needsVerification = true;
+  const parts = chat(page);
+  await parts.launcher.click();
+  const foot = parts.host.locator(".foot");
+  const check = parts.host.locator(".check");
+  const before = await foot.boundingBox();
+  await say(parts, "Hello");
+  await expect(check).toBeVisible();
+  expect(await check.boundingBox()).toEqual(before);
+  await parts.send.focus();
+  await page.keyboard.press("Tab");
+  const link = check.getByRole("link");
+  await expect(link).toBeFocused();
+  await page.clock.runFor(6000);
+  await expect(link).toBeFocused();
+  await parts.field.focus();
+  await page.clock.runFor(100);
+  await expect(foot).toBeVisible();
+  expect(await foot.boundingBox()).toEqual(before);
 });

@@ -80,10 +80,12 @@ test("a photo: the small one in the chat, the whole one on the screen, and back 
 });
 
 test("a picture that is not on the screen is not loaded", async ({ page }) => {
-  const { api, received, launcher, host, finish } = await start(page);
+  const parts = await start(page);
+  const { api, network, received, launcher, host, finish } = parts;
   api.say(api.lead, givePhoto(api));
   for (let index = 0; index < 20; index++) api.say(api.lead, `Message ${index}`);
   await expect(received).toHaveCount(21);
+  await readAll(parts, network);
   await page.reload();
   const before = api.count("GET /files/:id");
   await launcher.click();
@@ -453,11 +455,15 @@ test.describe("sending files", () => {
       await expect(announcer).toContainText(words);
       await expect(uploads.locator(".failure")).toHaveText(Array(3).fill("The file was not sent."));
       await expect(host).not.toContainText(/block|temporarily|File sharing/i);
-      await expect(field).toHaveValue("My draft");
+      await expect(field).toBeHidden();
+      await expect(host.locator(".composer textarea")).toHaveValue("My draft");
       const asked = api.count(route);
       await page.waitForTimeout(1500);
       expect(api.count(route)).toBe(asked);
       api.refuseNothing();
+      await expect(host.getByRole("button", { name: /^Try again/ })).toHaveCount(1);
+      await unavailable.getByRole("button").click();
+      await expect(field).toHaveValue("My draft");
       await uploads
         .first()
         .getByRole("button", { name: /^Try again/ })

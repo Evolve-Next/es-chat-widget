@@ -21,8 +21,8 @@ export interface Scroller {
 const END = 40;
 /** This close to the top, older messages are loaded. */
 const TOP = 200;
-/** Space above the pinned heading or first new message (clears the top fade mask). */
-const MARGIN = 24;
+/** Space above the pinned heading or first new message (clears the 16 px top fade mask). */
+const MARGIN = 16;
 /** Bottom padding below the spacer. */
 const BOTTOM_PAD = 8;
 
@@ -38,7 +38,7 @@ export const createScroller = (options: {
   /** The position or the size changed. */
   onMove: () => void;
   /** The Visitor scrolled the messages themselves, or the viewport resized. */
-  onInterrupt?: (isResize: boolean) => void;
+  onInterrupt?: () => void;
 }): Scroller => {
   const { view, list, room, conversation } = options;
   let state = conversation.getState();
@@ -53,6 +53,8 @@ export const createScroller = (options: {
   let isPinned = false;
   /** Our own programmatic scroll target, so its async scroll event does not unpin the heading. */
   let expectedTop: number | null = null;
+  let lastSize = 0;
+  const viewSize = () => view.clientWidth + view.clientHeight * 1e5;
 
   const setScrollTop = (top: number) => {
     const before = view.scrollTop;
@@ -122,9 +124,12 @@ export const createScroller = (options: {
     toEnd();
     const top = topOf(first);
     // If the first unread message was already at the top (e.g. a single long answer), stay at the end
-    if (top === null || top >= MARGIN || (wasTop !== null && wasTop <= MARGIN + 80)) return;
-    setScrollTop(view.scrollTop + top - MARGIN);
-    measure();
+    if (top !== null && top < MARGIN && (wasTop === null || wasTop > MARGIN + 80)) {
+      setScrollTop(view.scrollTop + top - MARGIN);
+      measure();
+    }
+    look();
+    options.onMove();
   };
 
   /** A message counts as seen once its end was in view, and with it all before it. */
@@ -148,8 +153,8 @@ export const createScroller = (options: {
     expectedTop = null;
     if (isProgrammatic) return;
     isPinned = false;
-    options.onInterrupt?.(false);
     measure();
+    options.onInterrupt?.();
     look();
     options.onMove();
     if (view.scrollTop < TOP && isPlaced && state.hasOlder && !state.isLoadingOlder) conversation.loadOlder();
@@ -158,7 +163,10 @@ export const createScroller = (options: {
   let frame = 0;
   const observer = new ResizeObserver(() => {
     if (!view.clientHeight) return;
-    options.onInterrupt?.(true);
+    const now = viewSize();
+    if (now === lastSize) return;
+    lastSize = now;
+    options.onInterrupt?.();
     if (isPinned && headElement()) pinHead();
     else if (isAtEnd && state.items.length) {
       sizeRoom();
@@ -244,6 +252,7 @@ export const createScroller = (options: {
       const heightBefore = view.clientHeight;
       options.onMove();
       if (view.clientHeight !== heightBefore && isPinned) pinHead();
+      lastSize = viewSize();
       look();
     },
   };

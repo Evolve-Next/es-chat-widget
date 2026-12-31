@@ -318,9 +318,13 @@ test("right to left: sides follow the page, and each text its own direction", as
   expect(panel!.x + panel!.width - (ours!.x + ours!.width)).toBeLessThanOrEqual(40);
   await expect(received.first()).toHaveCSS("direction", "rtl");
   await expect(received.last()).toHaveCSS("direction", "ltr");
-  // The time comes first, read from the right, then the dot and the status; "10:35 AM" is not turned around
-  const parts = await sent.locator(".meta > *").evaluateAll((all) => all.map((e) => e.getBoundingClientRect().x));
-  expect(parts).toEqual([...parts].sort((a, b) => b - a));
+  // The time and status start at the right edge, with the time itself read left to right.
+  await sent.locator(".bubble").click();
+  await expect(sent.locator(".extra")).toHaveCSS("opacity", "1");
+  for (const selector of ["time", ".status"]) {
+    const box = (await sent.locator(selector).boundingBox())!;
+    expect(box.x + box.width).toBeCloseTo(ours!.x + ours!.width, 0);
+  }
   const [digits, half] = await sent.locator("time").evaluate((time) => {
     const at = (start: number, end: number) => {
       const range = document.createRange();

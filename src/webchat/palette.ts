@@ -99,7 +99,6 @@ export const createPalette = (primary: string, isDark = false, visitor?: string 
     heading: readable(headingSource ? toLch(headingSource) : [L, C, H], grounds, 4.5, step),
     wrong: readable([isDark ? 0.7 : 0.52, 0.17, 0.45], [...grounds, map], 4.5, step),
     "warn-bg": isDark ? "#3b2c0a" : "#fef3c7",
-    "warn-line": isDark ? "#785712" : "#fcd34d",
     "warn-ink": isDark ? "#fde68a" : "#78350f",
     whatsapp: "#146c36",
     scrim,

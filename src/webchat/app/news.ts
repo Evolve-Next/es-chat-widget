@@ -39,8 +39,8 @@ export const createNews = (options: { businessName: string; list: MessageList; s
         const fresh = isFollowing && (known !== -1 || newest === null) ? received.slice(known + 1) : [];
         if (fresh.length > READ_OUT) say(APP_TEXT.newMessages(fresh.length));
         else {
-          for (const { key } of fresh) {
-            say(`${businessName}: ${list.heard(key)}`);
+          for (const { key, senderName } of fresh) {
+            say(`${senderName || businessName}: ${list.heard(key)}`);
           }
         }
         isFollowing = true;

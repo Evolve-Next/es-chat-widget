@@ -4,7 +4,6 @@ import type { FrameLocator, Locator, Page, Route } from "@playwright/test";
 import { expect } from "@playwright/test";
 
 import { fixtures as whatsappFixtures } from "../../src/dev/fixtures.ts";
-import { contrast } from "../../src/webchat/colour.ts";
 import type { WireFixtureName } from "../../src/webchat/contract/fixtures.ts";
 import { answerSettings } from "../../src/webchat/contract/fixtures.ts";
 import type { WireSettings } from "../../src/webchat/contract/index.ts";
@@ -187,21 +186,6 @@ export type Chat = ReturnType<typeof chat>;
 /** What axe finds, and what it could not decide: a text whose contrast it cannot work out counts as unreadable. */
 export const findings = async (page: Page) => {
   const { violations, incomplete } = await new AxeBuilder({ page }).include("es-webchat").analyze();
-  // The open menu covers a part of the conversation, which is checked while the menu is closed
-  const isMenuOpen = await chat(page).menu.isVisible();
-  // The card of a question is opaque, but axe gives up when the messages behind it differ from one line to the next.
-  // Then the contrast is worked out here
-  const questionColours = await page.evaluate(() => {
-    const card = document.querySelector("es-webchat")!.shadowRoot!.querySelector("[role=alertdialog]");
-    const text = card?.querySelector("p");
-    return card && text && [getComputedStyle(text).color, getComputedStyle(card).backgroundColor];
-  });
-  const hex = (rgb: string) =>
-    `#${rgb
-      .match(/^rgb\((\d+), (\d+), (\d+)\)$/)!
-      .slice(1)
-      .map((part) => Number(part).toString(16).padStart(2, "0"))
-      .join("")}`;
   // Whether a video in a message has captions depends on who sent it. The chat gets none to show, so axe can only ask
   const isSentVideo = ({ target }: (typeof incomplete)[number]["nodes"][number]) =>
     page.evaluate((path) => {
@@ -211,17 +195,10 @@ export const findings = async (page: Page) => {
     }, target as string[]);
   const isForPeople = async (id: string, node: (typeof incomplete)[number]["nodes"][number]) =>
     id === "video-caption" && (await isSentVideo(node));
-  const isDecided = (node: (typeof incomplete)[number]["nodes"][number]) => {
-    const reason = node.any[0]?.data?.messageKey;
-    if (reason === "bgOverlap") return isMenuOpen;
-    if (reason !== "elmPartiallyObscuring" || !node.html.includes('id="confirm-text"') || !questionColours)
-      return false;
-    return contrast(hex(questionColours[0]!), hex(questionColours[1]!)) >= 4.5;
-  };
   const undecided = [];
   for (const { id, nodes } of incomplete) {
     const open = [];
-    for (const node of nodes) if (!isDecided(node) && !(await isForPeople(id, node))) open.push(node);
+    for (const node of nodes) if (!(await isForPeople(id, node))) open.push(node);
     undecided.push({ id, nodes: open });
   }
   return [...violations, ...undecided]
@@ -245,7 +222,7 @@ export const startChat = async (page: Page, { api }: Network) => {
 /** Has the Visitor read everything. With unread messages the chat opens at the first of them, and may load older ones. */
 export const readAll = async ({ jump }: Chat, { api }: Network) =>
   expect(async () => {
-    if (await jump.isVisible()) await jump.click();
+    for (let step = 0; step < 100 && (await jump.isVisible()); step++) await jump.click();
     expect(api.lead.receipts.visitor.read).toBe(api.lead.messages.at(-1)!.id);
   }).toPass();
 
@@ -283,3 +260,23 @@ export const HOSTILE_CSS = `
   button, a, textarea, svg, img, h2, p, div { display: none !important; max-width: 3px !important; margin: 50px !important; }
   main, main p, header { display: block !important; }
 `;
+
+/** Type before the first availability answer arrives. */
+export const draftBeforeClosing = async (page: Page, text: string) => {
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/webchat/availability", async (route) => {
+    await wait;
+    await route.fallback();
+  });
+  const parts = chat(page);
+  await parts.launcher.click();
+  await parts.field.fill(text);
+  release();
+  await expect(parts.unavailable).toBeVisible();
+  await expect(parts.field).toBeHidden();
+  await expect(parts.host.locator(".composer textarea")).toHaveValue(text);
+  await expect(parts.unavailable.getByRole("button")).toBeFocused();
+};

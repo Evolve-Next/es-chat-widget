@@ -10,6 +10,7 @@ export interface Notices {
   destroy(): void;
   /** Below the messages: what the Visitor has to know, or to decide. */
   element: HTMLElement;
+  closed: HTMLElement;
   /** @returns whether something new is there that the Visitor should see now */
   update(state: ConversationState, status: Status | null): boolean;
 }
@@ -33,7 +34,9 @@ export const createNotices = (options: NoticesOptions): Notices => {
   const element = h("div", { className: "notices" });
   /** What each notice shows now, so that one that stays keeps its element and its focus. */
   const shown = new Map<string, string>();
-  const slots = new Map<string, HTMLElement>();
+  const closed = h("div");
+  closed.hidden = true;
+  const slots = new Map<string, HTMLElement>([["unavailable", closed]]);
 
   /** @returns whether the notice is new or says something else than before */
   const put = (name: string, content: string | null, build: () => (HTMLElement | null)[]): boolean => {
@@ -95,6 +98,7 @@ export const createNotices = (options: NoticesOptions): Notices => {
 
   return {
     element,
+    closed,
     destroy: () => checked?.(),
     update(state, status) {
       const { phase, ended } = state;
@@ -114,13 +118,12 @@ export const createNotices = (options: NoticesOptions): Notices => {
       const wasAsked = checked !== null;
       checked?.();
       const isUnavailable = status === "unavailable";
-      const appeared = put("unavailable card", isUnavailable ? "yes" : null, () => [
+      const appeared = put("unavailable", isUnavailable ? "yes" : null, () => [
         h("p", { attrs: options.business }, formatted(settings.unavailableMessage)),
-        tryAgain(),
         options.whatsapp(),
+        tryAgain(),
       ]);
       if (appeared || (isUnavailable && wasAsked)) say(settings.unavailableMessage);
-      isNew ||= appeared;
 
       const copy = drafts.length ? APP_TEXT.endedCopy : null;
       const update = () => [
@@ -142,7 +145,7 @@ export const createNotices = (options: NoticesOptions): Notices => {
       ] as const) {
         if (put(name, isTrue ? "yes" : null, () => [paragraph(text)])) say(text);
       }
-      element.hidden = !shown.size;
+      element.hidden = shown.size === Number(isUnavailable);
       return isNew;
     },
   };

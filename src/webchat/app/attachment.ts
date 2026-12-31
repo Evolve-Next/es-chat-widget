@@ -13,12 +13,7 @@ import { activeIn, button, glyph, iconButton, save, sizeText, timeText } from ".
 
 export type FileType = "image" | "video" | "audio" | "document";
 
-/** Shapes from a tall phone picture to a wide banner; anything beyond is cut to these. */
-const TALLEST = 3 / 4;
-const WIDEST = 2;
-
-const shapeOf = ({ width, height }: MediaContent, usual: number) =>
-  String(width && height ? Math.min(Math.max(width / height, TALLEST), WIDEST) : usual);
+const shapeOf = ({ width, height }: MediaContent, usual: number) => String(width && height ? width / height : usual);
 
 export const captionOf = (text: string | null | undefined): Node[] =>
   text ? [h("p", { className: "caption", attrs: { dir: "auto", lang: "" } }, formatted(text))] : [];

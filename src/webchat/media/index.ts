@@ -76,9 +76,10 @@ export const createMedia = (options: {
   });
   const follow = () => {
     uploads.refresh();
-    voice.refresh();
-    // Minimised
-    if (!chat.getState().connection) voice.settle();
+    // Never leave a microphone running behind the closed notice. Keep the recording as a preview.
+    const { isAvailable, connection } = chat.getState();
+    if (isAvailable) voice.refresh();
+    if (!isAvailable || !connection) voice.settle();
   };
   const leave = () => {
     voice.settle();

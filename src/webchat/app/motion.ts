@@ -26,19 +26,21 @@ export const runAnimation = (
 
 const box = (el: Element) => el.getBoundingClientRect();
 const all = (root: Element, selector = CLOSING) => [...root.querySelectorAll<HTMLElement>(selector)];
-const lay = (el: HTMLElement, left: number, top: number, width: number, height: number) =>
-  (el.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`);
 
 export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLElement, onLand: () => void) => {
   const flight = h("div", { className: "flight", attrs: { "aria-hidden": "true" } });
   panel.append(flight);
+  const lay = (el: HTMLElement, left: number, top: number, width: number, height: number) => {
+    const p = box(panel);
+    el.style.cssText = `left:${left - p.left}px;top:${top - p.top}px;width:${width}px;height:${height}px`;
+    flight.append(el);
+  };
 
   const anims: Animation[] = [];
   let hiddenSaid: HTMLElement | null = null;
   let flyingKey: string | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let cameFrom: DOMRect | null = null;
-  let flightSize = "";
 
   const go = (el: Element, frames: Keyframe[], ms = MOVE_MS, delay = 0, easing = MOVE_EASE) => {
     const anim = runAnimation(el, frames, ms, delay, easing);
@@ -52,6 +54,7 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
     clearTimeout(timer);
     timer = undefined;
     for (const anim of anims.splice(0)) anim.cancel();
+    inner.style.paddingBottom = "";
     flight.replaceChildren();
     if (hiddenSaid) {
       hiddenSaid.style.opacity = "";
@@ -68,7 +71,6 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
     const choices = chosen.closest<HTMLElement>(".choices");
     const target = chosen.closest<HTMLElement>(".choice, tr");
     if (!choices || !target) return;
-    const p = box(panel);
     const v = box(view);
     const c = box(choices);
     const top = Math.max(c.top, v.top);
@@ -83,8 +85,7 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
     all(copy, "[id]").forEach((n) => n.removeAttribute("id"));
     copy.style.marginTop = `${c.top - top}px`;
     const layer = h("div", { className: "closing" }, [copy]);
-    lay(layer, c.left - p.left, top - p.top, c.width, bottom - top);
-    flight.append(layer);
+    lay(layer, c.left, top, c.width, bottom - top);
 
     const copies = all(copy);
     const hidden = hit >= 0 ? copies[hit] : all(copy, ".day")[all(choices, ".day").indexOf(chosen)];
@@ -93,6 +94,7 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
     let last: Animation | null = null;
     copies.forEach((row, i) => {
       if (i !== hit) {
+        row.style.opacity = "0";
         last =
           go(row, [{ opacity: 1 }, { opacity: 0, transform: `translateY(${ways[i]}px)` }], 240, 0, CLOSE_EASE) ?? last;
       }
@@ -122,16 +124,13 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
       const from = cameFrom;
       cameFrom = null;
       const said = row.querySelector<HTMLElement>(".bubble");
-      if (!said || reduced()) return;
-      if (!from) return void runAnimation(said, RISE, 220);
+      if (!said || !from || reduced()) return;
       const to = box(said);
       if (!to.width && !to.height) return;
 
-      const p = box(panel);
       const holder = said.cloneNode(true) as HTMLElement;
       holder.className = `bubble fly${row.classList.contains("long") ? " long" : ""}`;
-      lay(holder, to.left - p.left, to.top - p.top, to.width, to.height);
-      flight.append(holder);
+      lay(holder, to.left, to.top, to.width, to.height);
 
       const x = getComputedStyle(said).direction === "rtl" ? from.right - to.right : from.left - to.left;
       const y = from.top + from.height / 2 - (to.top + to.height / 2);
@@ -139,32 +138,31 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
       said.style.opacity = "0";
       hiddenSaid = said;
       flyingKey = key;
-      flightSize = `${view.clientWidth}x${view.clientHeight}`;
 
-      if (Math.abs(shift) > 0.5) go(inner, [{ transform: `translateY(${shift}px)` }, {}]);
+      if (Math.abs(shift) > 0.5) {
+        if (shift < 0) inner.style.paddingBottom = `${8 - shift}px`;
+        go(inner, [{ transform: `translateY(${shift}px)` }, {}]);
+      }
       const way = go(holder, [{ transform: `translate(${x}px, ${y}px)` }, {}]);
       if (!way) return stop();
       const land = () => flyingKey && stop(true);
       way.onfinish = land;
-      timer = setTimeout(() => {
-        if (way.playState !== "paused" && way.playbackRate >= 1) land();
-      }, MOVE_MS + 16);
+      timer = setTimeout(() => way.playState !== "paused" && way.playbackRate >= 1 && land(), MOVE_MS + 16);
     },
     rise(row: HTMLElement) {
       const bubble = row.querySelector<HTMLElement>(".bubble");
-      if (!bubble || reduced()) return;
+      if (!bubble) return;
       const choices = bubble.querySelector<HTMLElement>(".choices:not([hidden])");
-      const person = row.querySelector<HTMLElement>(".person");
-      const parts = [
-        ...(person ? [person] : []),
+      for (const part of [
+        row.querySelector(".person"),
         ...(choices ? [...bubble.children].filter((c) => c !== choices && !(c as HTMLElement).hidden) : [bubble]),
-      ];
-      for (const part of parts) runAnimation(part, RISE, 260);
+      ]) {
+        if (part) runAnimation(part, RISE, 260);
+      }
       if (choices) all(choices).forEach((piece, i) => runAnimation(piece, RISE, 260, (i + 1) * 40));
     },
     open(from: DOMRect | undefined, isPhone: boolean, isLeft: boolean, faders: HTMLElement[], sliders: HTMLElement[]) {
       stop();
-      if (reduced()) return;
       if (from?.width && from.height) {
         const p = box(panel);
         const inset = [from.top - p.top, p.right - from.right, p.bottom - from.bottom, from.left - p.left]
@@ -187,9 +185,6 @@ export const createMotion = (panel: HTMLElement, view: HTMLElement, inner: HTMLE
       } else {
         go(panel, [{ opacity: 0 }, {}], 200, 0, "ease-out");
       }
-    },
-    resize() {
-      if (flyingKey && `${view.clientWidth}x${view.clientHeight}` !== flightSize) stop(true);
     },
     stop,
   };

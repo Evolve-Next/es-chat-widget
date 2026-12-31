@@ -32,6 +32,7 @@ export interface ChatItem {
   /** Public ID; null until the API accepted the message. */
   id: string | null;
   sender: Side;
+  senderName?: string;
   /** ISO 8601 */
   createdAt: string;
   /** For the Visitor's messages. */
@@ -741,6 +742,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       key: message.clientMessageId ?? message.id,
       id: message.id,
       sender: message.sender,
+      senderName: message.senderName,
       createdAt: message.createdAt,
       status: statusOf(message, index),
       failure: null,

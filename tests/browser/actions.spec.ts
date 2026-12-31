@@ -103,6 +103,7 @@ test("right to left: the arrow keys follow the emoji on the screen", async ({ pa
   const { network } = await visit(page, { settings: "arabic", html: { attributes: 'dir="rtl"' } });
   const { host } = await startChat(page, network);
   network.api.say(network.api.lead, "Hi!");
+  await host.locator(".business .bubble").click();
   await host.getByRole("button", { name: "React" }).click();
   const at = async () => (await host.locator(".emoji:focus").boundingBox())!.x;
   const first = await at();
@@ -252,6 +253,7 @@ test("a reaction that was refused says so", async ({ page }) => {
   api.say(api.lead, "Your order is on its way");
   const row = message.filter({ hasText: "on its way" });
   api.refuseNext("POST /messages", "VALIDATION_FAILED");
+  await row.locator(".bubble").click();
   await row.getByRole("button", { name: "React" }).click();
   await row.getByRole("button", { name: "Heart" }).click();
   await expect(row).toContainText("Your reaction was not sent. Please try again.");

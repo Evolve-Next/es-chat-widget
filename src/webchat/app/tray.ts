@@ -93,7 +93,7 @@ export const createTray = (options: {
     if (one.url) URL.revokeObjectURL(one.url);
     picked = picked.filter((other) => other !== one);
     say(APP_TEXT.fileRemoved(one.file.name));
-    if (!isOpen()) return options.onToggle();
+    if (!isOpen()) return empty();
     const hadFocus = one.row.contains(activeIn(one.row));
     draw();
     if (!hadFocus) return;
@@ -144,6 +144,7 @@ export const createTray = (options: {
     picked = [];
     refused = [];
     options.onToggle();
+    draw();
   };
   const close = () => {
     if (!isOpen()) return;
