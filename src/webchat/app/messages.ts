@@ -36,6 +36,8 @@ export interface MessageListOptions {
  * a new one costs it 5 ms and not 30.
  */
 const GROUP_SIZE = 50;
+/** Visitor headings over this many Unicode characters step down from 24/31 to 18/27. */
+const LONG_HEADING = 90;
 
 interface Row {
   element: HTMLElement;
@@ -48,6 +50,7 @@ interface Row {
   /** What it shows. */
   item: ChatItem | null;
   canAct: boolean;
+  isPast: boolean;
 }
 
 /** The engine makes new items each time, but keeps the content of a message that did not change. */
@@ -59,6 +62,23 @@ const comparable = (content: ChatItem["content"]) =>
 const sameMeta = (item: ChatItem, other: ChatItem) =>
   (["createdAt", "status", "failure", "canRetry"] as const).every((name) => item[name] === other[name]) &&
   item.reactions.business === other.reactions.business;
+
+const isReplyContent = ({ content }: ChatItem) =>
+  content.type === "reply" || (content.type === "outgoing" && content.submission.type === "interactive");
+
+const isHeadingContent = (item: ChatItem) =>
+  item.sender === "visitor" &&
+  (item.content.type === "text" ||
+    isReplyContent(item) ||
+    (item.content.type === "outgoing" && item.content.submission.type === "text"));
+
+const headingWords = (item: ChatItem, body: HTMLElement): string => {
+  const { content } = item;
+  if (content.type === "text") return content.text;
+  if (content.type === "reply") return content.title;
+  if (content.type === "outgoing" && content.submission.type === "text") return content.submission.text.body;
+  return body.textContent ?? "";
+};
 
 /** Only the time for today, else with the date: a chat can go on for weeks. */
 const when = (createdAt: string): HTMLElement | null => {
@@ -74,7 +94,7 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
   const rows = new Map<string, Row>();
 
   const create = (item: ChatItem, canAct: boolean): Row => {
-    // Who wrote it: seen by its side and colour, and heard
+    // Who wrote it: seen by its typography, and heard
     const author = item.sender === "visitor" ? APP_TEXT.you : options.businessName;
     const body = h("div", { className: "bubble", attrs: { dir: "auto", lang: "" } });
     const meta = h("div", { className: "meta" });
@@ -86,7 +106,7 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
       meta,
     ]);
     const marks = { mine: null, problem: null };
-    return { element: row, body, meta, shown: null, reaction, marks, item: null, canAct };
+    return { element: row, body, meta, shown: null, reaction, marks, item: null, canAct, isPast: false };
   };
 
   const rowAfter = (row: Element | null) =>
@@ -176,9 +196,17 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
         take(row.element);
         rows.delete(key);
       }
+      // Everything strictly before the latest Visitor message gets the quiet past colour
+      let turnIndex = -1;
+      for (let index = items.length - 1; index >= 0; index--) {
+        if (items[index]!.sender === "visitor") {
+          turnIndex = index;
+          break;
+        }
+      }
       // There can be thousands of rows: each does something only when it has to
       let previous: Element | null = null;
-      for (const item of items) {
+      for (const [index, item] of items.entries()) {
         let row = rows.get(item.key);
         if (!row) rows.set(item.key, (row = create(item, canAct)));
         const { item: shownItem } = row;
@@ -186,8 +214,19 @@ export const createMessageList = (options: MessageListOptions): MessageList => {
           row.shown?.close?.();
           row.shown = options.render(item);
           row.body.replaceChildren(...row.shown.nodes);
+          if (item.sender === "visitor") {
+            const heading = isHeadingContent(item);
+            row.element.classList.toggle("heading", heading);
+            row.element.classList.toggle("reply", isReplyContent(item));
+            row.element.classList.toggle("long", heading && [...headingWords(item, row.body)].length > LONG_HEADING);
+          }
         } else {
           row.shown.update?.(item);
+        }
+        const isPast = turnIndex > 0 && index < turnIndex;
+        if (row.isPast !== isPast) {
+          row.isPast = isPast;
+          row.element.classList.toggle("past", isPast);
         }
         const marks = options.reactions.marks(item);
         const hasNewMarks = marks.mine !== row.marks.mine || marks.problem !== row.marks.problem;

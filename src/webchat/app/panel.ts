@@ -184,7 +184,8 @@ export const mountPanel = (
     { className: "log", attrs: { role: "log", "aria-live": "off", "aria-label": APP_TEXT.messages } },
     [list.element, uploads.element, typing, notices.element],
   );
-  const inner = h("div", { className: "inner" }, [older, loading, intro, starterGroup, log]);
+  const room = h("div", { className: "room" });
+  const inner = h("div", { className: "inner" }, [older, loading, intro, starterGroup, log, room]);
   const view = h(
     "div",
     { className: "conversation", attrs: { tabindex: "0", role: "group", "aria-label": APP_TEXT.conversation } },
@@ -329,6 +330,7 @@ export const mountPanel = (
   const scroller = createScroller({
     view,
     list,
+    room,
     conversation,
     isInSight: () => isOpen && !confirm.isOpen && !sheet.isOpen && !viewer.isOpen,
     onMove: () => drawJump(),
@@ -365,6 +367,10 @@ export const mountPanel = (
     const { phase, items, hasOlder } = state;
     if (phase !== "loading") isIntroShown = !hasOlder;
     intro.hidden = !isIntroShown;
+    intro.classList.toggle(
+      "past",
+      items.some(({ sender }) => sender === "visitor"),
+    );
     panel.classList.toggle("fresh", !items.length);
     starterGroup.hidden = phase !== "welcome" || !starters.length;
     const isStarting = items.some(({ status }) => status === "sending");
