@@ -111,11 +111,7 @@ export const mountPanel = (
   const starters = settings.starters.map((label) => {
     const starter = button("starter", "", () => {
       // A second tap while the first message is on its way would start with two
-      if (
-        starter.getAttribute("aria-disabled") !== "true" &&
-        !conversation.getState().items.length &&
-        send(label, starter)
-      ) {
+      if (!conversation.getState().items.length && send(label, starter)) {
         starterUsed = true;
         focusHome();
       }
@@ -448,7 +444,6 @@ export const mountPanel = (
     panel.classList.toggle("fresh", !items.length);
     const isStarting = items.some(({ status }) => status === "sending");
     starterGroup.hidden = phase !== "welcome" || !starters.length || status === "unavailable" || isStarting;
-    for (const button of starters) button.setAttribute("aria-disabled", String(isStarting));
     loading.hidden = phase !== "loading" || items.length > 0;
     drawOlder(state);
     list.update(

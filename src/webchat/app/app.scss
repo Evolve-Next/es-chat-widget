@@ -94,6 +94,7 @@ time,
 .card p,
 .warning p,
 .foot span,
+.check span,
 .file-gone,
 .file-problem,
 .file-facts,
@@ -279,6 +280,7 @@ time,
   overscroll-behavior: contain;
   // scroller.ts does it, the same in every browser
   overflow-anchor: none;
+  scroll-padding-block: var(--fade, 28px) 8px;
 
   &:focus-visible {
     outline-offset: -4px;
@@ -331,7 +333,7 @@ time,
   padding: 24px 0 0;
   font-size: 34px;
   font-weight: 600;
-  line-height: 40px;
+  line-height: 44px;
   letter-spacing: -0.022em;
   text-wrap: balance;
 }
@@ -904,6 +906,11 @@ code {
 
   .composer-box {
     border: 1px solid ButtonBorder;
+
+    &:focus-within {
+      outline: 2px solid Highlight;
+      outline-offset: 1px;
+    }
   }
 
   .wait .stroke {

@@ -17,6 +17,7 @@ import {
   startChat,
   visit,
 } from "./harness.ts";
+import { giveDocument, giveSound, PROMPTS } from "./samples.ts";
 
 /** The Visitor API of a business that takes no messages now. */
 const unavailableNow = () => {
@@ -43,6 +44,7 @@ test.describe("axe finds nothing", () => {
   };
   const looks: Record<string, PageOptions> = {
     default: {},
+    dark: { html: { css: "body{background:#16181a;color:white}" } },
     "light brand colour": { settings: "light-colour" },
     "arabic, right to left": { settings: "arabic", html: { attributes: 'dir="rtl"' } },
   };
@@ -424,3 +426,213 @@ for (const [side, field] of [
     expect(await findings(page)).toEqual([]);
   });
 }
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`right-to-left page (${scheme}): button, opening, travel, close, foot, English strings, calendar, menu and files`, async ({
+    page,
+  }) => {
+    const { network } = await visit(page, {
+      settings: "arabic",
+      html: {
+        attributes: 'dir="rtl"',
+        css: scheme === "dark" ? "body{background:#16181a;color:#fff}" : "",
+      },
+    });
+    const { api } = network;
+    const { launcher, dialog, close, field, send, menuButton, menu, received, sent, host } = chat(page);
+    await expect(launcher).toBeVisible();
+    await launcher.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveCSS("color-scheme", scheme);
+
+    // Close button on the left side of the RTL header; foot line keeps English attribution LTR
+    const panelBox = (await dialog.boundingBox())!;
+    const closeBox = (await close.boundingBox())!;
+    expect(closeBox.x - panelBox.x).toBeLessThan(20);
+    await expect(host.locator(".attribution")).toHaveCSS("direction", "ltr");
+    await expect(host.locator(".foot .attribution")).toHaveCSS("unicode-bidi", "plaintext");
+
+    // Travelling words in RTL stay inside the panel and land cleanly
+    await field.fill("مرحباً بكم");
+    await send.click();
+    await expect(sent).toContainText("Sent");
+    await expect(sent.locator(".status")).toHaveCSS("unicode-bidi", "plaintext");
+
+    // Calendar stays LTR, audio player stays LTR, document file and menu align cleanly
+    api.say(api.lead, PROMPTS.date);
+    api.say(api.lead, giveDocument(api, { filename: "guide.pdf" }));
+    api.say(api.lead, giveSound(api));
+    await expect(received).toHaveCount(3);
+    await expect(host.locator(".calendar")).toHaveCSS("direction", "ltr");
+    await expect(host.locator(".player")).toHaveCSS("direction", "ltr");
+    await menuButton.click();
+    await expect(menu).toBeVisible();
+    await menuButton.click();
+    expect(await findings(page)).toEqual([]);
+  });
+}
+
+test("Hindi and Gujarati texts wrap within the column without clipping", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const settings = {
+    ...wireFixtures.default,
+    appearance: { ...wireFixtures.default.appearance, name: "श्री गणेश लैंप स्टोर" },
+    welcome: {
+      message: "नमस्ते! हस्तनिर्मित पीतल के लैंप और झूमर की डिलीवरी तीन से पाँच दिनों में की जाती है।",
+      starters: ["कीमत और शिपिंग की जानकारी देखें", "ગુજરાતીમાં ઉત્પાદન અને ડિલિવરી વિશે પૂછો"],
+    },
+  };
+  const { network } = await visit(page, { settings });
+  const { api } = network;
+  const parts = chat(page);
+  await parts.launcher.click();
+  await parts.starters.nth(1).click();
+  await expect(parts.sent).toContainText("Sent");
+  api.say(
+    api.lead,
+    "અમારા દરેક હાથથી બનાવેલા પિત્તળના લેમ્પનું સંપૂર્ણ પરીક્ષણ કરવામાં આવે છે અને મફત રિટર્ન ઉપલબ્ધ છે. ऑर्डर तीन दिनों में पहुँचता है।",
+  );
+  await expect(parts.received).toHaveCount(1);
+
+  const metrics = await parts.host.locator(".panel").evaluate((panel) => {
+    const blocks = [...panel.querySelectorAll<HTMLElement>(".welcome, .message .bubble")];
+    return blocks.map((el) => {
+      const s = getComputedStyle(el);
+      return {
+        overflowX: el.scrollWidth - el.clientWidth,
+        overflowY: el.scrollHeight - el.clientHeight,
+        fontSize: parseFloat(s.fontSize),
+        lineHeight: parseFloat(s.lineHeight),
+      };
+    });
+  });
+  expect(metrics.length).toBeGreaterThanOrEqual(3);
+  for (const m of metrics) {
+    expect(m.overflowX).toBeLessThanOrEqual(1);
+    expect(m.overflowY).toBeLessThanOrEqual(1);
+    expect(m.lineHeight).toBeGreaterThanOrEqual(m.fontSize * 1.15);
+  }
+});
+
+test("Tab key traps inside the chat in sensible order on a phone, and leaves to the page and returns on desktop", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // Desktop: Tab leaves the chat to the page and comes back
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await visit(page);
+  const parts = chat(page);
+  await parts.launcher.click();
+  await expect(parts.field).toBeFocused();
+  await page.keyboard.press("Tab");
+  expect(await focused(page)).toBe("Send message");
+  await page.keyboard.press("Tab");
+  expect(await focused(page)).toContain("Privacy Policy");
+  await page.keyboard.press("Tab");
+  expect(await focused(page)).toBeNull();
+  // Shift+Tab from Close chat leaves to the host page (#buy), and Tab returns into the chat
+  await parts.close.focus();
+  await page.keyboard.press("Shift+Tab");
+  expect(await focused(page)).toBeNull();
+  await expect(page.locator("#buy")).toBeFocused();
+  await page.keyboard.press("Tab");
+  expect(await focused(page)).toBe("Close chat");
+
+  // Phone: Tab loops inside the chat in order and never escapes to the page behind
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page);
+  const phoneParts = chat(page);
+  await phoneParts.launcher.click();
+  await phoneParts.close.focus();
+  const order: (string | null)[] = [await focused(page)];
+  for (let i = 0; i < 10; i++) {
+    await page.keyboard.press("Tab");
+    order.push(await focused(page));
+  }
+  expect(order).toEqual([
+    "Close chat",
+    "Conversation",
+    "View pricing",
+    "Book a demo",
+    "Talk to sales",
+    "Get support",
+    "Chat menu",
+    "Message",
+    "Send message",
+    "Privacy Policy (opens in a new tab)",
+    "Close chat",
+  ]);
+  await page.keyboard.press("Shift+Tab");
+  expect(await focused(page)).toContain("Privacy Policy");
+});
+
+test("focus ring is visible on controls in light, dark and forced colours, never cut off by page edge or top fade", async ({
+  page,
+  browserName,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const modes: { name: string; css: string; forced: "none" | "active" }[] = [
+    { name: "light", css: "", forced: "none" },
+    { name: "dark", css: "body{background:#16181a;color:#fff}", forced: "none" },
+    ...(browserName === "webkit" ? [] : [{ name: "forced", css: "", forced: "active" as const }]),
+  ];
+  for (const mode of modes) {
+    await page.emulateMedia({ forcedColors: mode.forced, reducedMotion: "reduce" });
+    const { network } = await visit(page, { html: { css: mode.css } });
+    const { api } = network;
+    const parts = chat(page);
+    await parts.launcher.focus();
+    await expect(parts.launcher).toHaveCSS("outline-style", "solid");
+    await parts.launcher.click();
+
+    await parts.field.fill("First question");
+    await parts.field.press("Enter");
+    await expect(parts.sent).toContainText("Sent");
+    for (let i = 1; i <= 14; i++) api.say(api.lead, `Reply ${i} with a link https://example.com/${i}`);
+    await expect(parts.received).toHaveCount(14);
+    await parts.host.locator(".conversation").evaluate((el) => (el.scrollTop = el.scrollHeight));
+
+    // Composer field focus indicator (box-shadow in light/dark, solid outline in forced colours)
+    await parts.field.focus();
+    const boxRing = await parts.host.locator(".composer-box").evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { shadow: s.boxShadow, outline: s.outlineStyle };
+    });
+    expect(boxRing.shadow !== "none" || boxRing.outline === "solid", mode.name).toBe(true);
+
+    // Tab into scrolled conversation: focused control clears the 28 px top fade and stays within panel edges
+    await parts.close.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    const ringCheck = await parts.host.locator(".panel").evaluate((panel) => {
+      const root = panel.getRootNode() as ShadowRoot;
+      const active = root.activeElement as HTMLElement | null;
+      if (!active) return null;
+      const p = panel.getBoundingClientRect();
+      const conv = panel.querySelector(".conversation")!.getBoundingClientRect();
+      const r = active.getBoundingClientRect();
+      const s = getComputedStyle(active);
+      return {
+        outline: s.outlineStyle,
+        inPanelX: r.left >= p.left && r.right <= p.right,
+        belowFade: !active.closest(".conversation") || r.top >= conv.top + 27,
+      };
+    });
+    expect(ringCheck, mode.name).toEqual({ outline: "solid", inPanelX: true, belowFade: true });
+
+    await parts.field.focus();
+    for (const label of ["send", "privacy"]) {
+      await page.keyboard.press("Tab");
+      const info = await parts.host.locator(".panel").evaluate((panel) => {
+        const active = (panel.getRootNode() as ShadowRoot).activeElement as HTMLElement;
+        const p = panel.getBoundingClientRect();
+        const r = active.getBoundingClientRect();
+        return {
+          outline: getComputedStyle(active).outlineStyle,
+          inPanel: r.left >= p.left + 2 && r.right <= p.right - 2 && r.bottom <= p.bottom - 2,
+        };
+      });
+      expect(info, `${mode.name}:${label}`).toEqual({ outline: "solid", inPanel: true });
+    }
+  }
+});
