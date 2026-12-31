@@ -23,6 +23,8 @@ export const relabel = (element: HTMLElement, label: string, path: string) => {
   element.replaceChildren(glyph(path));
 };
 
+export const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" } as const;
+
 export const newTabNote = () => h("span", { className: "sr-only", text: ` (${APP_TEXT.newTab})` });
 
 /** `245760` is `240 KB`. */
@@ -47,6 +49,20 @@ export const momentText = (time: number): string => {
 };
 
 export const activeIn = (element: Element) => (element.getRootNode() as Partial<ShadowRoot>).activeElement ?? null;
+
+/** Keeps Tab cycling inside `root` over matching focusable elements. */
+export const trapTab = (root: HTMLElement, selector: string, event: KeyboardEvent, wrapRoot = false) => {
+  const stops = [...root.querySelectorAll<HTMLElement>(selector)].filter(
+    (element) => element.tabIndex >= 0 && !element.matches(":disabled") && element.getClientRects().length > 0,
+  );
+  const active = activeIn(root);
+  const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+  if (wrapRoot) {
+    if (active !== edge && (active !== root || !event.shiftKey)) return;
+  } else if (active !== edge && active !== null && root.contains(active)) return;
+  event.preventDefault();
+  (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+};
 
 /** Has the browser save a file: never opens it. */
 export const save = (url: string, name: string) => h("a", { attrs: { href: url, download: name } }).click();

@@ -1,35 +1,39 @@
 @use "look" as *;
 
 // The open chat, inside the shadow root next to loader.scss. Units are px: the page decides what a rem is.
+// All colours come from palette.ts as CSS variables.
 // `content` twice: the second one, with what a screen reader says instead (nothing), is unknown to older browsers.
 
 .panel {
   position: fixed;
-  bottom: var(--bottom, 20px);
+  top: 0;
+  bottom: 0;
   z-index: 1;
-  width: min(380px, calc(100vw - 40px));
-  height: min(640px, calc(100vh - 40px - var(--raise, 0px)));
+  width: min(460px, 100vw);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgb(0 0 0 / 12%);
-  border-radius: 16px;
-  background: #fff;
-  color: #111827;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 24%);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 28px 0 0;
+  background: var(--ground);
+  color: var(--ink);
+  box-shadow: 0 0 80px -8px var(--shade);
   overscroll-behavior: contain;
-  animation: appear 0.2s ease-out;
 
   &:focus {
     outline: none;
   }
 
   [data-side="right"] & {
-    right: calc(20px + env(safe-area-inset-right, 0px));
+    right: 0;
+    border-right: 0;
   }
 
   [data-side="left"] & {
-    left: calc(20px + env(safe-area-inset-left, 0px));
+    left: 0;
+    border-left: 0;
+    border-radius: 0 28px 0 0;
   }
 
   @media #{$phone} {
@@ -40,7 +44,7 @@
       border: 0;
       border-radius: 0;
       // Hides the page around the chat while the on-screen keyboard slides in and out
-      box-shadow: 0 0 0 100vmax #fff;
+      box-shadow: 0 0 0 100vmax var(--ground);
     }
   }
 }
@@ -48,6 +52,7 @@
 button,
 textarea {
   margin: 0;
+  color: inherit;
   font: inherit;
   letter-spacing: inherit;
 }
@@ -55,10 +60,16 @@ textarea {
 button {
   cursor: pointer;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 a {
   color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 // Our own texts are English, also on a page that reads from right to left: each keeps its full stop at its end
@@ -74,7 +85,15 @@ time,
 .menu-item span,
 .card h2,
 .card p,
-.warning p {
+.warning p,
+.foot span,
+.file-gone,
+.file-problem,
+.file-facts,
+.sheet-line,
+.sheet-problem,
+.choice-notice,
+.problem span {
   unicode-bidi: plaintext;
 }
 
@@ -87,61 +106,41 @@ time,
   white-space: nowrap;
 }
 
-// Header
+// Top line
 
 .header {
-  position: relative;
-  z-index: 1;
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
-  padding-block: calc(12px + env(safe-area-inset-top, 0px)) 12px;
-  padding-inline: 16px 8px;
-  background: var(--primary);
-  color: var(--on-primary);
-  border-bottom: 1px solid transparent;
+  gap: 8px;
+  padding-block: calc(14px + env(safe-area-inset-top, 0px)) 6px;
+  padding-inline: 32px 14px;
   // Dragging the header must not scroll the page behind
   touch-action: none;
+
+  @media #{$phone} {
+    padding-block: calc(8px + env(safe-area-inset-top, 0px)) 4px;
+    padding-inline: 24px 8px;
+  }
 }
 
-.avatar {
-  position: relative;
+.logo {
   flex: none;
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 50%;
-  background: #fff;
-  color: var(--accent);
-
-  svg {
-    width: 24px;
-    height: 24px;
-  }
-
-  img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    background: #fff;
-  }
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: cover;
 }
 
 .name {
   flex: 1;
   min-width: 0;
   margin: 0;
-  padding: 0 8px;
   overflow: hidden;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 1.3;
-  // At the side of the avatar, also when the name itself reads the other way
+  line-height: 22px;
+  // At the side of the logo, also when the name itself reads the other way
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -161,40 +160,45 @@ time,
   border: 1px solid transparent;
   border-radius: 50%;
   background: none;
-  color: inherit;
+  color: var(--quiet);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 
-  &:hover {
-    background: color-mix(in srgb, currentcolor 14%, transparent);
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--well);
+    color: var(--ink);
   }
-
-  @include focus-ring(currentcolor);
 
   &:focus-visible {
     outline-offset: -4px;
   }
 
   svg {
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
   }
 }
 
 .menu-anchor {
   position: relative;
+  flex: none;
 }
 
 .menu {
   position: absolute;
-  top: calc(100% + 4px);
-  inset-inline-end: 0;
+  inset-block: auto calc(100% + 8px);
+  inset-inline: 0 auto;
+  z-index: 3;
   width: max-content;
   max-width: 280px;
   padding: 6px;
-  border: 1px solid $line;
-  border-radius: 12px;
-  background: #fff;
-  color: #111827;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: 0 16px 40px -8px var(--shade);
 }
 
 .menu-item {
@@ -203,36 +207,20 @@ time,
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 12px;
   background: none;
-  color: inherit;
   text-align: start;
   text-decoration: none;
 
   &:hover,
   &:focus {
-    background: #f1f3f6;
+    background: var(--well);
   }
-
-  @include focus-ring;
 
   &:focus-visible {
     outline-offset: -2px;
-  }
-
-  // All labels start at the same place, with and without an icon
-  .with-icons > & {
-    padding-inline-start: 42px;
-  }
-
-  svg {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    margin-inline-start: -30px;
-    color: #15803d;
   }
 }
 
@@ -255,9 +243,9 @@ time,
   flex: none;
   margin: 0;
   padding: 6px 16px;
-  border-bottom: 1px solid #fcd34d;
-  background: #fef3c7;
-  color: #78350f;
+  border-bottom: 1px solid var(--warn-line);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
   font-size: 13px;
   text-align: center;
 }
@@ -270,9 +258,9 @@ time,
   z-index: 2;
   display: grid;
   align-items: center;
-  padding: 16px;
+  padding: 24px;
   overflow-y: auto;
-  background: rgb(17 24 39 / 60%);
+  background: var(--ground);
 
   h2 {
     font-size: 16px;
@@ -284,31 +272,50 @@ time,
 .conversation {
   flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px;
+  padding: 0 32px;
   // Whole pixels, or what the Visitor reads creeps away while things change above it: browsers scroll by whole ones
-  line-height: 22px;
+  line-height: 27px;
   overflow-y: auto;
   overscroll-behavior: contain;
   // scroller.ts does it, the same in every browser
   overflow-anchor: none;
 
-  > * {
-    flex: none;
+  &:focus-visible {
+    outline-offset: -4px;
   }
 
-  @include focus-ring;
-
-  &:focus-visible {
-    outline-offset: -2px;
+  @media #{$phone} {
+    padding-inline: 24px;
   }
 }
 
+.inner {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 100%;
+  padding-bottom: 8px;
+
+  > * {
+    flex: none;
+  }
+}
+
+// First screen: welcome and starters stand on the message field
+.fresh .intro {
+  margin-top: auto;
+}
+
+.welcome {
+  padding: 24px 0 0;
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 40px;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
 .log {
-  align-self: stretch;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -319,9 +326,14 @@ time,
   display: none;
 }
 
+.room {
+  flex: none;
+  height: 0;
+}
+
 .group + .group,
 .message + .message {
-  margin-top: 10px;
+  margin-top: 14px;
 }
 
 .message {
@@ -329,18 +341,45 @@ time,
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+  font-size: 17px;
+  line-height: 27px;
 
   &.visitor {
-    align-items: flex-end;
+    margin-top: 40px;
 
-    .bubble {
-      border-end-start-radius: 16px;
-      border-end-end-radius: 4px;
-      border-color: var(--own-line);
-      background: var(--own);
-      color: var(--on-own);
+    &.reply {
+      margin-top: 4px;
+    }
+
+    &.heading .bubble {
+      color: var(--heading);
+      font-size: 24px;
+      font-weight: 600;
+      line-height: 31px;
+      letter-spacing: -0.014em;
+      text-wrap: balance;
+    }
+
+    &.heading.long .bubble {
+      font-size: 18px;
+      line-height: 27px;
+      letter-spacing: 0;
+      text-wrap: pretty;
     }
   }
+
+  &.past .bubble,
+  &.visitor.heading.past .bubble {
+    color: var(--quiet);
+  }
+}
+
+.group:first-child > .message.visitor:first-child {
+  margin-top: 24px;
+}
+
+.intro.past .welcome {
+  color: var(--quiet);
 }
 
 .meta {
@@ -348,29 +387,25 @@ time,
   flex-wrap: wrap;
   align-items: center;
   gap: 0 4px;
-  max-width: 85%;
-  padding: 0 4px;
-  color: $muted;
+  max-width: 100%;
+  padding: 0;
+  color: var(--quiet);
   font-size: 12px;
   line-height: 18px;
-
-  .visitor > & {
-    justify-content: flex-end;
-  }
 }
 
 .reaction {
   padding: 0 6px;
-  border: 1px solid $line;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--raised);
   font-size: 14px;
   line-height: 22px;
 }
 
 .failure,
 .hint.error {
-  color: #b91c1c;
+  color: var(--wrong);
   font-weight: 500;
 }
 
@@ -389,8 +424,6 @@ time,
   text-decoration: underline;
   text-underline-offset: 2px;
 
-  @include focus-ring;
-
   svg {
     width: 16px;
     height: 16px;
@@ -399,12 +432,13 @@ time,
 
 .older {
   align-self: center;
+  margin-top: 8px;
 }
 
 .typing,
 .loading-chat {
   margin: 0;
-  color: $muted;
+  color: var(--quiet);
   font-size: 13px;
 }
 
@@ -414,21 +448,21 @@ time,
 
 .loading-chat {
   align-self: center;
+  margin-top: 16px;
 }
 
-.bubble {
-  max-width: 85%;
-  padding: 10px 14px;
-  border: 1px solid var(--bubble-line);
-  border-radius: 16px;
-  border-end-start-radius: 4px;
-  background: var(--bubble);
-  color: var(--on-bubble);
+.bubble:not(.welcome) {
+  width: 100%;
 }
 
 .bubble,
 .card,
-.starter {
+.starter,
+.choice,
+.file-name,
+a.option,
+.viewer .overlay-head h2,
+.viewer .caption {
   overflow-wrap: anywhere;
 }
 
@@ -454,7 +488,6 @@ time,
 
 code {
   padding: 1px 4px;
-  // An outline and no tint: on a coloured bubble a tint makes the text harder to read
   border: 1px solid color-mix(in srgb, currentcolor 35%, transparent);
   border-radius: 4px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -464,44 +497,56 @@ code {
 
 .bubble a,
 .card p a,
-.privacy {
+.foot a {
   border-radius: 2px;
   text-decoration: underline;
   text-underline-offset: 2px;
 
-  @include focus-ring(currentcolor);
-}
-
-.privacy {
-  color: $muted;
-  font-size: 13px;
+  &:focus-visible {
+    outline-color: currentcolor;
+  }
 }
 
 .starters {
-  align-self: stretch;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
+  flex-direction: column;
+  padding-top: 28px;
+}
+
+.starter,
+.choice {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  text-align: start;
 }
 
 .starter {
-  max-width: 100%;
+  display: block;
   min-height: 44px;
-  padding: 8px 16px;
-  border: 1px solid var(--accent);
-  border-radius: 22px;
-  background: #fff;
+  padding: 15px 0;
+  padding-inline-end: 6px;
   color: var(--accent);
+  font-size: 18px;
   font-weight: 500;
-  text-align: start;
+  line-height: 26px;
+}
 
-  &:hover {
-    // Not a tint: the text is only just readable on white
-    box-shadow: inset 0 0 0 1px var(--accent);
-  }
+.starter span,
+.choice .choice-title {
+  display: block;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-  @include focus-ring;
+.starter:hover span,
+.choice:hover .choice-title {
+  transform: translateX(6px);
+}
+
+[dir="rtl"] .starter:hover span,
+[dir="rtl"] .choice:hover .choice-title {
+  transform: translateX(-6px);
 }
 
 .notices {
@@ -510,7 +555,7 @@ code {
 }
 
 .warning {
-  color: $muted;
+  color: var(--quiet);
   font-size: 13px;
 
   p {
@@ -522,9 +567,9 @@ code {
   display: grid;
   gap: 12px;
   padding: 14px;
-  border: 1px solid $line;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: #f9fafb;
+  background: var(--raised);
 
   p,
   h2 {
@@ -534,7 +579,7 @@ code {
 
 .draft {
   padding-inline-start: 10px;
-  border-inline-start: 3px solid $line;
+  border-inline-start: 3px solid var(--line);
 }
 
 .actions {
@@ -543,27 +588,28 @@ code {
   gap: 8px;
 }
 
-.button {
-  flex: 1 1 auto;
+.button,
+.whatsapp-button {
   min-height: 44px;
   padding: 8px 16px;
-  border: 1px solid #6b7280;
   border-radius: 22px;
-  background: #fff;
-  color: #111827;
   font-weight: 600;
+}
+
+.button {
+  flex: 1 1 auto;
+  border: 1px solid var(--rim);
+  background: var(--raised);
 
   &:hover {
-    background: #f1f3f6;
+    background: var(--well);
   }
 
   &.primary {
     border-color: transparent;
-    background: var(--primary);
-    color: var(--on-primary);
+    background: var(--solid);
+    color: var(--on-solid);
   }
-
-  @include focus-ring;
 }
 
 .whatsapp-button {
@@ -571,20 +617,14 @@ code {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 8px 16px;
   border: 1px solid transparent;
-  border-radius: 22px;
-  background: #15803d;
-  color: #fff;
-  font-weight: 600;
+  background: var(--whatsapp);
+  color: var(--on-scrim);
   text-decoration: none;
 
   &:hover {
-    background: #166534;
+    filter: brightness(0.92);
   }
-
-  @include focus-ring;
 
   svg {
     flex: none;
@@ -604,7 +644,7 @@ code {
   padding: 4px 16px;
   border: 1px solid var(--accent);
   border-radius: 18px;
-  background: #fff;
+  background: var(--raised);
   color: var(--accent);
   font-size: 14px;
   font-weight: 600;
@@ -613,8 +653,6 @@ code {
     width: 18px;
     height: 18px;
   }
-
-  @include focus-ring;
 }
 
 // Composer
@@ -622,45 +660,62 @@ code {
 .composer {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-  padding: 12px 16px 8px;
-  border-top: 1px solid #e5e7eb;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 20px 0;
   touch-action: none;
+
+  @media #{$phone} {
+    padding-inline: 12px;
+  }
+}
+
+.composer-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 18px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rim);
+  transition: box-shadow 0.15s;
+
+  &:focus-within {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+
+  .icon-button {
+    border-radius: 13px;
+  }
 }
 
 .hint {
-  flex: 1 0 100%;
   margin: 0;
-  color: $muted;
+  padding-inline: 6px;
+  color: var(--quiet);
   font-size: 13px;
+  line-height: 18px;
 }
 
 .field {
   flex: 1;
   min-width: 0;
   min-height: 44px;
-  padding: 9px 14px;
-  border: 1px solid #6b7280;
-  border-radius: 22px;
-  background: #fff;
-  color: inherit;
+  padding: 10px 8px;
+  border: 0;
+  background: transparent;
   // Below 16px iOS zooms the page in when the field gets focus
   font-size: 16px;
   line-height: 24px;
   resize: none;
+  outline: none;
   touch-action: pan-y;
   overscroll-behavior: contain;
+  scrollbar-width: none;
 
   &::placeholder {
-    color: #6b7280;
+    color: var(--quiet);
     opacity: 1;
-  }
-
-  &:focus {
-    border-color: var(--accent);
-    outline: 1px solid var(--accent);
   }
 }
 
@@ -672,35 +727,42 @@ code {
   place-items: center;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 50%;
-  background: var(--primary);
-  color: var(--on-primary);
-
-  &:disabled {
-    background: #e5e7eb;
-    color: #6b7280;
-    cursor: default;
-  }
-
-  @include focus-ring;
+  border-radius: 13px;
+  background: var(--solid);
+  color: var(--on-solid);
 
   svg {
     width: 22px;
     height: 22px;
-  }
-
-  [dir="rtl"] & svg {
-    transform: scaleX(-1);
+    transform: scaleY(-1);
   }
 }
 
-.attribution {
+// Foot line ("Powered by" at start, privacy link at end; Turnstile takes its place)
+
+.foot,
+.check {
   flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 14px;
   margin: 0;
-  padding: 0 16px calc(8px + env(safe-area-inset-bottom, 0px));
-  color: $muted;
+  padding: 10px 32px calc(14px + env(safe-area-inset-bottom, 0px));
+  color: var(--quiet);
   font-size: 12px;
-  text-align: center;
+  line-height: 16px;
+  touch-action: none;
+
+  .privacy {
+    margin-inline-start: auto;
+  }
+
+  @media #{$phone} {
+    padding-inline: 24px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 // A small window at 400% zoom: the space belongs to the messages
@@ -709,12 +771,24 @@ code {
     padding-block: 2px;
   }
 
-  .avatar {
-    display: none;
+  .welcome {
+    padding-top: 8px;
+    font-size: 20px;
+    line-height: 26px;
+  }
+
+  .starters {
+    padding-top: 8px;
+  }
+
+  .starter {
+    padding: 8px 0;
+    font-size: 15px;
+    line-height: 22px;
   }
 
   .composer {
-    padding-block: 6px 4px;
+    padding-top: 6px;
   }
 
   .field {
@@ -730,35 +804,51 @@ code {
     line-height: 1.3;
   }
 
-  .attribution {
-    padding-bottom: 4px;
+  .foot,
+  .check {
+    padding-block: 4px;
   }
-}
 
-@keyframes appear {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
+  .sheet-place {
+    max-height: 80%;
+  }
+
+  .sheet {
+    gap: 6px;
+    padding-block: 6px 4px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel {
-    animation: none;
+  .panel,
+  .panel *,
+  .busy,
+  .recording-dot {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
 @media (forced-colors: active) {
-  // Both sides look alike without their colours
-  .visitor .bubble {
-    border-style: dashed;
+  .composer-box {
+    border: 1px solid ButtonBorder;
+  }
+
+  .react::before {
+    forced-color-adjust: none;
+    color: ButtonText;
   }
 
   .menu-item:focus,
   .button.primary,
-  .send:not(:disabled) {
+  .send,
+  .emoji[aria-pressed="true"] {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+  }
+
+  .progress::before {
+    background: Highlight;
   }
 }

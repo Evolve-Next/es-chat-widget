@@ -61,7 +61,6 @@ export const APP_TEXT = {
   location: "Location",
 
   // Files
-  attach: "Attach",
   attachFile: "Photo, video or file",
   files: "Files to send",
   caption: "Add a caption",
@@ -77,7 +76,6 @@ export const APP_TEXT = {
   waitingUntil: (moment: string) => `Waiting until ${moment}`,
   retryAfter: (moment: string) => `You can try again after ${moment}.`,
   loadingFile: "Loading…",
-  cannotShow: "This photo cannot be shown here. You can download it.",
   viewPhoto: "View photo",
   downloadPhoto: "Download photo",
   download: (name: string) => `Download ${name}`,
@@ -115,12 +113,9 @@ export const APP_TEXT = {
   answer: "Your answer",
   choose: "Choose",
   chooseDate: "Choose a date",
-  chosen: "chosen",
   choiceFailed: "Your choice was not sent. Please choose again.",
   answeredElsewhere: (title: string) => `Answered in another tab: ${title}`,
   timeZone: (zone: string) => `Dates in the time zone ${zone.replaceAll("_", " ")}`,
-  previousMonth: "Previous month",
-  nextMonth: "Next month",
   react: "React",
   reacted: (emoji: string) => `You reacted with ${emoji}`,
   reactionRemoved: "Reaction removed",

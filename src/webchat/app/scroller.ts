@@ -21,27 +21,46 @@ export interface Scroller {
 const END = 40;
 /** This close to the top, older messages are loaded. */
 const TOP = 200;
-/** Space above the first new message. */
-const MARGIN = 12;
+/** Space above the pinned heading or first new message. */
+const MARGIN = 16;
+/** Bottom padding below the spacer. */
+const BOTTOM_PAD = 8;
 
 /** Decides what part of the conversation is in view, and tells the conversation which messages the Visitor saw. */
 export const createScroller = (options: {
   view: HTMLElement;
   list: MessageList;
+  /** Spacer below the messages so a newly sent heading can stand at the top of the view. */
+  room: HTMLElement;
   conversation: Conversation;
   /** Is the chat open, with nothing in front of the messages? */
   isInSight: () => boolean;
   /** The position or the size changed. */
   onMove: () => void;
 }): Scroller => {
-  const { view, list, conversation } = options;
+  const { view, list, room, conversation } = options;
   let state = conversation.getState();
   /** The Visitor is at the end, and stays there when messages arrive. */
   let isAtEnd = true;
   /** Since the chat was opened, the news were shown once. */
   let isPlaced = false;
   let position = 0;
+  /** The Visitor's current turn heading (or its immediately preceding prompt) standing at the top of the view. */
+  let headKey: string | null = null;
+  /** True while the view keeps `headKey` at the top and lets the answer grow below it. */
+  let isPinned = false;
+  /** Our own programmatic scroll target, so its async scroll event does not unpin the heading. */
+  let expectedTop: number | null = null;
 
+  const setScrollTop = (top: number) => {
+    const before = view.scrollTop;
+    view.scrollTop = Math.max(0, top);
+    if (view.scrollTop !== before) expectedTop = view.scrollTop;
+  };
+  const setRoom = (px: number) => {
+    const height = `${Math.max(0, Math.round(px))}px`;
+    if (room.style.height !== height) room.style.height = height;
+  };
   const measure = () => {
     isAtEnd = view.scrollHeight - view.scrollTop - view.clientHeight < END;
     position = view.scrollTop;
@@ -49,6 +68,24 @@ export const createScroller = (options: {
   const topOf = (item: ChatItem | undefined) => {
     const row = item && list.find(item.key);
     return row ? row.getBoundingClientRect().top - view.getBoundingClientRect().top : null;
+  };
+  const headElement = () => (headKey ? (list.find(headKey) ?? null) : null);
+
+  /** Sizes the spacer so `head` can sit at `MARGIN` from the top while answers grow into the space below it. */
+  const sizeRoom = () => {
+    const head = headElement();
+    if (!head || !view.clientHeight) return setRoom(0);
+    setRoom(
+      view.clientHeight - (room.getBoundingClientRect().top - head.getBoundingClientRect().top) - MARGIN - BOTTOM_PAD,
+    );
+  };
+  const pinHead = () => {
+    const head = headElement();
+    if (!head) return;
+    sizeRoom();
+    const delta = head.getBoundingClientRect().top - view.getBoundingClientRect().top - MARGIN;
+    if (Math.abs(delta) > 0.5) setScrollTop(view.scrollTop + delta);
+    measure();
   };
 
   /** How many messages have this side above `line`. By halves: there can be thousands, and this runs while somebody scrolls. */
@@ -65,18 +102,26 @@ export const createScroller = (options: {
   };
   /** The first message whose top is in view. */
   const firstInView = (items: ChatItem[]) => items[countAbove(items, view.getBoundingClientRect().top, "top")];
+  const keepAnchor = (anchor: ChatItem | undefined, anchorTop: number | null) => {
+    const top = topOf(anchor);
+    if (top !== null && anchorTop !== null && Math.abs(top - anchorTop) > 0.5)
+      setScrollTop(view.scrollTop + top - anchorTop);
+  };
 
   const toEnd = () => {
-    view.scrollTop = view.scrollHeight;
+    setScrollTop(view.scrollHeight);
     measure();
   };
   const toNews = () => {
+    isPinned = false;
     const received = state.items.filter(({ sender }) => sender === "business");
     const first = state.unreadCount ? received[Math.max(received.length - state.unreadCount, 0)] : undefined;
+    const wasTop = topOf(first);
     toEnd();
     const top = topOf(first);
-    if (top === null || top >= MARGIN) return;
-    view.scrollTop += top - MARGIN;
+    // If the first unread message was already at the top (e.g. a single long answer), stay at the end
+    if (top === null || top >= MARGIN || (wasTop !== null && wasTop <= MARGIN + 80)) return;
+    setScrollTop(view.scrollTop + top - MARGIN);
     measure();
   };
 
@@ -96,6 +141,8 @@ export const createScroller = (options: {
   view.addEventListener("scroll", () => {
     // A hidden chat has no size, and its position is lost
     if (!view.clientHeight) return;
+    if (expectedTop === null || Math.abs(view.scrollTop - expectedTop) > 2) isPinned = false;
+    expectedTop = null;
     measure();
     look();
     options.onMove();
@@ -105,10 +152,20 @@ export const createScroller = (options: {
   let frame = 0;
   const observer = new ResizeObserver(() => {
     if (!view.clientHeight) return;
-    if (isAtEnd && state.items.length) toEnd();
+    if (isPinned && headElement()) pinHead();
+    else if (isAtEnd && state.items.length) {
+      sizeRoom();
+      toEnd();
+    } else if (state.items.length) {
+      const anchor = firstInView(state.items);
+      const anchorTop = topOf(anchor);
+      sizeRoom();
+      keepAnchor(anchor, anchorTop);
+    }
     // Both can change the size again. In here the browser would report that to the page as an error
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
+      measure();
       look();
       options.onMove();
     });
@@ -123,34 +180,58 @@ export const createScroller = (options: {
     toNews,
     hasNewsBelow: () => isPlaced && state.unreadCount > 0 && !isAtEnd,
     opened() {
-      isPlaced = false;
+      isPlaced = isPinned = false;
+      headKey = expectedTop = null;
+      setRoom(0);
     },
     uncovered: look,
-    restore() {
-      view.scrollTop = position;
-    },
+    restore: () => setScrollTop(position),
     update(next, draw) {
       const before = state;
-      // What the Visitor looks at: the first message that is in view
-      const anchor = isAtEnd ? undefined : firstInView(before.items);
+      const anchor = isAtEnd || isPinned ? undefined : firstInView(before.items);
       const anchorTop = topOf(anchor);
       const last = next.items[next.items.length - 1];
-      const isOwnNew = last?.status === "sending" && last.key !== before.items[before.items.length - 1]?.key;
+      const isNewLast = Boolean(last && last.key !== before.items[before.items.length - 1]?.key);
+      const isOwnNew = isNewLast && last?.status === "sending";
       state = next;
       const { mustSee } = draw();
 
       if (!state.items.length) {
+        headKey = null;
+        isPinned = false;
+        setRoom(0);
         if (mustSee) toEnd();
-      } else if (!isPlaced && options.isInSight()) {
-        toNews();
-        isPlaced = state.phase !== "loading";
-      } else if (isOwnNew || mustSee) {
-        toEnd();
-      } else if (isAtEnd) {
-        toNews();
       } else {
-        const top = topOf(anchor);
-        if (top !== null && anchorTop !== null) view.scrollTop += top - anchorTop;
+        if (isOwnNew || (isNewLast && last?.sender === "visitor" && isPlaced && (isAtEnd || isPinned))) {
+          const previous = state.items[state.items.length - 2];
+          headKey = last!.replyTo && previous?.id === last!.replyTo ? previous.key : last!.key;
+          isPinned = true;
+        } else if (headKey && !list.find(headKey)) {
+          headKey = null;
+          isPinned = false;
+        }
+
+        sizeRoom();
+        if (isOwnNew) {
+          isPlaced = state.phase !== "loading";
+          pinHead();
+        } else if (!isPlaced && options.isInSight()) {
+          isPinned = false;
+          toNews();
+          isPlaced = state.phase !== "loading";
+        } else if (mustSee) {
+          if (isPinned && room.style.height !== "0px") pinHead();
+          else {
+            isPinned = false;
+            toEnd();
+          }
+        } else if (isPinned) {
+          pinHead();
+        } else if (isAtEnd) {
+          toNews();
+        } else {
+          keepAnchor(anchor, anchorTop);
+        }
       }
       measure();
       look();

@@ -386,7 +386,7 @@ describe("received files", () => {
 });
 
 describe("choices", () => {
-  it.each(["button", "csat"] as const)("%s: one tap answers, and the prompt stays with its answer", async (kind) => {
+  it.each(["button", "csat"] as const)("%s: one tap answers, and choices hide once answered", async (kind) => {
     const item = received(ask({ kind, options: options("Pro", "Basic") }));
     const conversation = active([item]);
     const send = vi.spyOn(conversation, "send").mockReturnValue("key");
@@ -397,19 +397,11 @@ describe("choices", () => {
     expect(send.mock.calls).toEqual([
       [{ type: "interactive", reply_to: item.id, interactive: { type, [type]: { id: "basic" } } }],
     ]);
-    const element = find(".option");
     conversation.set({
       items: [{ ...item, content: { ...item.content, state: "answered", selectedOptionId: "basic" } as Content }],
     });
     await settle();
-    expect(all(".option").map((each) => [each.textContent, each.getAttribute("aria-disabled")])).toEqual([
-      ["Pro", "true"],
-      ["Basic (chosen)", "true"],
-    ]);
-    // The same elements, so that focus stays
-    expect(find(".option")).toBe(element);
-    button("Pro")!.click();
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(all(".choice")).toEqual([]);
     expect(find("textarea")).not.toBeNull();
   });
 
@@ -424,10 +416,10 @@ describe("choices", () => {
     expect(said()).toContain("Acme Support: Spring offer\nWhich one?\nPro");
   });
 
-  it("a choice that failed is said, once", async () => {
+  it("a choice that failed brings the choices back with its notice, said once", async () => {
     const item = received(ask({ kind: "button", options: options("Pro", "Basic") }));
     const conversation = active([item]);
-    const { said, find } = await mount(conversation);
+    const { said, find, all } = await mount(conversation);
     const choice = {
       type: "interactive",
       reply_to: item.id!,
@@ -437,16 +429,18 @@ describe("choices", () => {
     const answer = sampleItem("visitor", content, { status: "sending", replyTo: item.id });
     conversation.set({ items: [item, answer] });
     await settle();
+    expect(all(".choice")).toEqual([]);
     for (let time = 0; time < 2; time++) {
       conversation.set({ items: [item, { ...answer, status: "failed", failure: "NETWORK", canRetry: true }] });
       await settle();
     }
     const text = "Your choice was not sent. Please choose again.";
+    expect(all(".choice").map((c) => c.textContent)).toEqual(["Pro", "Basic"]);
     expect(find(".choice-notice")!.textContent).toBe(text);
     expect(said().filter((line) => line === text)).toHaveLength(1);
   });
 
-  it("a list opens over the chat, and closes when another tab has answered", async () => {
+  it("a list stands inline with its button label as group name, and hides when another tab answers", async () => {
     const question: Question = {
       kind: "list",
       button: "Departments",
@@ -457,42 +451,43 @@ describe("choices", () => {
     };
     const item = received(ask(question));
     const conversation = active([item]);
-    const { button, find, all, press, active: focus, said } = await mount(conversation);
-    button("Departments")!.click();
-    expect(all(".row").map((row) => row.textContent)).toEqual(["SalesPlans and pricing", "Support"]);
-    expect(focus()).toBe(all(".row")[0]);
-    press("Escape");
-    expect(find(".chooser")).toBeNull();
-    expect(focus()!.textContent).toBe("Departments");
-    button("Departments")!.click();
+    const { button, find, all, said } = await mount(conversation);
+    expect(button("Departments")).toBeUndefined();
+    expect(find(".choices")!.getAttribute("aria-label")).toBe("Departments");
+    expect(all(".choice").map((row) => row.textContent)).toEqual(["SalesPlans and pricing", "Support"]);
+    all(".choice")[0]!.focus();
     conversation.set({
       items: [{ ...item, content: { ...item.content, state: "answered", selectedOptionId: "sales" } as Content }],
     });
     await settle();
-    expect(find(".chooser")).toBeNull();
-    expect(find(".option.chosen")!.textContent).toBe("Sales (chosen)");
+    expect(all(".choice")).toEqual([]);
     expect(said()).toContain("Answered in another tab: Sales");
   });
 
-  it("the calendar offers the offered days only, by mouse and by keyboard", async () => {
+  it("a later message below an open question leaves its choices open", async () => {
+    const item = received(ask({ kind: "button", options: options("Pro", "Basic") }));
+    const conversation = active([item, received({ type: "text", text: "Take your time." })]);
+    const { all } = await mount(conversation);
+    expect(all(".choice").map((c) => c.textContent)).toEqual(["Pro", "Basic"]);
+  });
+
+  it("the calendar stands inline with only weeks that have offered days, across months, by mouse and keyboard", async () => {
     const dates = ["2027-01-07", "2027-01-15", "2027-02-01"].map((date) => ({ id: date, title: `Day ${date}`, date }));
     const item = received(ask({ kind: "date_picker", timeZone: "Asia/Kolkata", dates }));
     const conversation = active([item]);
     const send = vi.spyOn(conversation, "send").mockReturnValue("key");
-    const { button, all, press, active: focus, find } = await mount(conversation);
-    button("Choose a date")!.click();
-    expect(find(".month")!.textContent).toBe("January 2027");
-    expect(all(".day").map((day) => day.textContent)).toEqual(["7", "15"]);
+    const { all, press, active: focus, find } = await mount(conversation);
+    expect(all(".month").map((m) => m.textContent)).toEqual(["January 2027", "February 2027"]);
+    expect(all("button.day").map((day) => day.textContent)).toEqual(["7", "15", "1"]);
     expect(find(".zone")!.textContent).toBe("Dates in the time zone Asia/Kolkata");
-    // January 1st, 2027 is a Friday
-    expect(all("tbody tr")[0]!.textContent).toBe("12");
+    // Only the weeks with offered days: Jan weeks of 7 and 15 (2 rows), Feb week of 1 (1 row)
+    expect(all("tbody tr")).toHaveLength(3);
+    all("button.day")[0]!.focus();
     expect(focus()!.textContent).toBe("7");
     press("ArrowDown");
     expect(focus()!.textContent).toBe("15");
     press("ArrowRight");
-    expect(find(".month")!.textContent).toBe("February 2027");
     expect(focus()!.getAttribute("aria-label")).toBe("1, Day 2027-02-01");
-    press("ArrowRight");
     press("ArrowUp");
     expect(focus()!.textContent).toBe("15");
     focus()!.click();
@@ -501,7 +496,6 @@ describe("choices", () => {
       reply_to: item.id,
       interactive: { type: "date_reply", date_reply: { id: "2027-01-15" } },
     });
-    expect(find(".chooser")).toBeNull();
   });
 });
 
@@ -576,7 +570,6 @@ describe("the live region", () => {
   const fronts: [string, (parts: Awaited<ReturnType<typeof mountAll>>) => void][] = [
     ["the open chat", () => {}],
     ["a photo", ({ button }) => button("View photo")!.click()],
-    ["a list", ({ button }) => button("Pick")!.click()],
     [
       "the question before a new chat",
       ({ button }) => {
@@ -631,6 +624,11 @@ describe("the live region", () => {
 });
 
 describe("what the Visitor can send", () => {
+  const sendItems = (all: (s: string) => HTMLElement[]) =>
+    all("#menu [role=menuitem]")
+      .map((item) => item.textContent)
+      .filter((text) => text === "Photo, video or file" || text === "Location");
+
   it.each<[string, Partial<ConversationState>, Partial<Features>, boolean, (string | null)[], boolean]>([
     ["nothing before the first message", { phase: "welcome", items: [] }, {}, false, [], false],
     ["everything after it", {}, {}, true, ["Photo, video or file", "Location"], true],
@@ -643,8 +641,8 @@ describe("what the Visitor can send", () => {
     const media = sampleMedia({}, { uploads: { isAllowed } });
     const { button, all } = await mount(conversation, media, { features });
     expect(Boolean(button("Record a voice message"))).toBe(hasMicrophone);
-    button("Attach")?.click();
-    expect(all("#attach [role=menuitem]").map((item) => item.textContent)).toEqual(items);
+    button("Chat menu")?.click();
+    expect(sendItems(all)).toEqual(items);
   });
 
   const choose = (container: HTMLElement, files: File[]) => {
@@ -658,7 +656,7 @@ describe("what the Visitor can send", () => {
     const conversation = active([sampleItem("visitor", "Hello")]);
     const { container, find, all, button, media, said } = await mount(conversation);
     const add = vi.spyOn(media.uploads, "add");
-    button("Attach")!.click();
+    button("Chat menu")!.click();
     button("Photo, video or file")!.click();
     choose(container, [pdf("a.pdf"), pdf("page.html"), pdf("b.pdf")]);
     expect(find(".composer")).toBeNull();
@@ -693,7 +691,7 @@ describe("what the Visitor can send", () => {
     const conversation = active([sampleItem("visitor", "Hello")]);
     const { container, find, button, media, all } = await mount(conversation);
     (find("textarea") as HTMLTextAreaElement).value = "My draft";
-    button("Attach")!.click();
+    button("Chat menu")!.click();
     button("Photo, video or file")!.click();
     choose(container, [pdf("a.pdf")]);
     media.setUploads({ isAllowed: false });
@@ -704,8 +702,8 @@ describe("what the Visitor can send", () => {
     expect(find(".problem")!.textContent).toBe("File sharing is off. You can still send text messages.");
     button("Close this note")!.click();
     expect(find(".problem")).toBeNull();
-    button("Attach")!.click();
-    expect(all("#attach [role=menuitem]").map((item) => item.textContent)).toEqual(["Location"]);
+    button("Chat menu")!.click();
+    expect(sendItems(all)).toEqual(["Location"]);
   });
 
   const photo = (name: string) => new File(["x"], name, { type: "image/jpeg" });
@@ -862,7 +860,7 @@ describe("what the Visitor can send", () => {
           getCurrentPosition: (done) => done({ coords: { latitude: 1, longitude: 2 } } as GeolocationPosition),
         },
       });
-      button("Attach")!.click();
+      button("Chat menu")!.click();
       button("Location")!.click();
       const field = all(".location-sheet textarea")[which === "name" ? 0 : 1] as HTMLTextAreaElement;
       field.value = "🙂".repeat(limit + 1);
@@ -892,7 +890,7 @@ describe("what the Visitor can send", () => {
       const { button, find, said } = await mount(conversation, media, { geolocation: refuses });
       media.setVoice({ phase: "refused", reason: "denied" });
       expect(find(".problem")!.textContent).toContain("The microphone is blocked");
-      button("Attach")!.click();
+      button("Chat menu")!.click();
       button("Location")!.click();
       await settle();
       expect(find(".problem")!.textContent).toContain("Your location is blocked");
@@ -921,7 +919,7 @@ describe("what the Visitor can send", () => {
         });
         media.setVoice({ phase: "refused", reason: "denied" });
         expect(find(".problem")).not.toBeNull();
-        if (what !== "Record a voice message") button("Attach")!.click();
+        if (what !== "Record a voice message") button("Chat menu")!.click();
         button(what)!.click();
         expect(find(".problem")).toBeNull();
       },
@@ -939,7 +937,7 @@ describe("what the Visitor can send", () => {
       media.setUploads({ isAllowed: true });
       conversation.set({});
       await settle();
-      expect(button("Attach")).toBeDefined();
+      expect(button("Chat menu")).toBeDefined();
       expect(find(".problem")).toBeNull();
     });
 
@@ -1131,7 +1129,7 @@ describe("what the Visitor can send", () => {
     await world.advance(1000);
     await settle();
     expect(geolocation.getCurrentPosition).not.toHaveBeenCalled();
-    button("Attach")!.click();
+    button("Chat menu")!.click();
     button("Location")!.click();
     answer({ coords: { latitude: 28.6129, longitude: 77.2295 } } as GeolocationPosition);
     await world.advance(1000);
@@ -1151,16 +1149,17 @@ describe("what the Visitor can send", () => {
 
   it("minimising closes what is in front, and ends nothing that was begun", async () => {
     const media = sampleMedia(
-      {},
+      { photo: { state: "ready", url: "blob:p", inline: "image", size: 1 } },
       { voice: { phase: "preview", url: "blob:v", durationMs: 1000, stoppedBy: "visitor" } },
     );
-    const item = received(ask({ kind: "list", button: "Pick", sections: [{ title: null, options: options("A") }] }));
+    const item = received({ type: "image", media: file({ id: "photo" }) });
     const { panel, button, find } = await mount(active([item]), media);
-    button("Pick")!.click();
+    button("View photo")!.click();
+    expect(find(".viewer")).not.toBeNull();
     panel.hide();
     panel.open(false);
     await settle();
-    expect(find(".chooser")).toBeNull();
+    expect(find(".viewer")).toBeNull();
     expect(media.voice.getState().phase).toBe("preview");
     panel.unmount!();
     expect(media.calls).toEqual(["destroy"]);
@@ -1173,7 +1172,7 @@ it("the Visitor can type an answer when no offered date exists", async () => {
   dates[0]!.date = "2027-02-30";
   expect(problem("VisitorMessage", message)).toBeFalsy();
   const months = calendar({ kind: "date_picker", dates, timeZone });
-  expect(() => createCalendarView(months, vi.fn(), vi.fn())).not.toThrow();
+  expect(() => createCalendarView(months, timeZone, vi.fn())).not.toThrow();
   const question = received(ask({ kind: "date_picker", dates, timeZone }));
   const { button, find, container } = await mount(active([question]));
   expect(button("Choose a date")).toBeUndefined();

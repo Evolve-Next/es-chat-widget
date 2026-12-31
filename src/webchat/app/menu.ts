@@ -1,7 +1,7 @@
 import { h } from "../../core/dom";
-import { MENU_PATH } from "../icons";
+import { PLUS_PATH } from "../icons";
 import { APP_TEXT } from "../strings";
-import { iconButton } from "./ui";
+import { activeIn, iconButton } from "./ui";
 
 export interface Menu {
   /** The button and its menu. */
@@ -14,22 +14,15 @@ export interface Menu {
   handleKey(event: KeyboardEvent): boolean;
 }
 
-/** The header's menu: a button that opens a list of links and actions, by mouse or by keyboard (ARIA menu button pattern). */
-export const createMenu = (
-  items: HTMLElement[],
-  { id, label, path } = { id: "menu", label: APP_TEXT.menu, path: MENU_PATH },
-): Menu => {
-  const list = h("div", { className: "menu", attrs: { id, role: "menu", "aria-label": label } }, items);
-  list.classList.toggle(
-    "with-icons",
-    items.some((item) => item.querySelector("svg")),
-  );
-  const button = iconButton("icon-button", label, path, () => {
+/** The "+" menu beside the message field: opens a list of links and actions, by mouse or keyboard (ARIA menu button pattern). */
+export const createMenu = (items: HTMLElement[]): Menu => {
+  const list = h("div", { className: "menu", attrs: { id: "menu", role: "menu", "aria-label": APP_TEXT.menu } }, items);
+  const button = iconButton("icon-button", APP_TEXT.menu, PLUS_PATH, () => {
     set(list.hidden === true);
     if (!list.hidden) focusItem(0);
   });
   button.setAttribute("aria-haspopup", "menu");
-  button.setAttribute("aria-controls", id);
+  button.setAttribute("aria-controls", "menu");
   const visible = () => items.filter((item) => !item.hidden);
   for (const item of items) {
     if (!item.role) item.setAttribute("role", "menuitem");
@@ -48,7 +41,7 @@ export const createMenu = (
 
   list.addEventListener("click", () => {
     // Unless the item has moved focus on, to its question
-    const hasFocus = list.contains((list.getRootNode() as ShadowRoot).activeElement);
+    const hasFocus = list.contains(activeIn(list));
     set(false);
     if (hasFocus) button.focus();
   });

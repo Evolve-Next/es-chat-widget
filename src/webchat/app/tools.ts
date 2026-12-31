@@ -7,7 +7,7 @@ import type { LocationShare } from "../actions";
 import { createLocation, locationProblem } from "../actions";
 import type { Features } from "../contract/features";
 import type { Conversation, ConversationState } from "../conversation";
-import { CLOSE_PATH, MIC_PATH, PLUS_PATH } from "../icons";
+import { CLOSE_PATH, MIC_PATH } from "../icons";
 import type { Media } from "../media";
 import { uploadProblem, voiceProblem } from "../media";
 import { APP_TEXT } from "../strings";
@@ -20,6 +20,8 @@ import { activeIn, button, iconButton } from "./ui";
 export interface Tools {
   /** Before the message field. The menu joins them when it has something to offer. */
   buttons: HTMLElement[];
+  /** The "+" button that opens the chat menu. */
+  menuButton: HTMLElement;
   /** Why the last file, voice note or location did not work. Above the message field. */
   problem: HTMLElement;
   /** Instead of the message field, while `isOpen`. */
@@ -42,6 +44,8 @@ export interface ToolsOptions {
   media: Media;
   features: Features;
   geolocation: Pick<Geolocation, "getCurrentPosition"> | undefined;
+  /** Extra items in the "+" menu (start new chat, sound, Continue on WhatsApp). */
+  menuItems: HTMLElement[];
   /** The sheet opened or closed. */
   onChange(): void;
   /** The sheet closed: back to the message field. */
@@ -67,7 +71,7 @@ export const createTools = (options: ToolsOptions): Tools => {
     tell("");
     location.ask();
   });
-  const menu = createMenu([fileItem, locationItem], { id: "attach", label: APP_TEXT.attach, path: PLUS_PATH });
+  const menu = createMenu([fileItem, locationItem, ...options.menuItems]);
   const microphone = iconButton("icon-button", APP_TEXT.recordVoice, MIC_PATH, () => {
     tell("");
     voice.start();
@@ -170,6 +174,7 @@ export const createTools = (options: ToolsOptions): Tools => {
 
   return {
     buttons: [microphone],
+    menuButton: menu.button,
     problem,
     sheet,
     get isOpen() {

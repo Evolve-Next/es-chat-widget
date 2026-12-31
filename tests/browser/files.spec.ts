@@ -16,7 +16,6 @@ import {
   pdf,
   photo,
   PLACE,
-  PROMPTS,
   silence,
   upload,
 } from "./samples.ts";
@@ -31,7 +30,7 @@ const start = async (page: Page, options: PageOptions = {}) => {
   api.files.scanMs = 100;
   const parts = await startChat(page, network);
   const { host } = parts;
-  const attach = host.getByRole("button", { name: "Attach" });
+  const attach = host.getByRole("button", { name: "Chat menu" });
   return {
     ...parts,
     api,
@@ -641,27 +640,20 @@ test("a recording that goes down with its chat: the Visitor is told, as for file
   await expect(host).toContainText(/(recording|voice (message|note)).*not sent/i, { timeout: 2000 });
 });
 
-test("a message behind a photo or a list is not seen until that is closed", async ({ page }) => {
-  const { api, received, host, viewer, finish } = await start(page);
-  const chooser = host.locator(".chooser");
+test("a message behind a photo is not seen until that is closed", async ({ page }) => {
+  const { api, received, viewer, finish } = await start(page);
   const isRead = (id: string) => api.lead.receipts.visitor.read === id;
-  api.say(api.lead, givePhoto(api));
-  const list = api.say(api.lead, PROMPTS.list);
-  await expect.poll(() => isRead(list.id)).toBe(true);
-  for (const [name, front] of [
-    [/^View photo/, viewer],
-    ["Departments", chooser],
-  ] as const) {
-    await received.getByRole("button", { name }).click();
-    await expect(front).toBeVisible();
-    const hidden = api.say(api.lead, "Are you still there?");
-    await expect(received.last()).toHaveText("Are you still there?");
-    await page.waitForTimeout(500);
-    expect(isRead(hidden.id)).toBe(false);
-    await page.keyboard.press("Escape");
-    await expect(front).toBeHidden();
-    await expect.poll(() => isRead(hidden.id)).toBe(true);
-  }
+  const photo = api.say(api.lead, givePhoto(api));
+  await expect.poll(() => isRead(photo.id)).toBe(true);
+  await received.getByRole("button", { name: /^View photo/ }).click();
+  await expect(viewer).toBeVisible();
+  const hidden = api.say(api.lead, "Are you still there?");
+  await expect(received.last()).toHaveText("Are you still there?");
+  await page.waitForTimeout(500);
+  expect(isRead(hidden.id)).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(viewer).toBeHidden();
+  await expect.poll(() => isRead(hidden.id)).toBe(true);
   finish();
 });
 
@@ -700,14 +692,17 @@ test.describe("what is offered", () => {
     const host = page.locator("es-webchat");
     await host.getByRole("button", { name: /^Ask us, chat with / }).click();
     await expect(host.getByRole("textbox", { name: "Message" })).toBeVisible();
-    await expect(host.getByRole("button", { name: "Attach" })).toHaveCount(0);
+    await host.getByRole("button", { name: "Chat menu" }).click();
+    await expect(host.getByRole("menuitem")).toHaveText(["Continue on WhatsApp (opens in a new tab)"]);
     await expect(host.getByRole("button", { name: "Record a voice message" })).toHaveCount(0);
   });
 
   test("only what the settings allow", async ({ page }) => {
     const settings = { ...wireFixtures.default, features: { file_uploads: false, voice_notes: true, location: false } };
     const { attach, host } = await start(page, { settings });
-    await expect(attach).toHaveCount(0);
+    await attach.click();
+    await expect(host.getByRole("menuitem", { name: "Photo, video or file" })).toHaveCount(0);
+    await expect(host.getByRole("menuitem", { name: "Location" })).toHaveCount(0);
     await expect(host.getByRole("button", { name: "Record a voice message" })).toHaveCount(0);
   });
 
@@ -717,7 +712,8 @@ test.describe("what is offered", () => {
     await page.reload();
     await launcher.click();
     await attach.click();
-    await expect(host.getByRole("menuitem")).toHaveText(["Location"]);
+    await expect(host.getByRole("menuitem", { name: "Photo, video or file" })).toHaveCount(0);
+    await expect(host.getByRole("menuitem", { name: "Location" })).toHaveCount(1);
     await expect(host.getByRole("button", { name: "Record a voice message" })).toHaveCount(0);
   });
 

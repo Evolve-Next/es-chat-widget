@@ -53,15 +53,13 @@ const STATES: Record<string, State> = {
     await received.getByRole("button", { name: "Good" }).click();
     await expect(sent.last()).toContainText("Sent");
   },
-  "a list": async ({ received, host }, { api }) => {
+  "a list": async ({ host }, { api }) => {
     api.say(api.lead, PROMPTS.list);
-    await received.getByRole("button", { name: "Departments" }).click();
-    await expect(host.locator(".row")).toHaveCount(4);
+    await expect(host.locator(".choice")).toHaveCount(4);
   },
-  "a calendar": async ({ received, host }, { api }) => {
+  "a calendar": async ({ host }, { api }) => {
     api.say(api.lead, PROMPTS.date);
-    await received.getByRole("button", { name: "Choose a date" }).click();
-    await expect(host.locator(".day")).toHaveCount(3);
+    await expect(host.locator("button.day")).toHaveCount(4);
   },
   "the choice of emoji": async ({ host }, { api }) => {
     api.say(api.lead, "Hi!");
@@ -69,8 +67,8 @@ const STATES: Record<string, State> = {
     await expect(host.locator(".emojis")).toBeVisible();
   },
   "the attach menu": async ({ host }) => {
-    await host.getByRole("button", { name: "Attach" }).click();
-    await expect(host.getByRole("menuitem")).toHaveCount(2);
+    await host.getByRole("button", { name: "Chat menu" }).click();
+    await expect(host.locator("#menu .menu-item:not([hidden])")).toHaveCount(5);
   },
   "files to send": async (parts) => {
     await pick(parts, photo(), pdf("brief.pdf"), { ...pdf("page.html"), mimeType: "text/html" });
@@ -90,7 +88,7 @@ const STATES: Record<string, State> = {
     await expect(host.getByRole("progressbar")).toHaveCount(2);
   },
   "a location to confirm": async ({ host }) => {
-    await host.getByRole("button", { name: "Attach" }).click();
+    await host.getByRole("button", { name: "Chat menu" }).click();
     await host.getByRole("menuitem", { name: "Location" }).click();
     await expect(host.locator(".location-sheet .map")).toBeVisible();
   },
@@ -208,7 +206,7 @@ for (const height of [340, 280]) {
     });
     test("the name of a location can be read while it is typed", async ({ page }) => {
       const { host } = await begin(page);
-      await host.getByRole("button", { name: "Attach" }).click();
+      await host.getByRole("button", { name: "Chat menu" }).click();
       await host.getByRole("menuitem", { name: "Location" }).click();
       await expect(host.locator(".location-sheet .map")).toBeVisible();
       await fits(page, ".location-sheet .words");
@@ -249,7 +247,7 @@ const LONG: Record<string, State> = {
     api.say(api.lead, { type: "location", location: { ...PLACE.location, name: long(90), address: long(200) } });
     await expect(received).toHaveCount(5);
   },
-  "an open list": async ({ received, host }, { api }) => {
+  "an open list": async ({ host }, { api }) => {
     const rows = Array.from({ length: 5 }, (_, at) => ({
       id: `opt_long${at}`,
       title: long(24),
@@ -268,8 +266,7 @@ const LONG: Record<string, State> = {
         },
       },
     });
-    await received.getByRole("button", { name: long(20) }).click();
-    await expect(host.locator(".row")).toHaveCount(10);
+    await expect(host.locator(".choice")).toHaveCount(10);
   },
   "files to send": async (parts) => {
     await pick(parts, pdf(`${long(120)}.pdf`), pdf("b.pdf"), { ...pdf(`${long(80)}.html`), mimeType: "text/html" });
@@ -306,17 +303,15 @@ test.describe("a wide font, 360 px, the longest words", () => {
   }
 });
 
-test("right to left: files, choices and the sheet follow, the calendar and a recording do not", async ({ page }) => {
+test("right to left: files and choices follow, the calendar and a recording do not", async ({ page }) => {
   const { host, received, network } = await reach(page, STATES["open choices"]!, LOOKS["arabic, right to left"]);
   expect(await received.last().evaluate((bubble) => getComputedStyle(bubble.closest(".message")!).direction)).toBe(
     "rtl",
   );
-  await received.getByRole("button", { name: "Choose a date" }).click();
   await expect(host.locator(".calendar")).toHaveCSS("direction", "ltr");
-  await page.keyboard.press("Escape");
   network.api.say(network.api.lead, giveSound(network.api));
   await expect(received.last().locator(".player")).toHaveCSS("direction", "ltr");
-  const attach = (await host.getByRole("button", { name: "Attach" }).boundingBox())!;
+  const attach = (await host.getByRole("button", { name: "Chat menu" }).boundingBox())!;
   const send = (await host.getByRole("button", { name: "Send message" }).boundingBox())!;
   expect(attach.x).toBeGreaterThan(send.x);
 });
@@ -334,17 +329,19 @@ test("without motion nothing pulses, and with it the wait shows", async ({ page 
   await expect(button).toHaveCSS("animation-name", "wait");
 });
 
-test("forced colours: the answer still stands out", async ({ page, browserName }) => {
+test("forced colours: the chosen emoji still stands out", async ({ page, browserName }) => {
   test.skip(browserName === "webkit", "WebKit has no forced colours");
   await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
   const { network } = await visit(page);
   const parts = await startChat(page, network);
-  await STATES["choices made"]!(parts, network, page);
+  network.api.say(network.api.lead, "Hi!");
+  await parts.host.getByRole("button", { name: "React" }).click();
+  await parts.host.getByRole("button", { name: "Heart" }).click();
+  await parts.host.getByRole("button", { name: "React" }).click();
   const colour = (selector: string) =>
-    parts.received
-      .first()
+    parts.host
       .locator(selector)
       .first()
       .evaluate((element) => getComputedStyle(element).backgroundColor);
-  expect(await colour(".option.chosen")).not.toBe(await colour(".option:not(.chosen)"));
+  expect(await colour('.emoji[aria-pressed="true"]')).not.toBe(await colour('.emoji[aria-pressed="false"]'));
 });

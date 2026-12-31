@@ -7,7 +7,8 @@ export interface WebChatSettings {
   primaryColor: string;
   /** Background of the Visitor's own messages. The primary colour unless the business picked another. */
   visitorBubbleColor: string;
-  businessBubbleColor: string;
+  /** Colour for the page ground, or null to derive it from the primary colour. */
+  businessBubbleColor: string | null;
   side: "left" | "right";
   welcomeMessage: string;
   /** Zero to four plain labels. */
@@ -27,7 +28,6 @@ export type LauncherSettings = Pick<WebChatSettings, "name" | "primaryColor" | "
 export const DEFAULT_LAUNCHER = { name: "Chat", primaryColor: "#2563EB" } as const;
 export const DEFAULT_SETTINGS = {
   ...DEFAULT_LAUNCHER,
-  businessBubbleColor: "#F1F3F6",
   welcomeMessage: "Hello! How can we help you?",
   unavailableMessage: "We're currently unavailable. Please try again later.",
 } as const;

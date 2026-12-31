@@ -54,7 +54,7 @@ for (const size of [
           await page.locator(".es-chat-dismiss").click();
           await expect(launcher).toBeVisible();
 
-          // Ours open: not raised over the WhatsApp button (D4); opposite side stays apart
+          // Ours open: full height column covers the button on the same side, stays apart from the opposite side
           await launcher.click();
           await expect(dialog).toBeVisible();
           const raiseWhileOpen = await page.evaluate(() =>
@@ -67,7 +67,8 @@ for (const size of [
             await expectBox(dialog, { x: 0, y: 0, ...size });
           } else {
             const [box] = await boxes(dialog);
-            expect(box!.y).toBeGreaterThanOrEqual(0);
+            expect(box!.y).toBe(0);
+            expect(box!.height).toBe(size.height);
             if (whatsapp === "left") {
               await expectApart(dialog, theirs);
               await theirs.click();

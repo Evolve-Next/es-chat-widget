@@ -90,7 +90,7 @@ const STATES: Record<string, State> = {
       network.verification = "is slow";
       await parts.launcher.click();
       await say(parts, "Hello");
-      await expect(parts.host.locator(".hint").first()).toContainText("Cloudflare Turnstile");
+      await expect(parts.host.locator(".check")).toContainText("Cloudflare Turnstile");
     },
   },
   "failed verification": {
@@ -192,7 +192,7 @@ const STATES: Record<string, State> = {
       await parts.launcher.click();
       await parts.field.fill("a".repeat(4100));
       await expect(parts.host.locator("#counter")).toContainText("4 characters too long");
-      await expect(parts.host.locator("#counter")).toHaveCSS("color", "rgb(185, 28, 28)");
+      await expect(parts.host.locator("#counter")).toHaveClass(/error/);
     },
   },
 };

@@ -206,10 +206,9 @@ test("works under a policy that allows only the CDN and the API", async ({ page 
   const { launcher, dialog, host } = chat(page);
   await launcher.click();
   await expect(dialog).toBeVisible();
-  // Styled, and the picture that the policy blocks gives way to the icon
-  expect((await dialog.boundingBox())!.width).toBe(380);
-  await expect(host.locator(".avatar img")).toHaveCount(0);
-  await expect(host.locator(".avatar svg")).toBeVisible();
+  // Styled, and the picture that the policy blocks is removed cleanly
+  expect((await dialog.boundingBox())!.width).toBe(460);
+  await expect(host.locator(".logo")).toHaveCount(0);
   expect(errors).toEqual([]);
   // The one style is the page's own: the policy is on, and it stops nothing that the chat needs
   const blocked = await page.evaluate(() => (window as unknown as { blocked: string[] }).blocked);
