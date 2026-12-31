@@ -4,8 +4,26 @@ import errors from "../../../contract/webchat/v1/fixtures/visitor/errors.json";
 import oldApi from "../../../contract/webchat/v1/fixtures/visitor/old_api.json";
 import examples from "../../../contract/webchat/v1/fixtures/visitor/settings.json";
 import limits from "../../../contract/webchat/v1/limits.json";
+import { $defs as schemas } from "../../../contract/webchat/v1/schemas.json";
 import { readLauncher, readResponse, readSettings, settingsRequest } from "../../../src/webchat/contract";
 import { DEFAULT_SETTINGS } from "../../../src/webchat/settings";
+
+it("nothing on the socket is binary: `build-webchat.mjs` leaves that half of Socket.IO out of app.js", () => {
+  const seen = new Set<string>();
+  const walk = (name: string) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    // The words in a description are no format
+    const text = JSON.stringify(schemas[name as keyof typeof schemas], (key, value: unknown) =>
+      key === "description" ? undefined : value,
+    );
+    expect(text, name).not.toMatch(/binary|contentEncoding|contentMediaType|base64/i);
+    for (const [, next] of text.matchAll(/"#\/\$defs\/(\w+)"/g)) walk(next!);
+  };
+  for (const name of ["SocketAuth", "SocketVisitorEvent", "SocketServerEvent", "SocketConnectError"]) walk(name);
+  // It did follow the references
+  expect(seen.size).toBeGreaterThan(10);
+});
 
 describe("settingsRequest", () => {
   it("sends the widget key in a header, never in the URL", () => {

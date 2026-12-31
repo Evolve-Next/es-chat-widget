@@ -20,7 +20,8 @@ rmSync(new URL(`../${outDir}`, import.meta.url), { recursive: true, force: true 
 
 /**
  * Parts of Socket.IO that Web chat never uses. Its third transport, WebTransport, is not switched on in
- * `live-socket.ts`. Binary data does not exist in the contract: every frame is JSON, and files go over HTTP.
+ * `live-socket.ts`. Binary data does not exist in the contract: every frame is JSON, and files go over HTTP
+ * (`contract.test.ts` checks that).
  */
 const UNUSED = {
   "/engine.io-client/build/esm/transports/webtransport.js": "export const WT = undefined;",
@@ -37,10 +38,23 @@ const UNUSED = {
   "/socket.io-parser/build/esm/binary.js":
     "export const deconstructPacket = undefined; export const reconstructPacket = (packet) => packet;",
 };
-const withoutUnusedParts = {
-  name: "es-webchat:without-unused-parts",
-  load: (id) => Object.entries(UNUSED).find(([file]) => id.endsWith(file))?.[1] ?? null,
+const withoutUnusedParts = () => {
+  const missing = new Set(Object.keys(UNUSED));
+  return {
+    name: "es-webchat:without-unused-parts",
+    load(id) {
+      const file = Object.keys(UNUSED).find((file) => id.endsWith(file));
+      missing.delete(file);
+      return file ? UNUSED[file] : null;
+    },
+    /** After an update of Socket.IO a file can have another name: then this list has to be checked again. */
+    buildEnd(error) {
+      if (!error && hasSocket(this) && missing.size) this.error(`Not found in Socket.IO: ${[...missing].join(", ")}`);
+    },
+  };
 };
+/** The loader has no socket. */
+const hasSocket = (context) => [...context.getModuleIds()].some((id) => id.includes("/engine.io-client/"));
 
 /** The licences of the packages in app.js. The file has to name each of them. */
 const NOTICES = "https://github.com/Evolve-Next/es-chat-widget/blob/master/THIRD-PARTY-NOTICES.md";
@@ -52,7 +66,7 @@ const run = (entry, fileName, format, { define = {}, target, minify = true } = {
     logLevel: "warn",
     publicDir: false,
     define,
-    plugins: [withoutUnusedParts],
+    plugins: [withoutUnusedParts()],
     build: {
       outDir: `${outDir}/webchat/v1`,
       emptyOutDir: false,
