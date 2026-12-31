@@ -2,20 +2,18 @@ import { h } from "../../core/dom";
 import { WHATSAPP_PATH } from "../../core/icons";
 import { createActions, visibleItems } from "../actions";
 import type { WebChatFrame, WebChatPanel } from "../app-interface";
-import { contrast, paint } from "../colour";
 import type { Features } from "../contract/features";
 import type { ChatItem, Conversation, ConversationState } from "../conversation";
-import { CHAT_PATH, CLOSE_PATH, DOWN_PATH } from "../icons";
+import { CLOSE_PATH, DOWN_PATH } from "../icons";
 import type { Media } from "../media";
+import { createPalette } from "../palette";
 import type { WebChatSettings } from "../settings";
-import { DEFAULT_SETTINGS } from "../settings";
 import { APP_TEXT } from "../strings";
 import { createAnnouncer } from "./announcer";
 import { createComposer, isComposing } from "./composer";
 import { createConfirm } from "./confirm";
 import { createContent } from "./content";
 import { formatted } from "./format";
-import { createMenu } from "./menu";
 import { createMessageList } from "./messages";
 import { createNews } from "./news";
 import { createNotices } from "./notices";
@@ -37,6 +35,8 @@ const newTabLink = (className: string, label: string, href: string, children: No
     newTabNote(),
   ]);
 
+const OPEN_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+
 /** What the chat can do besides text. */
 export interface Extras {
   media: Media;
@@ -55,6 +55,7 @@ export const mountPanel = (
   { media, features, geolocation }: Extras,
 ): WebChatPanel => {
   let isOpen = false;
+  let openAnim: Animation | null = null;
   const announcer = createAnnouncer();
   const { say } = announcer;
   // Business text is in the language of the page, as far as anyone knows; ours is English
@@ -65,15 +66,25 @@ export const mountPanel = (
       : null;
   const present = (nodes: (HTMLElement | null)[]) => nodes.filter((node) => node !== null);
 
-  // Header
-  const avatar = h("div", { className: "avatar" }, [glyph(CHAT_PATH)]);
+  // Top line: business name (with picture if set) and close
+  const name = h("h2", { className: "name", attrs: { id: "name", ...business }, text: settings.name });
+  const closeButton = iconButton("icon-button close", APP_TEXT.close, CLOSE_PATH, () => frame.requestClose());
+  // No <header>: outside an article or section that is a landmark of the whole page
+  const header = h("div", { className: "header" }, [name, closeButton]);
+  let pictureShown = false;
   /** Not before the chat is opened: for a Visitor who comes back, the app is loaded on every page. */
   const showPicture = () => {
-    if (!settings.avatarUrl || avatar.querySelector("img")) return;
-    const image = h("img", { attrs: { src: settings.avatarUrl, alt: "", referrerpolicy: "no-referrer" } });
+    if (!settings.avatarUrl || pictureShown) return;
+    pictureShown = true;
+    const image = h("img", {
+      className: "logo",
+      attrs: { src: settings.avatarUrl, alt: "", referrerpolicy: "no-referrer" },
+    });
     image.addEventListener("error", () => image.remove(), { once: true });
-    avatar.append(image);
+    name.before(image);
   };
+  const strip = h("p", { className: "strip" });
+
   /** The conversation that the reset question is about. In the moment of the first send it has no name yet. */
   let askedFor: { id: string | null; first?: string } = { id: null };
   const isAskedFor = () => {
@@ -94,35 +105,20 @@ export const mountPanel = (
     sound.setMuted(!sound.isMuted());
     drawSound();
   });
-  const menu = createMenu(
-    present([
-      newChatItem,
-      soundItem,
-      whatsappLink("menu-item"),
-      settings.privacyUrl ? newTabLink("menu-item", APP_TEXT.privacy, settings.privacyUrl) : null,
-    ]),
-  );
-  const closeButton = iconButton("icon-button", APP_TEXT.close, CLOSE_PATH, () => frame.requestClose());
-  // No <header>: outside an article or section that is a landmark of the whole page
-  const header = h("div", { className: "header" }, [
-    avatar,
-    h("h2", { className: "name", attrs: { id: "name", ...business }, text: settings.name }),
-    closeButton,
-  ]);
-  const strip = h("p", { className: "strip" });
 
   // Conversation
-  const welcome = h("div", { className: "bubble", attrs: { id: "welcome", ...business } }, [
+  const welcome = h("div", { className: "welcome bubble", attrs: { id: "welcome", ...business } }, [
     ...formatted(settings.welcomeMessage),
   ]);
-  const privacy = settings.privacyUrl ? newTabLink("privacy", APP_TEXT.privacy, settings.privacyUrl) : null;
+  const intro = h("div", { className: "intro" }, [welcome]);
   const starters = settings.starters.map((label) => {
-    const starter = button("starter", label, () => {
+    const starter = button("starter", "", () => {
       // A second tap while the first message is on its way would start with two
       if (starter.getAttribute("aria-disabled") !== "true") send(label);
     });
     starter.lang = business.lang;
     starter.dir = business.dir;
+    starter.append(h("span", { text: label }));
     return starter;
   });
   const starterGroup = h(
@@ -188,10 +184,11 @@ export const mountPanel = (
     { className: "log", attrs: { role: "log", "aria-live": "off", "aria-label": APP_TEXT.messages } },
     [list.element, uploads.element, typing, notices.element],
   );
+  const inner = h("div", { className: "inner" }, [older, loading, intro, starterGroup, log]);
   const view = h(
     "div",
     { className: "conversation", attrs: { tabindex: "0", role: "group", "aria-label": APP_TEXT.conversation } },
-    present([older, loading, welcome, privacy, starterGroup, log]),
+    [inner],
   );
   const jumpText = h("span");
   const jump = h("button", { className: "jump", attrs: { type: "button" } }, [jumpText, glyph(DOWN_PATH)]);
@@ -224,6 +221,7 @@ export const mountPanel = (
     media,
     features,
     geolocation,
+    menuItems: present([newChatItem, soundItem, whatsappLink("menu-item")]),
     onChange() {
       composer.element.hidden = tools.isOpen;
       redraw();
@@ -232,22 +230,33 @@ export const mountPanel = (
     onSent: (_, pictures) => uploads.addPictures(pictures),
     say,
   });
-  const composer = createComposer({
-    send,
-    typing: (active) => conversation.typing(active),
-    say,
-    above: tools.problem,
-    before: tools.buttons,
-  });
 
   const attribution = settings.brandName
-    ? h("p", { className: "attribution", attrs: { dir: "ltr" } }, [
+    ? h("span", { className: "attribution", attrs: { dir: "ltr" } }, [
         document.createTextNode(`${APP_TEXT.poweredBy} `),
         h("bdi", { text: settings.brandName }),
       ])
     : null;
+  const privacy = settings.privacyUrl ? newTabLink("privacy", APP_TEXT.privacy, settings.privacyUrl) : null;
+  const foot = h("p", { className: "foot" }, present([attribution, privacy]));
+  const hasFoot = Boolean(attribution || privacy);
+  let isCheckShown = false;
+  const drawFoot = () => (foot.hidden = isCheckShown || !hasFoot);
+  drawFoot();
 
-  const behind = () => present([header, strip, view, jump, tools.sheet, composer.element, attribution]);
+  const composer = createComposer({
+    send,
+    typing: (active) => conversation.typing(active),
+    say,
+    onCheck(active) {
+      isCheckShown = active;
+      drawFoot();
+    },
+    above: tools.problem,
+    before: tools.buttons,
+  });
+
+  const behind = () => present([header, strip, view, jump, tools.sheet, composer.element, foot, composer.check]);
   const confirm = createConfirm({
     region: announcer.region(),
     behind,
@@ -260,7 +269,7 @@ export const mountPanel = (
       focusHome();
     },
     onCancel() {
-      menu.button.focus();
+      tools.menuButton.focus();
       scroller.uncovered();
     },
   });
@@ -278,7 +287,8 @@ export const mountPanel = (
       jump,
       tools.sheet,
       composer.element,
-      attribution,
+      foot,
+      composer.check,
       confirm.element,
       sheet.element,
       announcer.region(),
@@ -286,40 +296,23 @@ export const mountPanel = (
   );
   panel.hidden = true;
 
-  const primary = paint(settings.primaryColor, DEFAULT_SETTINGS.primaryColor);
-  const bubble = paint(settings.businessBubbleColor ?? "#F1F3F6", "#F1F3F6");
-  const own = paint(settings.visitorBubbleColor, DEFAULT_SETTINGS.primaryColor);
-  /** A bubble that nearly has the colour of the panel gets a thin line around it. */
-  const edge = (background: string) => (contrast(background, "#ffffff") < 1.1 ? "#d1d5db" : "transparent");
-  for (const [name, value] of Object.entries({
-    "--primary": primary.background,
-    "--on-primary": primary.text,
-    "--accent": primary.onWhite,
-    "--bubble": bubble.background,
-    "--on-bubble": bubble.text,
-    "--bubble-line": edge(bubble.background),
-    "--own": own.background,
-    "--on-own": own.text,
-    "--own-line": edge(own.background),
-  })) {
-    panel.style.setProperty(name, value);
+  const palette = createPalette(settings.primaryColor, settings.visitorBubbleColor, settings.businessBubbleColor);
+  for (const [token, value] of Object.entries(palette)) {
+    panel.style.setProperty(`--${token}`, value);
+    viewer.element.style.setProperty(`--${token}`, value);
   }
 
   panel.addEventListener("click", (event) => {
-    if (!event.composedPath().includes(menu.element)) menu.close();
     tools.clicked(event);
     reactions.clicked(event);
   });
 
-  // The colours of the business
-  for (const name of ["--primary", "--on-primary", "--accent"]) {
-    viewer.element.style.setProperty(name, panel.style.getPropertyValue(name));
-  }
   // Beside the panel, which is inert while a picture covers it
   frame.container.append(panel, viewer.element);
 
   // Full screen on a phone: the page behind is out of reach, for the eye, the keyboard and a screen reader alike
   const phone = window.matchMedia(PHONE_QUERY);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const setModal = () => panel.setAttribute("aria-modal", String(phone.matches));
   phone.addEventListener("change", setModal);
   setModal();
@@ -371,8 +364,8 @@ export const mountPanel = (
   const drawConversation = (state: ConversationState, status: Status | null) => {
     const { phase, items, hasOlder } = state;
     if (phase !== "loading") isIntroShown = !hasOlder;
-    welcome.hidden = !isIntroShown;
-    if (privacy) privacy.hidden = !isIntroShown;
+    intro.hidden = !isIntroShown;
+    panel.classList.toggle("fresh", !items.length);
     starterGroup.hidden = phase !== "welcome" || !starters.length;
     const isStarting = items.some(({ status }) => status === "sending");
     for (const button of starters) button.setAttribute("aria-disabled", String(isStarting));
@@ -431,13 +424,11 @@ export const mountPanel = (
     const status = statusOf(state);
     scroller.update(state, () => drawConversation(state, status));
     drawJump();
+    newChatItem.hidden = state.phase === "welcome" && !state.items.length;
+    soundItem.hidden = state.phase === "welcome";
     tools.update(state);
     composer.update(state.isVerifying, status === "limited" ? state.limitedUntil : null);
     drawStrip(state, status);
-    newChatItem.hidden = state.phase === "welcome" && !state.items.length;
-    soundItem.hidden = state.phase === "welcome";
-    if (!menu.hasItems()) menu.element.remove();
-    else if (!menu.element.isConnected) closeButton.before(menu.element);
     news.update(state);
     // Drawing can have moved focus itself, such as back from a list that closed
     const now = activeElement();
@@ -455,6 +446,7 @@ export const mountPanel = (
   const destroy = () => {
     if (destroyed) return;
     destroyed = true;
+    openAnim?.cancel();
     phone.removeEventListener("change", setModal);
     stopViewport?.();
     list.pause();
@@ -482,8 +474,35 @@ export const mountPanel = (
     (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
   };
 
+  const openMotion = (from?: DOMRect) => {
+    openAnim?.cancel();
+    openAnim = null;
+    if (reduced.matches || typeof panel.animate !== "function") return;
+    if (from && from.width > 0 && from.height > 0) {
+      const box = panel.getBoundingClientRect();
+      const top = Math.max(0, from.top - box.top);
+      const right = Math.max(0, box.right - from.right);
+      const bottom = Math.max(0, box.bottom - from.bottom);
+      const left = Math.max(0, from.left - box.left);
+      const isLeft = frame.container.dataset.side === "left";
+      const radius = phone.matches ? "0px" : isLeft ? "0 28px 0 0" : "28px 0 0 0";
+      openAnim = panel.animate(
+        [
+          {
+            clipPath: `inset(${top}px ${right}px ${bottom}px ${left}px round ${radius})`,
+            backgroundColor: "var(--solid)",
+          },
+          { clipPath: `inset(0 0 0 0 round ${radius})`, backgroundColor: "var(--ground)" },
+        ],
+        { duration: 420, easing: OPEN_EASING },
+      );
+    } else {
+      openAnim = panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
+    }
+  };
+
   return {
-    open(takeFocus) {
+    open(takeFocus, from) {
       panel.hidden = false;
       isOpen = true;
       showPicture();
@@ -493,6 +512,7 @@ export const mountPanel = (
       if (conversation.getState().phase !== "welcome") sound.allow();
       conversation.open();
       draw();
+      openMotion(from);
       if (!takeFocus) return;
       // On a phone the message field would bring up the keyboard, over the welcome and the starters
       if (tools.isOpen) tools.focus();
@@ -501,7 +521,9 @@ export const mountPanel = (
     },
     hide() {
       isOpen = false;
-      for (const part of [menu, confirm, viewer, sheet, reactions, tools]) part.close();
+      openAnim?.cancel();
+      openAnim = null;
+      for (const part of [confirm, viewer, sheet, reactions, tools]) part.close();
       list.pause();
       // Loading older messages ends here, and that is no failure
       firstBefore = null;
@@ -512,7 +534,7 @@ export const mountPanel = (
     reattached: () => scroller.restore(),
     unmount: () => destroy(),
     handleKey(event) {
-      if ([viewer, sheet, confirm, menu, tools, reactions, composer].some((part) => part.handleKey(event))) return;
+      if ([viewer, sheet, confirm, tools, reactions, composer].some((part) => part.handleKey(event))) return;
       if (event.key === "Escape" && !isComposing(event)) {
         event.preventDefault();
         frame.requestClose();

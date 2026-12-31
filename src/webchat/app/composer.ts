@@ -1,11 +1,12 @@
 import { h } from "../../core/dom";
 import { TEXT_LIMIT } from "../contract";
-import { SEND_PATH } from "../icons";
 import { APP_TEXT } from "../strings";
 import { glyph } from "./ui";
 
 export interface Composer {
   element: HTMLElement;
+  /** Shown in the place of the foot line while Turnstile checks the request. */
+  check: HTMLElement;
   focus(): void;
   destroy(): void;
   /** @param limitedUntil milliseconds since 1970, if that is what to tell the Visitor now */
@@ -21,6 +22,8 @@ export interface ComposerOptions {
   send(text: string): boolean;
   typing(active: boolean): void;
   say(text: string): void;
+  /** Called when the Turnstile notice starts or finishes taking the place of the foot line. */
+  onCheck(active: boolean): void;
   /** Above the field, and before it. */
   above: HTMLElement;
   before: HTMLElement[];
@@ -32,6 +35,7 @@ export interface ComposerOptions {
  */
 export const isComposing = (event: KeyboardEvent) => event.isComposing || event.keyCode === 229;
 
+const ARROW_PATH = "M11 20V7.8l-5 5L4.6 11.4 12 4l7.4 7.4-1.4 1.4-5-5V20h-2Z";
 const MAX_HEIGHT = 132;
 /** The counter shows from here on. */
 const NEAR_LIMIT = TEXT_LIMIT - 200;
@@ -40,7 +44,7 @@ const NOTICE_MS = 5000;
 const TURNSTILE_PRIVACY = "https://www.cloudflare.com/turnstile-privacy-policy/";
 
 /** The message field and its send button, and above them why a message has to wait. */
-export const createComposer = ({ send, typing, say, above, before }: ComposerOptions): Composer => {
+export const createComposer = ({ send, typing, say, onCheck, above, before }: ComposerOptions): Composer => {
   const field = h("textarea", {
     className: "field",
     attrs: {
@@ -52,12 +56,14 @@ export const createComposer = ({ send, typing, say, above, before }: ComposerOpt
     },
   });
   const button = h("button", { className: "send", attrs: { type: "submit", "aria-label": APP_TEXT.send } }, [
-    glyph(SEND_PATH),
+    glyph(ARROW_PATH),
   ]);
   const hint = h("p", { className: "hint" });
   const counter = h("p", { className: "hint", attrs: { id: "counter" } });
-  const form = h("form", { className: "composer" }, [above, hint, counter, ...before, field, button]);
-  hint.hidden = counter.hidden = true;
+  const box = h("div", { className: "composer-box" }, [...before, field, button]);
+  const form = h("form", { className: "composer" }, [above, hint, counter, box]);
+  const check = h("p", { className: "foot check" });
+  hint.hidden = counter.hidden = check.hidden = true;
 
   /** Characters as the API counts them, not UTF-16 units. */
   const extra = () => [...field.value.trim()].length - TEXT_LIMIT;
@@ -65,7 +71,7 @@ export const createComposer = ({ send, typing, say, above, before }: ComposerOpt
   const draw = () => {
     button.disabled = !field.value.trim();
     field.style.height = "auto";
-    field.style.height = `${Math.min(field.scrollHeight + 2, MAX_HEIGHT)}px`;
+    field.style.height = `${Math.min(field.scrollHeight, MAX_HEIGHT)}px`;
     // Never more characters than UTF-16 units, so most texts need no counting
     const over = field.value.length > NEAR_LIMIT ? extra() : -TEXT_LIMIT;
     const wasTooLong = field.getAttribute("aria-invalid") === "true";
@@ -98,24 +104,24 @@ export const createComposer = ({ send, typing, say, above, before }: ComposerOpt
   const drawHint = () => {
     const wait = limitedUntil ? Math.ceil((limitedUntil - Date.now()) / 1000) : 0;
     const hadNotice = hasNotice;
-    hasNotice = isVerifying || Date.now() < noticeUntil || (hadNotice && hint.matches(":focus-within"));
-    if (hasNotice) {
-      if (hadNotice) return;
-      hint.replaceChildren(
-        `${APP_TEXT.verifying} `,
+    hasNotice = isVerifying || Date.now() < noticeUntil || (hadNotice && check.matches(":focus-within"));
+    if (hasNotice && !hadNotice) {
+      check.replaceChildren(
+        h("span", { text: APP_TEXT.verifying }),
         h("a", {
           attrs: { href: TURNSTILE_PRIVACY, target: "_blank", rel: "noopener noreferrer" },
           text: APP_TEXT.turnstilePrivacy,
         }),
       );
-    } else {
-      hint.textContent = wait > 0 ? APP_TEXT.limited(wait) : "";
     }
+    check.hidden = !hasNotice;
+    if (hasNotice !== hadNotice) onCheck(hasNotice);
+    hint.textContent = !hasNotice && wait > 0 ? APP_TEXT.limited(wait) : "";
     hint.hidden = !hint.textContent;
   };
 
   // Somebody was on the link when its time was over
-  hint.addEventListener("focusout", () => setTimeout(drawHint));
+  check.addEventListener("focusout", () => setTimeout(drawHint));
 
   field.addEventListener("input", () => {
     draw();
@@ -130,6 +136,7 @@ export const createComposer = ({ send, typing, say, above, before }: ComposerOpt
 
   return {
     element: form,
+    check,
     destroy() {
       clearTimeout(noticeTimer);
       clearInterval(countdown);
