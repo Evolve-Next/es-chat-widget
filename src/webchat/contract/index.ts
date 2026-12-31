@@ -17,6 +17,7 @@ export interface WireSettings {
     name?: string | null;
     avatar_url?: string | null;
     primary_color?: string | null;
+    color_scheme?: string | null;
     position?: string | null;
     /** Null or absent: the widget's default. Same for the next one. */
     visitor_bubble_color?: string | null;
@@ -100,9 +101,11 @@ export const readSettings = (payload: unknown): WebChatSettings | null => {
   const launcher = readLauncher(payload);
   if (!launcher) return null;
   const wire = payload as WireSettings;
+  const scheme = wire.appearance?.color_scheme;
   const starters = Array.isArray(wire.welcome?.starters) ? wire.welcome.starters : [];
   return {
     ...launcher,
+    colorScheme: scheme === "light" || scheme === "dark" ? scheme : "auto",
     avatarUrl: httpsUrl(wire.appearance?.avatar_url),
     visitorBubbleColor: text(wire.appearance?.visitor_bubble_color) || launcher.primaryColor,
     businessBubbleColor: text(wire.appearance?.business_bubble_color) || null,

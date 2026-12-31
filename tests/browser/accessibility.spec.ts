@@ -5,7 +5,18 @@ import { expect, test } from "@playwright/test";
 import { contrast } from "../../src/webchat/colour.ts";
 import { wireFixtures } from "../../src/webchat/contract/fixtures.ts";
 import type { PageOptions } from "./harness.ts";
-import { chat, embedCode, findings, focused, html, newNetwork, SITE, startChat, visit } from "./harness.ts";
+import {
+  chat,
+  draftBeforeClosing,
+  embedCode,
+  findings,
+  focused,
+  html,
+  newNetwork,
+  SITE,
+  startChat,
+  visit,
+} from "./harness.ts";
 
 /** The Visitor API of a business that takes no messages now. */
 const unavailableNow = () => {
@@ -14,13 +25,7 @@ const unavailableNow = () => {
   return network;
 };
 
-const refuse = async (page: Page) => {
-  const { launcher, field, unavailable } = chat(page);
-  await launcher.click();
-  await field.fill("Do you ship to Goa?");
-  await field.press("Enter");
-  await expect(unavailable).toBeVisible();
-};
+const refuse = (page: Page) => draftBeforeClosing(page, "Do you ship to Goa?");
 
 test.describe("axe finds nothing", () => {
   const states: Record<string, (page: Page) => Promise<void>> = {
@@ -226,12 +231,10 @@ test("has the names, roles and description a screen reader needs", async ({ page
 test("a refused message stays a draft, and the notice offers WhatsApp", async ({ page }) => {
   await visit(page, { network: unavailableNow() });
   await refuse(page);
-  const { field, host } = chat(page);
-  await expect(field).toHaveValue("Do you ship to Goa?");
-  await expect(field).toBeFocused();
+  const { unavailable, host } = chat(page);
   const log = host.getByRole("log");
   await expect(log).not.toContainText("Goa");
-  await expect(log.getByRole("link", { name: /Continue on WhatsApp/ })).toHaveAttribute(
+  await expect(unavailable.getByRole("link", { name: /Continue on WhatsApp/ })).toHaveAttribute(
     "href",
     "https://wa.me/919876543210",
   );

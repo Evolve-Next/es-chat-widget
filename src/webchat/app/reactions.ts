@@ -41,7 +41,10 @@ export const createReactions = (options: {
   /** The message that the choice is open for. */
   let target: { item: ChatItem; opener: HTMLElement } | null = null;
 
+  let tapped: Element | null = null;
   const close = () => {
+    tapped?.classList.remove("asked");
+    tapped = null;
     if (!target) return;
     const { opener } = target;
     const hadFocus = picker.contains(activeIn(picker));
@@ -115,7 +118,20 @@ export const createReactions = (options: {
     }),
     clicked(event) {
       const path = event.composedPath();
-      if (target && !path.includes(picker) && !path.includes(target.opener)) close();
+      if (target && (path.includes(picker) || path.includes(target.opener))) return;
+      const hit = path[0];
+      const row =
+        hit instanceof Element &&
+        !hit.closest("button,a,input,audio,video,.player") &&
+        !window.getSelection()?.toString()
+          ? hit.closest(".message")
+          : null;
+      const show = row && tapped !== row;
+      close();
+      if (show) {
+        tapped = row;
+        row.classList.add("asked");
+      }
     },
     close,
     handleKey(event) {

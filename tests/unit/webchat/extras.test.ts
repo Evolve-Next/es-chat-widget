@@ -685,6 +685,7 @@ describe("what the Visitor can send", () => {
     await settle();
     expect(find(".composer")).not.toBeNull();
     expect(all(".upload")).toHaveLength(4);
+    expect(container.querySelector(".tray li, .tray textarea")).toBeNull();
   });
 
   it("files switched off while they are picked: the draft of the text stays, and the Visitor hears why", async () => {
@@ -722,6 +723,23 @@ describe("what the Visitor can send", () => {
     return open;
   };
 
+  it("keeps a selection while closed and empties even the hidden tray on cancel", async () => {
+    const conversation = active([sampleItem("visitor", "Hello")]);
+    const { container, find, button } = await mount(conversation);
+    choose(container, [pdf("letter.pdf")]);
+    const field = find(".tray textarea") as HTMLTextAreaElement;
+    field.value = "My caption";
+    conversation.set({ isAvailable: false });
+    await settle();
+    expect(find(".tray")).toBeNull();
+    conversation.set({ isAvailable: true });
+    await settle();
+    expect(find(".tray textarea")).toBe(field);
+    expect(field.value).toBe("My caption");
+    button("Cancel")!.click();
+    expect(container.querySelector(".tray li, .tray textarea")).toBeNull();
+  });
+
   it("files picked for one chat never go to the next one", async () => {
     const conversation = active([sampleItem("visitor", "Hello")]);
     const { container, find, media } = await mount(conversation);
@@ -733,6 +751,7 @@ describe("what the Visitor can send", () => {
     conversation.set({ items: [sampleItem("visitor", "Hi")] });
     await settle();
     expect(find(".tray")).toBeNull();
+    expect(container.querySelector(".tray li, .tray textarea")).toBeNull();
     expect(find(".problem")!.textContent).toBe("Your files were not sent.");
     expect(add).not.toHaveBeenCalled();
   });
@@ -746,6 +765,7 @@ describe("what the Visitor can send", () => {
     conversation.reset();
     await settle();
     expect(find(".tray")).toBeNull();
+    expect(container.querySelector(".tray li, .tray textarea")).toBeNull();
     expect(find(".problem")!.textContent).toBe("Your files were not sent.");
   });
 
@@ -1137,6 +1157,17 @@ describe("what the Visitor can send", () => {
     expect(world.api.lead.messages).toHaveLength(1);
     const name = find(".location-sheet textarea") as HTMLTextAreaElement;
     name.value = "India Gate";
+    world.api.business.isAvailable = false;
+    chat.checkAvailability();
+    await world.advance(1000);
+    await settle();
+    expect(find(".unavailable")).not.toBeNull();
+    expect(find(".location-sheet")).toBeNull();
+    world.api.business.isAvailable = true;
+    chat.checkAvailability();
+    await world.advance(1000);
+    await settle();
+    expect(find(".location-sheet textarea")).toBe(name);
     button("Send location")!.click();
     await world.advance(1000);
     await settle();

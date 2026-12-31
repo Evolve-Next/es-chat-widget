@@ -106,10 +106,10 @@ export const createComposer = ({ send, typing, say, onCheck, above, before }: Co
     hasNotice = isVerifying || Date.now() < noticeUntil || (hadNotice && check.matches(":focus-within"));
     if (hasNotice && !hadNotice) {
       check.replaceChildren(
-        h("span", { text: APP_TEXT.verifying }),
+        h("span", { text: "Cloudflare Turnstile" }),
         h("a", {
-          attrs: { href: TURNSTILE_PRIVACY, ...NEW_TAB },
-          text: APP_TEXT.turnstilePrivacy,
+          attrs: { href: TURNSTILE_PRIVACY, ...NEW_TAB, "aria-label": APP_TEXT.turnstilePrivacy },
+          text: "Privacy terms",
         }),
       );
     }

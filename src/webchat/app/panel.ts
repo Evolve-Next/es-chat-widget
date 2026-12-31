@@ -1,5 +1,4 @@
 import { h } from "../../core/dom";
-import { WHATSAPP_PATH } from "../../core/icons";
 import { createActions, visibleItems } from "../actions";
 import type { WebChatFrame, WebChatPanel } from "../app-interface";
 import type { Features } from "../contract/features";
@@ -28,9 +27,10 @@ import { createTools } from "./tools";
 import { activeIn, button, glyph, iconButton, NEW_TAB, newTabNote, trapTab } from "./ui";
 import { createUploadList } from "./upload-list";
 import { followVisualViewport, PHONE_QUERY } from "./viewport";
+import { websiteIsDark } from "./website";
 
-const newTabLink = (className: string, label: string, href: string, children: Node[] = []) =>
-  h("a", { className, attrs: { href, ...NEW_TAB } }, [...children, h("span", { text: label }), newTabNote()]);
+const newTabLink = (className: string, label: string, href: string) =>
+  h("a", { className, attrs: { href, ...NEW_TAB } }, [h("span", { text: label }), newTabNote()]);
 
 const OPEN_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 
@@ -57,10 +57,8 @@ export const mountPanel = (
   const { say } = announcer;
   // Business text is in the language of the page, as far as anyone knows; ours is English
   const business = { lang: document.documentElement.lang, dir: "auto" };
-  const whatsappLink = (className: string, withIcon = true) =>
-    settings.whatsappUrl
-      ? newTabLink(className, APP_TEXT.whatsapp, settings.whatsappUrl, withIcon ? [glyph(WHATSAPP_PATH)] : [])
-      : null;
+  const whatsappLink = (className: string) =>
+    settings.whatsappUrl ? newTabLink(className, APP_TEXT.whatsapp, settings.whatsappUrl) : null;
   const present = (nodes: (HTMLElement | null)[]) => nodes.filter((node) => node !== null);
 
   // Top line: business name (with picture if set) and close
@@ -149,7 +147,7 @@ export const mountPanel = (
     edit({ key, content }: ChatItem) {
       if (content.type === "text") composer.restore(content.text);
       conversation.discard(key);
-      composer.focus();
+      focusHome();
     },
   });
   const typing = h("p", { className: "typing", attrs: { dir: "ltr" } }, [
@@ -214,9 +212,9 @@ export const mountPanel = (
     media,
     features,
     geolocation,
-    menuItems: present([newChatItem, soundItem, whatsappLink("menu-item", false)]),
+    menuItems: present([newChatItem, soundItem, whatsappLink("menu-item")]),
     onChange() {
-      composer.element.hidden = tools.isOpen;
+      composer.element.hidden = tools.isOpen || !notices.closed.hidden;
       redraw();
     },
     focusHome: () => focusHome(),
@@ -249,7 +247,8 @@ export const mountPanel = (
     before: tools.buttons,
   });
 
-  const behind = () => present([header, strip, view, jump, tools.sheet, composer.element, foot, composer.check]);
+  const behind = () =>
+    present([header, strip, view, jump, notices.closed, tools.sheet, composer.element, foot, composer.check]);
   const confirm = createConfirm({
     region: announcer.region(),
     behind,
@@ -278,6 +277,7 @@ export const mountPanel = (
       strip,
       view,
       jump,
+      notices.closed,
       tools.sheet,
       composer.element,
       foot,
@@ -295,17 +295,17 @@ export const mountPanel = (
       settings.visitorBubbleColor,
       settings.businessBubbleColor,
     );
-    for (const [token, value] of Object.entries(palette)) {
-      panel.style.setProperty(`--${token}`, value);
-      viewer.element.style.setProperty(`--${token}`, value);
+    for (const { style } of [panel, viewer.element]) {
+      style.colorScheme = isDark ? "dark" : "light";
+      for (const [token, value] of Object.entries(palette)) style.setProperty(`--${token}`, value);
     }
   };
-  applyPalette(false);
 
-  panel.addEventListener("click", (event) => {
-    tools.clicked(event);
-    reactions.clicked(event);
-  });
+  panel.addEventListener("click", tools.clicked);
+  const clicked = (event: Event) => {
+    if (event.composedPath().includes(panel)) reactions.clicked(event);
+    else reactions.close();
+  };
 
   // Beside the panel, which is inert while a picture covers it
   frame.container.append(panel, viewer.element);
@@ -321,7 +321,8 @@ export const mountPanel = (
   const activeElement = () => activeIn(panel);
   /** Where focus goes when what had it is gone. On a phone the message field would bring up the keyboard. */
   const focusHome = (touchTarget: HTMLElement = view) => {
-    if (tools.isOpen) tools.focus();
+    if (!notices.closed.hidden) notices.closed.querySelector("button")!.focus();
+    else if (tools.isOpen) tools.focus();
     else if (phone.matches || window.matchMedia("(pointer: coarse)").matches)
       touchTarget.focus({ preventScroll: true });
     else composer.focus();
@@ -434,6 +435,9 @@ export const mountPanel = (
     newChatItem.hidden = state.phase === "welcome" && !state.items.length;
     soundItem.hidden = state.phase === "welcome";
     tools.update(state);
+    if (!notices.closed.hidden) tools.close();
+    tools.sheet.hidden = !tools.isOpen || !notices.closed.hidden;
+    composer.element.hidden = tools.isOpen || !notices.closed.hidden;
     composer.update(state.isVerifying, status === "limited" ? state.limitedUntil : null);
     drawStrip(state, status);
     news.update(state);
@@ -458,6 +462,7 @@ export const mountPanel = (
   const destroy = () => {
     if (destroyed) return;
     destroyed = true;
+    document.removeEventListener("click", clicked);
     openAnim?.cancel();
     phone.removeEventListener("change", setModal);
     stopViewport?.();
@@ -500,6 +505,8 @@ export const mountPanel = (
 
   return {
     open(takeFocus, from) {
+      applyPalette(settings.colorScheme === "auto" ? websiteIsDark() : settings.colorScheme === "dark");
+      document.addEventListener("click", clicked);
       panel.hidden = false;
       isOpen = true;
       showPicture();
@@ -515,6 +522,7 @@ export const mountPanel = (
       focusHome(panel);
     },
     hide() {
+      document.removeEventListener("click", clicked);
       isOpen = false;
       openAnim?.cancel();
       openAnim = null;

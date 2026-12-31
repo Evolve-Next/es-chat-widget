@@ -223,6 +223,21 @@ describe("when it is not allowed", () => {
     expect(me.voice.asked).toBe(0);
   });
 
+  it("closing the business stops a recording and keeps it for reopening", async () => {
+    await record();
+    world.api.business.isAvailable = false;
+    me.tab.chat.checkAvailability();
+    await world.advance(1000);
+    expect(me.voice.open).toBe(0);
+    expect(state().phase).toBe("preview");
+    world.api.business.isAvailable = true;
+    me.tab.chat.checkAvailability();
+    await world.advance(1000);
+    expect(me.media.voice.send()).not.toBeNull();
+    await world.advance(10000);
+    expect(sent()).toHaveLength(1);
+  });
+
   it("uploads that are switched off end a recording", async () => {
     await record();
     world.api.business.takesUploads = false;

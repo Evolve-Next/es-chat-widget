@@ -49,6 +49,14 @@
   }
 }
 
+.panel ::selection,
+.viewer ::selection {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.viewer :focus-visible {
+  outline-color: var(--on-scrim);
+}
 button,
 textarea {
   margin: 0;
@@ -97,6 +105,11 @@ time,
   unicode-bidi: plaintext;
 }
 
+.past .status {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -125,6 +138,7 @@ time,
 }
 
 .logo {
+  background: var(--on-scrim);
   flex: none;
   width: 24px;
   height: 24px;
@@ -150,7 +164,8 @@ time,
   }
 }
 
-.icon-button {
+.icon-button,
+.react {
   flex: none;
   width: 44px;
   height: 44px;
@@ -182,23 +197,14 @@ time,
 }
 
 .menu-anchor {
-  position: relative;
-  flex: none;
+  display: contents;
 }
-
 .menu {
-  position: absolute;
-  inset-block: auto calc(100% + 8px);
-  inset-inline: 0 auto;
-  z-index: 3;
-  width: max-content;
-  max-width: 280px;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--raised);
-  color: var(--ink);
-  box-shadow: 0 16px 40px -8px var(--shade);
+  flex: 0 0 100%;
+  order: -1;
+  max-height: 45vh;
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
 }
 
 .menu-item {
@@ -243,7 +249,6 @@ time,
   flex: none;
   margin: 0;
   padding: 6px 16px;
-  border-bottom: 1px solid var(--warn-line);
   background: var(--warn-bg);
   color: var(--warn-ink);
   font-size: 13px;
@@ -351,7 +356,8 @@ time,
       margin-top: 4px;
     }
 
-    &.heading .bubble {
+    &.heading .bubble,
+    .caption {
       color: var(--heading);
       font-size: 24px;
       font-weight: 600;
@@ -360,7 +366,8 @@ time,
       text-wrap: balance;
     }
 
-    &.heading.long .bubble {
+    &.heading.long .bubble,
+    &.long .caption {
       font-size: 18px;
       line-height: 27px;
       letter-spacing: 0;
@@ -369,13 +376,10 @@ time,
   }
 
   &.past .bubble,
-  &.visitor.heading.past .bubble {
+  &.visitor.heading.past .bubble,
+  &.visitor.past .caption {
     color: var(--quiet);
   }
-}
-
-.group:first-child > .message.visitor:first-child {
-  margin-top: 24px;
 }
 
 .intro.past .welcome {
@@ -395,10 +399,6 @@ time,
 }
 
 .reaction {
-  padding: 0 6px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--raised);
   font-size: 14px;
   line-height: 22px;
 }
@@ -563,13 +563,20 @@ code {
   }
 }
 
+.panel:has(.unavailable) .retry {
+  display: none;
+}
+.unavailable {
+  padding: 12px 24px;
+  max-height: 50%;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.unavailable,
 .card {
   display: grid;
   gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--raised);
 
   p,
   h2 {
@@ -613,24 +620,9 @@ code {
 }
 
 .whatsapp-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1px solid transparent;
   background: var(--whatsapp);
   color: var(--on-scrim);
-  text-decoration: none;
-
-  &:hover {
-    filter: brightness(0.92);
-  }
-
-  svg {
-    flex: none;
-    width: 20px;
-    height: 20px;
-  }
+  text-align: center;
 }
 
 .jump {
@@ -642,9 +634,8 @@ code {
   min-height: 36px;
   margin: 4px 16px 8px;
   padding: 4px 16px;
-  border: 1px solid var(--accent);
-  border-radius: 18px;
-  background: var(--raised);
+  border: 0;
+  background: none;
   color: var(--accent);
   font-size: 14px;
   font-weight: 600;
@@ -672,6 +663,7 @@ code {
 
 .composer-box {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 2px;
   padding: 6px;

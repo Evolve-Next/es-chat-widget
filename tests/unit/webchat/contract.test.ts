@@ -6,6 +6,7 @@ import examples from "../../../contract/webchat/v1/fixtures/visitor/settings.jso
 import limits from "../../../contract/webchat/v1/limits.json";
 import { $defs as schemas } from "../../../contract/webchat/v1/schemas.json";
 import { readLauncher, readResponse, readSettings, settingsRequest } from "../../../src/webchat/contract";
+import { readEvents, readFrame, readHistory } from "../../../src/webchat/contract/visitor";
 import { DEFAULT_SETTINGS } from "../../../src/webchat/settings";
 
 it("nothing on the socket is binary: `build-webchat.mjs` leaves that half of Socket.IO out of app.js", () => {
@@ -115,6 +116,7 @@ describe("readSettings", () => {
     const { visitor_bubble_color = null, business_bubble_color = null } = appearance as Record<string, string | null>;
     expect(readSettings(payload)).toEqual({
       name: appearance.name,
+      colorScheme: "auto",
       avatarUrl: appearance.avatar_url,
       primaryColor: appearance.primary_color,
       visitorBubbleColor: visitor_bubble_color ?? appearance.primary_color,
@@ -205,4 +207,27 @@ describe("readSettings", () => {
     const url = "https://wa.me/919876543210";
     expect(readSettings({ enabled: true, whatsapp: { enabled: false, url } })?.whatsappUrl).toBeNull();
   });
+});
+
+it.each(["light", "dark", "auto", null, undefined, "blue"])(
+  "reads the website colour preference %j",
+  (color_scheme) => {
+    expect(readSettings({ enabled: true, appearance: { color_scheme } })?.colorScheme).toBe(
+      color_scheme === "light" || color_scheme === "dark" ? color_scheme : "auto",
+    );
+  },
+);
+
+it.each([
+  [" Ada ", "Ada"],
+  [" ", undefined],
+  [false, undefined],
+  [undefined, undefined],
+])("reads the author %j in history and live messages", (sender_name, senderName) => {
+  const data = { id: "m1", sender: "business", sender_name, type: "text", text: { body: "In stock." } };
+  const frame = { event: "message.created", sequence: 1, data };
+  const message = readHistory({ messages: [data] })!.messages[0]!;
+  expect(message.senderName).toBe(senderName);
+  expect(readFrame(frame)).toMatchObject({ what: { kind: "created", message } });
+  expect(readEvents({ events: [frame], pagination: { after: "next" } })?.changes).toEqual([readFrame(frame)]);
 });

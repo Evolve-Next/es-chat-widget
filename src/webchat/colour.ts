@@ -10,7 +10,7 @@ const parse = (colour: string): Rgb | null => {
 const toHex = (rgb: Rgb) => `#${rgb.map((part) => part.toString(16).padStart(2, "0")).join("")}`;
 
 /** WCAG relative luminance. */
-const luminance = (rgb: Rgb): number => {
+export const luminance = (rgb: Rgb): number => {
   const [r, g, b] = rgb.map((part) => {
     const c = part / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
