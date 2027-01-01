@@ -1,5 +1,5 @@
 /** Inside an iframe the page around it may have focus: moving focus here would take it away. */
-const mayMoveFocus = () => window.parent === window || document.hasFocus();
+export const mayMoveFocus = () => window.parent === window || document.hasFocus();
 
 const isOnNothing = (active: Element | null) =>
   !active || active === document.body || active === document.documentElement;

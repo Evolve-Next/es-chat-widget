@@ -2,7 +2,7 @@
  * Calls `onChange` when a direct child of the document, `<html>` or `<body>` is added or removed, also after the page
  * has swapped one of these for another. It looks no deeper, so a busy page costs nothing.
  */
-const watchPage = (onChange: (changes: MutationRecord[]) => void, doc: Document = document) => {
+export const watchPage = (onChange: (changes: MutationRecord[]) => void, doc: Document = document) => {
   const observer = new MutationObserver((changes) => {
     observe();
     onChange(changes);

@@ -262,7 +262,6 @@ test.describe("WhatsApp chat box already open when Web chat gets ready", () => {
     });
     const theirs = page.locator(".es-chat-iconButton");
     await expect(theirs).toBeVisible();
-    // Safari gives a button no focus at a tap; with the keyboard it has it everywhere
     await theirs.focus();
     await page.keyboard.press("Enter");
     releaseSettings();

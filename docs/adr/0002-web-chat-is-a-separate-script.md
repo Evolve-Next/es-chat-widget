@@ -30,7 +30,9 @@ page down, and must not break one, also when our API is down.
   page and the chat away. Key events from inside the chat are stopped before the page's own shortcuts see them.
 - **One widget on a page.** While Web chat's button is on the page, one document stylesheet rule hides the WhatsApp
   widget's launcher and nudge (not an open chat box or an inline widget). Where Web chat does not run or `app.js` cannot
-  be loaded, the rule is absent or removed so the WhatsApp widget stays or returns unchanged. The WhatsApp widget knows
+  be loaded (or takes longer than 20 seconds), the rule is absent or removed so the WhatsApp widget stays or returns
+  unchanged, also one that comes later. Web chat waits while the Visitor has a WhatsApp chat box open. The WhatsApp
+  widget knows
   nothing about Web chat.
 
 ## Consequences
