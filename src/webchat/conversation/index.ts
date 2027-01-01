@@ -197,6 +197,8 @@ export const createConversation = (options: ConversationOptions): Conversation =
   let capabilities: Capabilities = ALL;
   let isResetIncomplete = false;
   let resetCount = 0;
+  /** The API ended this conversation, and it did not say why. */
+  let revokedId: string | undefined;
   /** Identities under other widget keys were tried, and none is of this business. */
   let strangersTried = false;
   /** Our word about the identity may not be the last one yet: nothing goes out under it. */
@@ -356,6 +358,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
     const isNews = wasShown();
     const { drafts } = outbox.takeDrafts();
     if (identity) {
+      if (reason === "revoked") revokedId = identity.id;
       store.end(identity.id, reason);
       life.after(OWNER_MS, () => store.forgetEnd(identity.id));
     }
@@ -821,6 +824,12 @@ export const createConversation = (options: ConversationOptions): Conversation =
     ports.storage?.onChange((key) => {
       const { identity } = session;
       checkIdentity();
+      // It was a reset in another tab, and the API told us before storage did
+      if (revokedId && key?.includes("revoke:") && key.endsWith(revokedId)) {
+        revokedId = undefined;
+        ended = null;
+        resetCount++;
+      }
       if (session.identity && session.identity.id === identity?.id) {
         const seen = store.seen(session.identity.id);
         session.unread = seen.unread;

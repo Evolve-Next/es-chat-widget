@@ -59,6 +59,8 @@ test("a reload while the answer is on its way: the message is there once, and wa
 });
 
 test("socket, then HTTP, then the socket again: every message once, on both sides", async ({ page }) => {
+  // What it waits for below can take longer than the 30 seconds of the others
+  test.setTimeout(60_000);
   const { network } = await visit(page);
   const { api } = network;
   const { message, field, received } = await startChat(page, network);
@@ -202,6 +204,61 @@ test("a reset in one tab starts the other one anew too, also while it asks about
   await expect(two.message).toHaveCount(0);
   await expect(draft).toHaveCount(0);
   await expect(two.field).toHaveValue("");
+});
+
+test("a reset in one tab, and the API tells the other one before storage does: it starts anew all the same", async ({
+  context,
+}) => {
+  // As in a browser with a process for each tab, under load: this tab reads what was there when `lag` was called
+  await context.addInitScript(() => {
+    const { getItem, key } = Storage.prototype;
+    const length = Object.getOwnPropertyDescriptor(Storage.prototype, "length")!.get!;
+    let old: [string, string][] | null = null;
+    Storage.prototype.getItem = function (name) {
+      return old ? (old.find(([key]) => key === name)?.[1] ?? null) : getItem.call(this, name);
+    };
+    Storage.prototype.key = function (index) {
+      return old ? (old[index]?.[0] ?? null) : key.call(this, index);
+    };
+    Object.defineProperty(Storage.prototype, "length", {
+      get(this: Storage) {
+        return old ? old.length : (length.call(this) as number);
+      },
+    });
+    const late: (string | null)[] = [];
+    addEventListener("storage", (event) => {
+      if (!old) return;
+      event.stopImmediatePropagation();
+      late.push(event.key);
+    });
+    Object.assign(window, {
+      lag: () => (old = Object.entries(localStorage)),
+      catchUp: () => {
+        old = null;
+        for (const key of late) dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage }));
+      },
+    });
+  });
+  const network = newNetwork();
+  const { api } = network;
+  const [one, two] = [await tab(context, network), await tab(context, network)];
+  await startChat(one.page, network);
+  await two.launcher.click();
+  await expect(two.message).toHaveCount(1);
+  await expect.poll(() => api.lead.sockets.size).toBe(2);
+  await two.field.fill("half a sen");
+  await two.page.evaluate(() => (window as unknown as { lag(): void }).lag());
+  await one.menuButton.click();
+  await one.menu.getByRole("menuitem", { name: "Start new chat" }).click();
+  await one.host.getByRole("button", { name: "Start new chat" }).click();
+  await expect.poll(() => api.lead.over).toBe("CONVERSATION_REVOKED");
+  await two.page.waitForTimeout(400);
+  await two.page.evaluate(() => (window as unknown as { catchUp(): void }).catchUp());
+  await expect(two.message).toHaveCount(0);
+  await expect(two.field).toHaveValue("");
+  await expect(two.starters).toHaveCount(4);
+  await two.page.waitForTimeout(1200);
+  await expect(two.host.locator(".ended")).toHaveCount(0);
 });
 
 test("a new widget key of the same business: the conversation goes on", async ({ context }) => {
