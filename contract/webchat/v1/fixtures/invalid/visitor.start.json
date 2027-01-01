@@ -1,0 +1,20 @@
+{
+  "first_message_is_a_file": {
+    "client_message_id": "cmsg_92ac",
+    "type": "image",
+    "image": {
+      "id": "media_351c",
+      "caption": "Front view"
+    }
+  },
+  "token_missing": {
+    "client_message_id": "cmsg_92ab",
+    "type": "text",
+    "text": {
+      "body": "View pricing"
+    },
+    "verification": {
+      "provider": "turnstile"
+    }
+  }
+}

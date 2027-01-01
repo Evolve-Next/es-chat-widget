@@ -1,0 +1,33 @@
+{
+  "message_delivered": {
+    "event": "message.delivered",
+    "data": {
+      "through_message_id": "msg_8f31"
+    }
+  },
+  "message_read": {
+    "event": "message.read",
+    "data": {
+      "through_message_id": "msg_8f31"
+    }
+  },
+  "typing_changed": {
+    "event": "typing.changed",
+    "data": {
+      "typing": false
+    }
+  },
+  "presence_heartbeat": {
+    "event": "presence.heartbeat",
+    "data": {
+      "chat_open": true,
+      "visible": true
+    }
+  },
+  "typing_started": {
+    "event": "typing.changed",
+    "data": {
+      "typing": true
+    }
+  }
+}

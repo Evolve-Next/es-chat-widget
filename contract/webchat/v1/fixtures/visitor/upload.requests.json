@@ -1,0 +1,14 @@
+{
+  "decision_example": {
+    "client_upload_id": "upl_82ab",
+    "filename": "invoice.pdf",
+    "content_type": "application/pdf",
+    "size": 245760
+  },
+  "at_size_limit": {
+    "client_upload_id": "upl_82ac",
+    "filename": "invoice.pdf",
+    "content_type": "application/pdf",
+    "size": 16777216
+  }
+}

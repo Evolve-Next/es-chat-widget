@@ -1,0 +1,11 @@
+{
+  "make_default": {
+    "platform": "WEBCHAT"
+  },
+  "duplicate_to_web_chat": {
+    "platform": "WEBCHAT"
+  },
+  "duplicate_to_whatsapp": {
+    "platform": "WHATSAPP"
+  }
+}

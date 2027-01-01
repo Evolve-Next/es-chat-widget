@@ -1,0 +1,98 @@
+{
+  "compatible": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "chatflow_id": 501,
+      "platform": "WEBCHAT",
+      "compatible": true,
+      "issues": []
+    }
+  },
+  "incompatible": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "chatflow_id": 501,
+      "platform": "WEBCHAT",
+      "compatible": false,
+      "issues": [
+        {
+          "step_id": "stp_1",
+          "step_type": 106,
+          "code": "STEP_NOT_SUPPORTED",
+          "field": null,
+          "blocking": true,
+          "replacements": [110]
+        },
+        {
+          "step_id": "stp_2",
+          "step_type": 110,
+          "code": "TITLE_TOO_LONG",
+          "field": "action.buttons.0.title",
+          "blocking": true
+        },
+        {
+          "step_id": "stp_3",
+          "step_type": 300,
+          "code": "TARGET_CHATFLOW_OTHER_CHANNEL",
+          "field": "chatflow_id",
+          "blocking": true
+        },
+        {
+          "step_id": "stp_4",
+          "step_type": 105,
+          "code": "VERIFIED_PHONE_ASSUMED",
+          "field": "api_url",
+          "blocking": false
+        }
+      ]
+    }
+  },
+  "review_only": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "chatflow_id": 501,
+      "platform": "WEBCHAT",
+      "compatible": true,
+      "issues": [
+        {
+          "step_id": "stp_4",
+          "step_type": 105,
+          "code": "VERIFIED_PHONE_ASSUMED",
+          "field": "api_url",
+          "blocking": false
+        }
+      ]
+    }
+  },
+  "linked_flow_with_names": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "chatflow_id": 501,
+      "platform": "WEBCHAT",
+      "compatible": false,
+      "issues": [
+        {
+          "step_id": "stp_7",
+          "step_type": 106,
+          "code": "LINKED_CHATFLOW_INCOMPATIBLE",
+          "cause": "STEP_NOT_SUPPORTED",
+          "field": null,
+          "blocking": true,
+          "replacements": [110],
+          "chatflow_id": 502,
+          "chatflow_name": "Opening hours",
+          "parent_chatflow_id": 501,
+          "parent_chatflow_name": "Welcome"
+        }
+      ]
+    }
+  }
+}

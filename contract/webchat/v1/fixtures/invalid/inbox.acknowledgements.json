@@ -1,0 +1,291 @@
+{
+  "success_with_message": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      },
+      "message": "success"
+    }
+  ],
+  "refusal_without_code": [
+    {
+      "message": "No.",
+      "data": {
+        "status": 409
+      }
+    },
+    null
+  ],
+  "both_null": [null, null],
+  "success_without_id": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_without_lead_id": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_without_message_id": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_without_status": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_without_created_at": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent"
+      }
+    }
+  ],
+  "success_without_payload": [
+    null,
+    {
+      "status": 201,
+      "success": true
+    }
+  ],
+  "success_with_status_200": [
+    null,
+    {
+      "status": 200,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_false": [
+    null,
+    {
+      "status": 201,
+      "success": false,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_with_public_id_as_id": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": "msg_b001",
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_with_text_as_lead_id": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": "72",
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_with_database_id_as_message_id": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": 9002,
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_with_failed_status": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "failed",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_with_date_as_number": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": 1798540200
+      }
+    }
+  ],
+  "success_with_number_as_client_id": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": 172,
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_without_http_status": [
+    null,
+    {
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_without_success": [
+    null,
+    {
+      "status": 201,
+      "payload": {
+        "id": 9002,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_with_payload_as_text": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": "none"
+    }
+  ],
+  "success_with_id_0": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 0,
+        "lead_id": 72,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ],
+  "success_with_lead_id_0": [
+    null,
+    {
+      "status": 201,
+      "success": true,
+      "payload": {
+        "id": 9002,
+        "lead_id": 0,
+        "message_id": "msg_b001",
+        "client_message_id": "b1f0c2aa-5c1e-4a55-9a53-0f6f6d0c1a01",
+        "status": "sent",
+        "created_at": "2026-12-29T10:30:00Z"
+      }
+    }
+  ]
+}

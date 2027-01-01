@@ -2,7 +2,8 @@
 # (cdn.easysocial.in and cdn.msgmaker.in → site easysocial-chat), then tag the commit v<version>.
 # This changes the widget on every customer website within the hour (Cache-Control max-age=3600).
 #
-# `build` installs, checks and builds; `deploy` gets dist/ as an artifact and installs nothing from the branch.
+# `build` installs, checks and builds; `deploy` gets hosting/ (what the CDN serves) as an artifact and installs nothing
+# from the branch.
 # Auth: the FIREBASE_SERVICE_ACCOUNT secret if set, else the FIREBASE_TOKEN secret (`firebase login:ci`), read only by
 # the step that deploys.
 name: Deploy production
@@ -29,8 +30,8 @@ jobs:
       - uses: ./.github/actions/check
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: dist
-          path: dist
+          name: hosting
+          path: hosting
           if-no-files-found: error
           retention-days: 1
 
@@ -63,8 +64,8 @@ jobs:
             { echo "::error::firebase.json has a hosting predeploy or postdeploy hook; deploys don't run hooks."; exit 1; }
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: dist
-          path: dist
+          name: hosting
+          path: hosting
       - name: Deploy to the live channel (service account)
         if: env.HAS_FIREBASE_SERVICE_ACCOUNT == 'true'
         uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
@@ -90,6 +91,11 @@ jobs:
             banner="$(curl -fsS "https://$host/es.chat.min.js?v=$GITHUB_RUN_ID" | head -c 80)"
             echo "$host: $banner"
             case "$banner" in *"es-chat v$version (production)"*) ;; *) echo "::error::$host does not serve v$version"; exit 1 ;; esac
+            for file in chat.js app.js; do
+              banner="$(curl -fsS "https://$host/webchat/v1/$file?v=$GITHUB_RUN_ID" | head -c 80)"
+              echo "$host/webchat/v1/$file: $banner"
+              case "$banner" in *"es-webchat v$version (production)"*) ;; *) echo "::error::$host does not serve Web chat v$version ($file)"; exit 1 ;; esac
+            done
           done
       - name: Deploy skipped
         if: env.HAS_FIREBASE_SERVICE_ACCOUNT != 'true' && env.HAS_FIREBASE_TOKEN != 'true'

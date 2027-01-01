@@ -1,0 +1,45 @@
+{
+  "visitor_without_name": {
+    "unassigned": 3,
+    "oldest": {
+      "lead_id": 72,
+      "name": null,
+      "platform": "webchat",
+      "waiting_sec": 540,
+      "visitor_code": "A7K2"
+    }
+  },
+  "named_visitor": {
+    "unassigned": 3,
+    "oldest": {
+      "lead_id": 72,
+      "name": "Asha",
+      "platform": "webchat",
+      "waiting_sec": 540,
+      "visitor_code": "A7K2"
+    }
+  },
+  "other_channel": {
+    "unassigned": 3,
+    "oldest": {
+      "lead_id": 72,
+      "name": "Ravi",
+      "platform": "whatsapp",
+      "waiting_sec": 540,
+      "visitor_code": null
+    }
+  },
+  "older_api": {
+    "unassigned": 3,
+    "oldest": {
+      "lead_id": 72,
+      "name": "Ravi",
+      "platform": "whatsapp",
+      "waiting_sec": 540
+    }
+  },
+  "empty": {
+    "unassigned": 0,
+    "oldest": null
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "conversation_ready": {
+    "event": "conversation.ready",
+    "data": {
+      "cursor": "cur_147",
+      "sequence": 147
+    }
+  },
+  "message_created": {
+    "event": "message.created",
+    "event_id": "evt_72ab",
+    "sequence": 148,
+    "occurred_at": "2026-12-29T10:35:00Z",
+    "data": {
+      "id": "msg_8f31",
+      "type": "text",
+      "sender": "business",
+      "text": {
+        "body": "How can we help you?"
+      },
+      "created_at": "2026-12-29T10:35:00Z"
+    }
+  },
+  "message_reaction": {
+    "event": "message.reaction",
+    "event_id": "evt_72ac",
+    "sequence": 149,
+    "occurred_at": "2026-12-29T10:35:02Z",
+    "data": {
+      "message_id": "msg_8f31",
+      "sender": "visitor",
+      "emoji": "👍"
+    }
+  },
+  "message_delivered": {
+    "event": "message.delivered",
+    "event_id": "evt_72ad",
+    "sequence": 150,
+    "occurred_at": "2026-12-29T10:35:03Z",
+    "data": {
+      "side": "business",
+      "through_message_id": "msg_73dd",
+      "delivered_at": "2026-12-29T10:35:03Z"
+    }
+  },
+  "message_read": {
+    "event": "message.read",
+    "event_id": "evt_72ae",
+    "sequence": 151,
+    "occurred_at": "2026-12-29T10:35:04Z",
+    "data": {
+      "side": "business",
+      "through_message_id": "msg_73dd",
+      "read_at": "2026-12-29T10:35:04Z"
+    }
+  },
+  "typing_changed": {
+    "event": "typing.changed",
+    "data": {
+      "typing": true
+    }
+  },
+  "unread_updated": {
+    "event": "unread.updated",
+    "data": {
+      "unread_count": 1,
+      "last_message_id": "msg_8f31"
+    }
+  },
+  "availability_changed": {
+    "event": "availability.changed",
+    "data": {
+      "available": true,
+      "can_start": true,
+      "can_send": true,
+      "can_upload": true,
+      "can_react": true,
+      "can_submit_csat": true,
+      "retry_after": null
+    }
+  },
+  "conversation_revoked": {
+    "event": "conversation.revoked",
+    "data": {
+      "code": "CONVERSATION_REVOKED"
+    }
+  },
+  "choice_from_another_tab": {
+    "event": "message.created",
+    "event_id": "evt_0152",
+    "sequence": 152,
+    "occurred_at": "2026-12-29T10:35:00Z",
+    "closed_message_ids": ["msg_9bb2"],
+    "data": {
+      "id": "msg_a101",
+      "sender": "visitor",
+      "created_at": "2026-12-29T10:30:00Z",
+      "type": "interactive",
+      "interactive": {
+        "type": "button_reply",
+        "button_reply": {
+          "id": "opt_72ad",
+          "title": "Pro"
+        }
+      },
+      "client_message_id": "cmsg_92b2",
+      "reply_to": "msg_9bb2"
+    }
+  },
+  "choice_closes_repeated_prompt": {
+    "event": "message.created",
+    "event_id": "evt_0153",
+    "sequence": 153,
+    "occurred_at": "2026-12-29T10:35:00Z",
+    "closed_message_ids": ["msg_9bb2", "msg_9bb3"],
+    "data": {
+      "id": "msg_a101",
+      "sender": "visitor",
+      "created_at": "2026-12-29T10:30:00Z",
+      "type": "interactive",
+      "interactive": {
+        "type": "button_reply",
+        "button_reply": {
+          "id": "opt_72ad",
+          "title": "Pro"
+        }
+      },
+      "client_message_id": "cmsg_92b2",
+      "reply_to": "msg_9bb2"
+    }
+  },
+  "typed_text_closes_prompt": {
+    "event": "message.created",
+    "event_id": "evt_0154",
+    "sequence": 154,
+    "occurred_at": "2026-12-29T10:35:00Z",
+    "closed_message_ids": ["msg_7ce2"],
+    "data": {
+      "id": "msg_a301",
+      "sender": "visitor",
+      "created_at": "2026-12-29T10:30:00Z",
+      "type": "text",
+      "text": {
+        "body": "Something else"
+      },
+      "client_message_id": "cmsg_92c1"
+    }
+  },
+  "reaction_removed": {
+    "event": "message.reaction",
+    "event_id": "evt_0155",
+    "sequence": 155,
+    "occurred_at": "2026-12-29T10:35:00Z",
+    "data": {
+      "message_id": "msg_8f31",
+      "sender": "visitor",
+      "emoji": ""
+    }
+  },
+  "revoked_conversation_expired": {
+    "event": "conversation.revoked",
+    "data": {
+      "code": "CONVERSATION_EXPIRED"
+    }
+  },
+  "revoked_channel_disabled": {
+    "event": "conversation.revoked",
+    "data": {
+      "code": "CHANNEL_DISABLED"
+    }
+  },
+  "revoked_origin_not_allowed": {
+    "event": "conversation.revoked",
+    "data": {
+      "code": "ORIGIN_NOT_ALLOWED"
+    }
+  }
+}

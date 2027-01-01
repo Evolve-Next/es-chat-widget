@@ -1,6 +1,10 @@
 node_modules/
 /dist/
 /dist-*/
+/hosting/
+/hosting-*/
+/test-results/
+/playwright-report/
 /lib/
 /storybook-static/
 .firebase/

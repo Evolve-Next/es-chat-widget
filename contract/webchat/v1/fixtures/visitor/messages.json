@@ -1,0 +1,455 @@
+{
+  "text": {
+    "id": "msg_8f31",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "text",
+    "text": {
+      "body": "How can we help you?"
+    }
+  },
+  "buttons": {
+    "id": "msg_9bb2",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "button",
+      "body": {
+        "text": "Choose a plan"
+      },
+      "action": {
+        "buttons": [
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_72ad",
+              "title": "Pro"
+            }
+          },
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_89ca",
+              "title": "Basic"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "list": {
+    "id": "msg_7ce2",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "list",
+      "body": {
+        "text": "Which department?"
+      },
+      "action": {
+        "button": "Choose",
+        "sections": [
+          {
+            "title": "Departments",
+            "rows": [
+              {
+                "id": "opt_ae21",
+                "title": "Sales",
+                "description": "Plans and pricing"
+              },
+              {
+                "id": "opt_ace2",
+                "title": "Support"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "link": {
+    "id": "msg_d9ee",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "cta_url",
+      "body": {
+        "text": "Explore plans"
+      },
+      "action": {
+        "name": "cta_url",
+        "parameters": {
+          "display_text": "View plans",
+          "url": "https://example.com/plans"
+        }
+      }
+    }
+  },
+  "date_picker": {
+    "id": "msg_83df",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "date_picker",
+      "body": {
+        "text": "Choose a date"
+      },
+      "action": {
+        "time_zone": "Asia/Kolkata",
+        "dates": [
+          {
+            "id": "opt_a54e",
+            "title": "Thursday - 07/01/2027",
+            "date": "2027-01-07"
+          }
+        ]
+      }
+    }
+  },
+  "csat": {
+    "id": "msg_ab02",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "csat",
+      "body": {
+        "text": "How was your experience?"
+      },
+      "action": {
+        "options": [
+          {
+            "id": "opt_879a",
+            "title": "Poor"
+          },
+          {
+            "id": "opt_114a",
+            "title": "Good"
+          },
+          {
+            "id": "opt_634f",
+            "title": "Excellent"
+          }
+        ]
+      }
+    }
+  },
+  "visitor_text": {
+    "id": "msg_df22",
+    "sender": "visitor",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "text",
+    "text": {
+      "body": "Thanks!"
+    }
+  },
+  "buttons_answered": {
+    "id": "msg_9bb2",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "button",
+      "body": {
+        "text": "Choose a plan"
+      },
+      "action": {
+        "buttons": [
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_72ad",
+              "title": "Pro"
+            }
+          },
+          {
+            "type": "reply",
+            "reply": {
+              "id": "opt_89ca",
+              "title": "Basic"
+            }
+          }
+        ]
+      },
+      "state": "answered",
+      "selected_option_id": "opt_72ad"
+    }
+  },
+  "list_closed": {
+    "id": "msg_7ce2",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "list",
+      "body": {
+        "text": "Which department?"
+      },
+      "action": {
+        "button": "Choose",
+        "sections": [
+          {
+            "title": "Departments",
+            "rows": [
+              {
+                "id": "opt_ae21",
+                "title": "Sales",
+                "description": "Plans and pricing"
+              },
+              {
+                "id": "opt_ace2",
+                "title": "Support"
+              }
+            ]
+          }
+        ]
+      },
+      "state": "closed",
+      "selected_option_id": null
+    }
+  },
+  "csat_open": {
+    "id": "msg_ab02",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "csat",
+      "body": {
+        "text": "How was your experience?"
+      },
+      "action": {
+        "options": [
+          {
+            "id": "opt_879a",
+            "title": "Poor"
+          },
+          {
+            "id": "opt_114a",
+            "title": "Good"
+          },
+          {
+            "id": "opt_634f",
+            "title": "Excellent"
+          }
+        ]
+      },
+      "state": "open",
+      "selected_option_id": null
+    }
+  },
+  "text_with_reactions": {
+    "id": "msg_8f31",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "text",
+    "text": {
+      "body": "How can we help you?"
+    },
+    "reactions": [
+      {
+        "sender": "visitor",
+        "emoji": "👍"
+      },
+      {
+        "sender": "business",
+        "emoji": "🙏"
+      }
+    ]
+  },
+  "visitor_text_with_client_id": {
+    "id": "msg_73dd",
+    "sender": "visitor",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "text",
+    "text": {
+      "body": "View pricing"
+    },
+    "client_message_id": "cmsg_92ab"
+  },
+  "button_reply": {
+    "id": "msg_a101",
+    "sender": "visitor",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "button_reply",
+      "button_reply": {
+        "id": "opt_72ad",
+        "title": "Pro"
+      }
+    },
+    "client_message_id": "cmsg_92b2",
+    "reply_to": "msg_9bb2"
+  },
+  "list_reply": {
+    "id": "msg_a102",
+    "sender": "visitor",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "list_reply",
+      "list_reply": {
+        "id": "opt_ae21",
+        "title": "Sales"
+      }
+    },
+    "client_message_id": "cmsg_92b3",
+    "reply_to": "msg_7ce2"
+  },
+  "date_reply": {
+    "id": "msg_a103",
+    "sender": "visitor",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "date_reply",
+      "date_reply": {
+        "id": "opt_a54e",
+        "title": "Thursday - 07/01/2027"
+      }
+    },
+    "client_message_id": "cmsg_92b4",
+    "reply_to": "msg_83df"
+  },
+  "csat_reply": {
+    "id": "msg_a104",
+    "sender": "visitor",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "csat_reply",
+      "csat_reply": {
+        "id": "opt_114a",
+        "title": "Good"
+      }
+    },
+    "client_message_id": "cmsg_92b5",
+    "reply_to": "msg_ab02"
+  },
+  "image": {
+    "id": "msg_a201",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "image",
+    "image": {
+      "id": "media_351c",
+      "mime_type": "image/jpeg",
+      "filename": "front.jpg",
+      "size": 184320,
+      "width": 1280,
+      "height": 960,
+      "caption": "Front view",
+      "preview_id": "media_351p"
+    }
+  },
+  "video": {
+    "id": "msg_a202",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "video",
+    "video": {
+      "id": "media_7cf1",
+      "mime_type": "video/mp4",
+      "size": 5242880,
+      "duration_seconds": 32.5,
+      "width": 1280,
+      "height": 720,
+      "caption": "Demo",
+      "preview_id": "media_7cfp"
+    }
+  },
+  "audio": {
+    "id": "msg_a203",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "audio",
+    "audio": {
+      "id": "media_431b",
+      "mime_type": "audio/mpeg",
+      "size": 921600,
+      "duration_seconds": 61,
+      "voice": false
+    }
+  },
+  "voice_note": {
+    "id": "msg_a204",
+    "sender": "visitor",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "audio",
+    "audio": {
+      "id": "media_8a25",
+      "mime_type": "audio/mp4",
+      "size": 40960,
+      "duration_seconds": 7.2,
+      "voice": true
+    },
+    "client_message_id": "cmsg_92af"
+  },
+  "document": {
+    "id": "msg_a205",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "document",
+    "document": {
+      "id": "media_944f",
+      "mime_type": "application/pdf",
+      "filename": "brief.pdf",
+      "size": 245760,
+      "caption": "Project brief"
+    }
+  },
+  "image_no_longer_available": {
+    "id": "msg_a206",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "image",
+    "image": {
+      "id": "media_0dd1",
+      "available": false
+    }
+  },
+  "location": {
+    "id": "msg_a207",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "location",
+    "location": {
+      "latitude": 28.6129,
+      "longitude": 77.2295,
+      "name": "India Gate",
+      "address": "New Delhi"
+    }
+  },
+  "markup_is_text": {
+    "id": "msg_a208",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "text",
+    "text": {
+      "body": "<script>alert(1)</script> *bold* _italic_ ~old~ `code`"
+    }
+  },
+  "unknown_type": {
+    "id": "msg_a209",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "hologram",
+    "hologram": {
+      "id": "x"
+    }
+  },
+  "unknown_interactive_type": {
+    "id": "msg_a210",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "slider"
+    }
+  }
+}

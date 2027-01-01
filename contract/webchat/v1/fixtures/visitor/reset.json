@@ -1,0 +1,42 @@
+{
+  "reset": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "revoked"
+    }
+  },
+  "repeat": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "revoked"
+    }
+  },
+  "secret_never_seen": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "revoked"
+    }
+  },
+  "channel_disabled": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "revoked"
+    }
+  },
+  "channel_suspended": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "revoked"
+    }
+  }
+}

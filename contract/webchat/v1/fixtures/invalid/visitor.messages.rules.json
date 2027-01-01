@@ -1,0 +1,73 @@
+{
+  "eleven_rows_across_two_sections": {
+    "id": "msg_7ce2",
+    "sender": "business",
+    "created_at": "2026-12-29T10:30:00Z",
+    "type": "interactive",
+    "interactive": {
+      "type": "list",
+      "body": {
+        "text": "Which department?"
+      },
+      "action": {
+        "button": "Choose",
+        "sections": [
+          {
+            "title": "A",
+            "rows": [
+              {
+                "id": "opt_0000",
+                "title": "Row 0"
+              },
+              {
+                "id": "opt_0001",
+                "title": "Row 1"
+              },
+              {
+                "id": "opt_0002",
+                "title": "Row 2"
+              },
+              {
+                "id": "opt_0003",
+                "title": "Row 3"
+              },
+              {
+                "id": "opt_0004",
+                "title": "Row 4"
+              },
+              {
+                "id": "opt_0005",
+                "title": "Row 5"
+              }
+            ]
+          },
+          {
+            "title": "B",
+            "rows": [
+              {
+                "id": "opt_0006",
+                "title": "Row 6"
+              },
+              {
+                "id": "opt_0007",
+                "title": "Row 7"
+              },
+              {
+                "id": "opt_0008",
+                "title": "Row 8"
+              },
+              {
+                "id": "opt_0009",
+                "title": "Row 9"
+              },
+              {
+                "id": "opt_0010",
+                "title": "Row 10"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

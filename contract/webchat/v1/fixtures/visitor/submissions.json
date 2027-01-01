@@ -1,0 +1,133 @@
+{
+  "starter": {
+    "client_message_id": "cmsg_92ab",
+    "type": "text",
+    "text": {
+      "body": "View pricing"
+    }
+  },
+  "image": {
+    "client_message_id": "cmsg_92ac",
+    "type": "image",
+    "image": {
+      "id": "media_351c",
+      "caption": "Front view"
+    }
+  },
+  "video": {
+    "client_message_id": "cmsg_92ad",
+    "type": "video",
+    "video": {
+      "id": "media_7cf1",
+      "caption": "Demo"
+    }
+  },
+  "audio": {
+    "client_message_id": "cmsg_92ae",
+    "type": "audio",
+    "audio": {
+      "id": "media_431b",
+      "voice": false
+    }
+  },
+  "voice_note": {
+    "client_message_id": "cmsg_92af",
+    "type": "audio",
+    "audio": {
+      "id": "media_8a25",
+      "voice": true
+    }
+  },
+  "document": {
+    "client_message_id": "cmsg_92b0",
+    "type": "document",
+    "document": {
+      "id": "media_944f",
+      "filename": "brief.pdf",
+      "caption": "Project brief"
+    }
+  },
+  "location": {
+    "client_message_id": "cmsg_92b1",
+    "type": "location",
+    "location": {
+      "latitude": 28.6129,
+      "longitude": 77.2295,
+      "name": "India Gate",
+      "address": "New Delhi"
+    }
+  },
+  "button_reply": {
+    "client_message_id": "cmsg_92b2",
+    "reply_to": "msg_9bb2",
+    "type": "interactive",
+    "interactive": {
+      "type": "button_reply",
+      "button_reply": {
+        "id": "opt_72ad"
+      }
+    }
+  },
+  "list_reply": {
+    "client_message_id": "cmsg_92b3",
+    "reply_to": "msg_7ce2",
+    "type": "interactive",
+    "interactive": {
+      "type": "list_reply",
+      "list_reply": {
+        "id": "opt_ae21"
+      }
+    }
+  },
+  "date_reply": {
+    "client_message_id": "cmsg_92b4",
+    "reply_to": "msg_83df",
+    "type": "interactive",
+    "interactive": {
+      "type": "date_reply",
+      "date_reply": {
+        "id": "opt_a54e"
+      }
+    }
+  },
+  "csat_reply": {
+    "client_message_id": "cmsg_92b5",
+    "reply_to": "msg_ab02",
+    "type": "interactive",
+    "interactive": {
+      "type": "csat_reply",
+      "csat_reply": {
+        "id": "opt_114a"
+      }
+    }
+  },
+  "reaction_set": {
+    "client_message_id": "cmsg_92b6",
+    "type": "reaction",
+    "reaction": {
+      "message_id": "msg_8f31",
+      "emoji": "👍"
+    }
+  },
+  "reaction_remove": {
+    "client_message_id": "cmsg_92b7",
+    "type": "reaction",
+    "reaction": {
+      "message_id": "msg_8f31",
+      "emoji": ""
+    }
+  },
+  "text_with_current_page": {
+    "client_message_id": "cmsg_92b8",
+    "type": "text",
+    "text": {
+      "body": "Is it in stock?"
+    },
+    "context": {
+      "page_url": "https://example.com/products/chair",
+      "page_title": "Office Chair",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata"
+    }
+  }
+}

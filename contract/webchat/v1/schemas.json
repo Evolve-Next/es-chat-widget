@@ -1,0 +1,6706 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://easysocial.in/contracts/web-chat/v1/schemas.json",
+  "title": "Web chat contract v1",
+  "$defs": {
+    "Timestamp": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$",
+      "description": "ISO 8601 with a zone."
+    },
+    "PublicId": {
+      "type": "string",
+      "pattern": "^[a-z]{2,8}_[A-Za-z0-9_-]{4,120}$",
+      "description": "Opaque ID made by the API. Compare it, never parse it."
+    },
+    "ClientId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{8,64}$",
+      "description": "Made by the client, one per intentional send or upload. Reuse it on each retry, also after a restart."
+    },
+    "Cursor": {
+      "type": "string",
+      "pattern": "^cur_[A-Za-z0-9_-]{1,508}$",
+      "description": "Opaque. Belongs to one conversation and to one kind of list: a message cursor is not an event cursor."
+    },
+    "HttpsUrl": {
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^https://[^\\s]+$"
+    },
+    "PageUrl": {
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^https?://[^\\s?#]+$",
+      "description": "Without query and fragment."
+    },
+    "Color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "MessageText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "description": "Lengths count Unicode code points, everywhere in this contract. A Visitor text of only spaces gets VALIDATION_FAILED."
+    },
+    "Caption": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "Emoji": {
+      "type": "string",
+      "maxLength": 16,
+      "description": "The wanted state, not a toggle. Empty removes the reaction."
+    },
+    "GivenNumberValue": {
+      "type": "string",
+      "pattern": "^\\+[1-9]\\d{6,14}$",
+      "description": "E.164. Nobody proved that it is the Lead's."
+    },
+    "TimeZone": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "IANA name."
+    },
+    "ErrorEnvelope": {
+      "type": "object",
+      "description": "Base of each error. `message` is for people and can change. Branch on `payload.code` only.",
+      "required": ["status", "success", "message"],
+      "properties": {
+        "status": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 599
+        },
+        "success": {
+          "const": false
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "errors": {
+          "type": ["array", "null"]
+        },
+        "payload": {
+          "type": ["object", "null"]
+        }
+      }
+    },
+    "FieldError": {
+      "type": "object",
+      "description": "Same item as the API's validator gives in `messages.errors`.",
+      "required": ["field", "rule"],
+      "properties": {
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "Location": {
+      "type": "object",
+      "required": ["latitude", "longitude"],
+      "properties": {
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 1000
+        }
+      }
+    },
+    "ReplyOption": {
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/PublicId"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        }
+      }
+    },
+    "PromptState": {
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": ["open", "answered", "closed"],
+          "description": "Absent means open. Closed: no longer applicable, all choices disabled. A prompt can close without an event; a choice then gets STALE_INTERACTION."
+        },
+        "selected_option_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Interactive": {
+      "description": "A prompt from the business. The types button, list, date_picker and csat take one answer; cta_url opens locally and sends nothing.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "not": {
+            "enum": ["button_reply", "list_reply", "date_reply", "csat_reply"]
+          }
+        },
+        "body": {
+          "type": "object",
+          "required": ["text"],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            }
+          }
+        },
+        "header": {
+          "type": "object",
+          "required": ["text"],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          }
+        },
+        "footer": {
+          "type": "object",
+          "required": ["text"],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          }
+        },
+        "action": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/PromptState"
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "button"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["body", "action"],
+            "properties": {
+              "action": {
+                "type": "object",
+                "required": ["buttons"],
+                "properties": {
+                  "buttons": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["type", "reply"],
+                      "properties": {
+                        "type": {
+                          "const": "reply"
+                        },
+                        "reply": {
+                          "$ref": "#/$defs/ReplyOption"
+                        }
+                      }
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "list"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["body", "action"],
+            "properties": {
+              "action": {
+                "type": "object",
+                "description": "Ten rows in total over all sections (rule `list_rows_total`; a schema cannot add them up).",
+                "required": ["button", "sections"],
+                "properties": {
+                  "button": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "sections": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["rows"],
+                      "properties": {
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": ["id", "title"],
+                            "properties": {
+                              "id": {
+                                "$ref": "#/$defs/PublicId"
+                              },
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 24
+                              },
+                              "description": {
+                                "type": "string",
+                                "maxLength": 72
+                              }
+                            }
+                          },
+                          "minItems": 1,
+                          "maxItems": 10
+                        },
+                        "title": {
+                          "type": "string",
+                          "maxLength": 20
+                        }
+                      }
+                    },
+                    "minItems": 1,
+                    "maxItems": 10
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cta_url"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["body", "action"],
+            "properties": {
+              "action": {
+                "type": "object",
+                "required": ["name", "parameters"],
+                "properties": {
+                  "name": {
+                    "const": "cta_url"
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "required": ["display_text", "url"],
+                    "properties": {
+                      "display_text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                      },
+                      "url": {
+                        "type": "string",
+                        "maxLength": 2048,
+                        "pattern": "^(https?://|mailto:|tel:)\\S+$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "date_picker"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["body", "action"],
+            "properties": {
+              "action": {
+                "type": "object",
+                "required": ["time_zone", "dates"],
+                "properties": {
+                  "time_zone": {
+                    "$ref": "#/$defs/TimeZone",
+                    "description": "Business time zone."
+                  },
+                  "dates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["id", "title", "date"],
+                      "properties": {
+                        "id": {
+                          "$ref": "#/$defs/PublicId"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Final text, already in the configured format."
+                        },
+                        "date": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        }
+                      }
+                    },
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "csat"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["body", "action"],
+            "properties": {
+              "action": {
+                "type": "object",
+                "required": ["options"],
+                "properties": {
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["id", "title"],
+                      "properties": {
+                        "id": {
+                          "$ref": "#/$defs/PublicId"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 24
+                        }
+                      }
+                    },
+                    "minItems": 1,
+                    "maxItems": 5
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "InteractiveReply": {
+      "description": "The Visitor's choice in history and events. The API resolves `title` from the offered option.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["button_reply", "list_reply", "date_reply", "csat_reply"]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "button_reply"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["button_reply"],
+            "properties": {
+              "button_reply": {
+                "type": "object",
+                "required": ["id", "title"],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "list_reply"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["list_reply"],
+            "properties": {
+              "list_reply": {
+                "type": "object",
+                "required": ["id", "title"],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "date_reply"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["date_reply"],
+            "properties": {
+              "date_reply": {
+                "type": "object",
+                "required": ["id", "title"],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "csat_reply"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["csat_reply"],
+            "properties": {
+              "csat_reply": {
+                "type": "object",
+                "required": ["id", "title"],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Media": {
+      "type": "object",
+      "description": "`id` goes to GET /files/{id} and always gives a version that browsers can show or play, and `mime_type` names that version: a HEIC or HEIF upload is served as JPEG.",
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/PublicId"
+        },
+        "mime_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "filename": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Bytes."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "False when the file was removed or expired. Absent means true."
+        },
+        "caption": {
+          "$ref": "#/$defs/Caption"
+        },
+        "voice": {
+          "type": "boolean",
+          "description": "Audio only."
+        },
+        "duration_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "preview_id": {
+          "$ref": "#/$defs/PublicId",
+          "description": "File ID of a small image. Absent: show a generic preview."
+        }
+      }
+    },
+    "VisitorMessage": {
+      "description": "A message as the Visitor may see it: history, GET /events and the socket use the same projection. For an unknown `type` show “This message cannot be displayed. Please refresh the chat.” and keep the rest usable.",
+      "type": "object",
+      "required": ["id", "sender", "created_at", "type"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/PublicId"
+        },
+        "sender": {
+          "type": "string",
+          "enum": ["business", "visitor"]
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "client_message_id": {
+          "$ref": "#/$defs/ClientId",
+          "description": "On the Visitor's own messages, to match a local pending message."
+        },
+        "reply_to": {
+          "$ref": "#/$defs/PublicId",
+          "description": "The prompt that this message answers."
+        },
+        "reactions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["sender", "emoji"],
+            "properties": {
+              "sender": {
+                "type": "string",
+                "enum": ["business", "visitor"]
+              },
+              "emoji": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16
+              }
+            }
+          },
+          "maxItems": 2,
+          "description": "At most one per side."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "text"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["text"],
+            "properties": {
+              "text": {
+                "type": "object",
+                "required": ["body"],
+                "properties": {
+                  "body": {
+                    "$ref": "#/$defs/MessageText"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "image"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["image"],
+            "properties": {
+              "image": {
+                "$ref": "#/$defs/Media"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "video"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["video"],
+            "properties": {
+              "video": {
+                "$ref": "#/$defs/Media"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "audio"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["audio"],
+            "properties": {
+              "audio": {
+                "$ref": "#/$defs/Media"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "document"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["document"],
+            "properties": {
+              "document": {
+                "$ref": "#/$defs/Media"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "location"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["location"],
+            "properties": {
+              "location": {
+                "$ref": "#/$defs/Location"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "interactive"
+              },
+              "sender": {
+                "const": "business"
+              }
+            },
+            "required": ["type", "sender"]
+          },
+          "then": {
+            "required": ["interactive"],
+            "properties": {
+              "interactive": {
+                "$ref": "#/$defs/Interactive"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "interactive"
+              },
+              "sender": {
+                "const": "visitor"
+              }
+            },
+            "required": ["type", "sender"]
+          },
+          "then": {
+            "required": ["interactive", "reply_to"],
+            "properties": {
+              "interactive": {
+                "$ref": "#/$defs/InteractiveReply"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "VisitorContext": {
+      "type": "object",
+      "description": "Untrusted and optional, each field too. The API drops a field that breaks a limit and never refuses the message for it.",
+      "properties": {
+        "page_url": {
+          "$ref": "#/$defs/PageUrl"
+        },
+        "page_title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "referrer": {
+          "$ref": "#/$defs/PageUrl"
+        },
+        "utm": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "medium": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "campaign": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "term": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "content": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        },
+        "device_type": {
+          "type": "string",
+          "enum": ["mobile", "tablet", "desktop"]
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 35
+        },
+        "timezone": {
+          "$ref": "#/$defs/TimeZone"
+        }
+      }
+    },
+    "StartRequest": {
+      "type": "object",
+      "description": "The first message, typed or a starter tap. It creates the Lead.",
+      "required": ["client_message_id", "type", "text"],
+      "properties": {
+        "client_message_id": {
+          "$ref": "#/$defs/ClientId"
+        },
+        "type": {
+          "const": "text"
+        },
+        "text": {
+          "type": "object",
+          "required": ["body"],
+          "properties": {
+            "body": {
+              "$ref": "#/$defs/MessageText"
+            }
+          }
+        },
+        "context": {
+          "$ref": "#/$defs/VisitorContext"
+        },
+        "verification": {
+          "type": "object",
+          "description": "Only after VERIFICATION_REQUIRED. Not part of the duplicate comparison.",
+          "required": ["provider", "token"],
+          "properties": {
+            "provider": {
+              "const": "turnstile"
+            },
+            "token": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          }
+        }
+      }
+    },
+    "VisitorSubmission": {
+      "description": "One send. `context` is not part of the duplicate comparison.",
+      "type": "object",
+      "required": ["client_message_id", "type"],
+      "properties": {
+        "client_message_id": {
+          "$ref": "#/$defs/ClientId"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["text", "image", "video", "audio", "document", "location", "interactive", "reaction"]
+        },
+        "reply_to": {
+          "$ref": "#/$defs/PublicId"
+        },
+        "context": {
+          "$ref": "#/$defs/VisitorContext"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "text"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["text"],
+            "properties": {
+              "text": {
+                "type": "object",
+                "required": ["body"],
+                "properties": {
+                  "body": {
+                    "$ref": "#/$defs/MessageText"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "image"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["image"],
+            "properties": {
+              "image": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "caption": {
+                    "$ref": "#/$defs/Caption"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "video"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["video"],
+            "properties": {
+              "video": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "caption": {
+                    "$ref": "#/$defs/Caption"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "audio"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["audio"],
+            "properties": {
+              "audio": {
+                "type": "object",
+                "required": ["id", "voice"],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "voice": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "document"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["document"],
+            "properties": {
+              "document": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "filename": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "caption": {
+                    "$ref": "#/$defs/Caption"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "location"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["location"],
+            "properties": {
+              "location": {
+                "$ref": "#/$defs/Location"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "interactive"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["reply_to", "interactive"],
+            "properties": {
+              "interactive": {
+                "type": "object",
+                "required": ["type"],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": ["button_reply", "list_reply", "date_reply", "csat_reply"]
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "const": "button_reply"
+                        }
+                      },
+                      "required": ["type"]
+                    },
+                    "then": {
+                      "required": ["button_reply"],
+                      "properties": {
+                        "button_reply": {
+                          "type": "object",
+                          "required": ["id"],
+                          "properties": {
+                            "id": {
+                              "$ref": "#/$defs/PublicId"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "const": "list_reply"
+                        }
+                      },
+                      "required": ["type"]
+                    },
+                    "then": {
+                      "required": ["list_reply"],
+                      "properties": {
+                        "list_reply": {
+                          "type": "object",
+                          "required": ["id"],
+                          "properties": {
+                            "id": {
+                              "$ref": "#/$defs/PublicId"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "const": "date_reply"
+                        }
+                      },
+                      "required": ["type"]
+                    },
+                    "then": {
+                      "required": ["date_reply"],
+                      "properties": {
+                        "date_reply": {
+                          "type": "object",
+                          "required": ["id"],
+                          "properties": {
+                            "id": {
+                              "$ref": "#/$defs/PublicId"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "const": "csat_reply"
+                        }
+                      },
+                      "required": ["type"]
+                    },
+                    "then": {
+                      "required": ["csat_reply"],
+                      "properties": {
+                        "csat_reply": {
+                          "type": "object",
+                          "required": ["id"],
+                          "properties": {
+                            "id": {
+                              "$ref": "#/$defs/PublicId"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "reaction"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["reaction"],
+            "properties": {
+              "reaction": {
+                "type": "object",
+                "required": ["message_id", "emoji"],
+                "properties": {
+                  "message_id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "emoji": {
+                    "$ref": "#/$defs/Emoji"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "UploadRequest": {
+      "type": "object",
+      "required": ["client_upload_id", "filename", "content_type", "size"],
+      "properties": {
+        "client_upload_id": {
+          "$ref": "#/$defs/ClientId"
+        },
+        "filename": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "content_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216,
+          "description": "Bytes."
+        }
+      }
+    },
+    "VisitorSettingsResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "enabled",
+            "appearance",
+            "welcome",
+            "features",
+            "whatsapp",
+            "branding",
+            "privacy_url",
+            "unavailable_message"
+          ],
+          "properties": {
+            "scope": {
+              "$ref": "#/$defs/PublicId",
+              "description": "The business, for the browser storage. Random, the same for every widget key and origin of the business, never reused. It grants nothing. Store a secret by scope and page origin, and send it only to its own scope. The API always sends it; absent only in an older answer."
+            },
+            "enabled": {
+              "const": true
+            },
+            "appearance": {
+              "type": "object",
+              "description": "A null or absent bubble colour: the widget's default.",
+              "required": ["name", "avatar_url", "primary_color", "position"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "avatar_url": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/HttpsUrl"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "primary_color": {
+                  "$ref": "#/$defs/Color"
+                },
+                "position": {
+                  "type": "string",
+                  "enum": ["left", "right"]
+                },
+                "visitor_bubble_color": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Color"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "business_bubble_color": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Color"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "welcome": {
+              "type": "object",
+              "required": ["message", "starters"],
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "starters": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "minItems": 0,
+                  "maxItems": 4,
+                  "uniqueItems": true,
+                  "description": "Different also without regard to upper and lower case."
+                }
+              }
+            },
+            "features": {
+              "type": "object",
+              "required": ["file_uploads", "voice_notes", "location"],
+              "properties": {
+                "file_uploads": {
+                  "type": "boolean"
+                },
+                "voice_notes": {
+                  "type": "boolean"
+                },
+                "location": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "whatsapp": {
+              "type": "object",
+              "required": ["enabled", "url"],
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "url": {
+                  "type": ["string", "null"],
+                  "maxLength": 2048,
+                  "pattern": "^https://wa\\.me/\\S+$",
+                  "description": "Final. Holds the prefilled text."
+                }
+              }
+            },
+            "branding": {
+              "type": ["object", "null"],
+              "description": "“Powered by”. Null: show no line.",
+              "required": ["name"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "privacy_url": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HttpsUrl"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "unavailable_message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          }
+        }
+      }
+    },
+    "AcceptedResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 201
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "description": "A replay gives the original answer, with the same values and status.",
+          "required": ["message_id", "client_message_id", "accepted_at"],
+          "properties": {
+            "message_id": {
+              "$ref": "#/$defs/PublicId"
+            },
+            "client_message_id": {
+              "$ref": "#/$defs/ClientId"
+            },
+            "accepted_at": {
+              "$ref": "#/$defs/Timestamp"
+            }
+          }
+        }
+      }
+    },
+    "ReceiptPosition": {
+      "type": "object",
+      "description": "Includes all earlier messages of the other side.",
+      "required": ["delivered_through_message_id", "read_through_message_id"],
+      "properties": {
+        "delivered_through_message_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "read_through_message_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ConversationState": {
+      "type": "object",
+      "description": "The fields that #2817 printed. GET /conversation adds the position of the event stream: see ConversationResponse.",
+      "required": ["state", "expires_at", "unread_count", "can_send", "can_upload", "last_message_id"],
+      "properties": {
+        "state": {
+          "const": "active"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "unread_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "can_send": {
+          "type": "boolean"
+        },
+        "can_upload": {
+          "type": "boolean"
+        },
+        "last_message_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "receipts": {
+          "type": "object",
+          "description": "`business`: what the business side received and read. `visitor`: what the Visitor received and read.",
+          "required": ["business", "visitor"],
+          "properties": {
+            "business": {
+              "$ref": "#/$defs/ReceiptPosition"
+            },
+            "visitor": {
+              "$ref": "#/$defs/ReceiptPosition"
+            }
+          }
+        }
+      }
+    },
+    "ConversationBase": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ConversationState"
+        }
+      }
+    },
+    "ConversationResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ConversationState"
+            }
+          ],
+          "type": "object",
+          "required": ["event_cursor", "event_sequence"],
+          "properties": {
+            "event_cursor": {
+              "$ref": "#/$defs/Cursor",
+              "description": "Position of the event stream now. Read it before history, then call GET /events from it: overlap, never a gap."
+            },
+            "event_sequence": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Sequence of the last change before `event_cursor`, 0 when there is none. The next change is `event_sequence` + 1. Never read a number from the cursor."
+            }
+          }
+        }
+      }
+    },
+    "ResetResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "required": ["state"],
+          "properties": {
+            "state": {
+              "const": "revoked"
+            }
+          }
+        }
+      }
+    },
+    "HistoryResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "required": ["messages", "pagination"],
+          "properties": {
+            "messages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/VisitorMessage"
+              },
+              "maxItems": 100,
+              "description": "Oldest first."
+            },
+            "pagination": {
+              "type": "object",
+              "required": ["has_older", "before", "after"],
+              "properties": {
+                "has_older": {
+                  "type": "boolean"
+                },
+                "before": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Cursor"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "after": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Cursor"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "has_newer": {
+                  "type": "boolean",
+                  "description": "Only in an answer to `after`: true while more pages follow."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "AvailabilityPayload": {
+      "type": "object",
+      "description": "Never says why.",
+      "required": ["available", "can_start", "can_send", "can_upload", "can_react", "can_submit_csat", "retry_after"],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "can_start": {
+          "type": "boolean"
+        },
+        "can_send": {
+          "type": "boolean"
+        },
+        "can_upload": {
+          "type": "boolean"
+        },
+        "can_react": {
+          "type": "boolean"
+        },
+        "can_submit_csat": {
+          "type": "boolean"
+        },
+        "retry_after": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "description": "Seconds."
+        }
+      }
+    },
+    "AvailabilityResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AvailabilityPayload"
+        }
+      }
+    },
+    "UnreadPayload": {
+      "type": "object",
+      "required": ["unread_count", "last_message_id"],
+      "properties": {
+        "unread_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_message_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "UnreadResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/UnreadPayload"
+        }
+      }
+    },
+    "UploadGrantResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 201
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "required": ["upload_id", "upload_url", "method", "required_headers", "expires_in"],
+          "properties": {
+            "upload_id": {
+              "$ref": "#/$defs/PublicId"
+            },
+            "upload_url": {
+              "$ref": "#/$defs/HttpsUrl",
+              "description": "HTTPS always. Only an API in development or test, without a bucket, gives `http://127.0.0.1:<port>/…`; a check against this schema then leaves this field out."
+            },
+            "method": {
+              "const": "PUT"
+            },
+            "required_headers": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Send exactly these to storage. Never the secret or the widget key."
+            },
+            "expires_in": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 600
+            }
+          }
+        }
+      }
+    },
+    "UploadStateResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "enum": [200, 202]
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "required": ["upload_id", "state"],
+          "properties": {
+            "upload_id": {
+              "$ref": "#/$defs/PublicId"
+            },
+            "state": {
+              "type": "string",
+              "enum": ["pending", "processing", "ready", "rejected", "failed", "cancelled", "expired"]
+            },
+            "media_id": {
+              "$ref": "#/$defs/PublicId"
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "UNSUPPORTED_FILE_TYPE",
+                "FILE_TOO_LARGE",
+                "FILE_MISMATCH",
+                "FILE_MALFORMED",
+                "FILE_ENCRYPTED",
+                "FILE_UNSAFE",
+                "PROCESSING_FAILED"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "ready"
+                  }
+                }
+              },
+              "then": {
+                "required": ["media_id"]
+              },
+              "else": {
+                "not": {
+                  "required": ["media_id"]
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "enum": ["rejected", "failed"]
+                  }
+                }
+              },
+              "then": {
+                "required": ["reason"]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "VisitorError": {
+      "description": "Each code has one HTTP status. Treat an unknown code by its status.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ErrorEnvelope"
+        }
+      ],
+      "required": ["payload"],
+      "properties": {
+        "payload": {
+          "type": "object",
+          "required": ["code"],
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "INVALID_REQUEST",
+                "INVALID_CREDENTIAL",
+                "ORIGIN_NOT_ALLOWED",
+                "CHANNEL_DISABLED",
+                "VERIFICATION_REQUIRED",
+                "VERIFICATION_FAILED",
+                "UPLOADS_DISABLED",
+                "FILE_NOT_FOUND",
+                "MESSAGE_ID_CONFLICT",
+                "STALE_INTERACTION",
+                "CONVERSATION_EXPIRED",
+                "CONVERSATION_REVOKED",
+                "CURSOR_EXPIRED",
+                "FILE_TOO_LARGE",
+                "UNSUPPORTED_FILE_TYPE",
+                "VALIDATION_FAILED",
+                "WIDGET_UPDATE_REQUIRED",
+                "MESSAGE_RATE_LIMITED",
+                "UPLOAD_RATE_LIMITED",
+                "CHAT_UNAVAILABLE",
+                "UPLOAD_UNAVAILABLE",
+                "SERVICE_UNAVAILABLE"
+              ]
+            },
+            "retry_after": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Seconds. Always on 429, on 503 when known."
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "code": {
+                    "const": "VERIFICATION_REQUIRED"
+                  }
+                },
+                "required": ["code"]
+              },
+              "then": {
+                "required": ["provider", "site_key"],
+                "properties": {
+                  "provider": {
+                    "const": "turnstile"
+                  },
+                  "site_key": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "code": {
+                    "const": "VALIDATION_FAILED"
+                  }
+                },
+                "required": ["code"]
+              },
+              "then": {
+                "required": ["errors"],
+                "properties": {
+                  "errors": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/FieldError"
+                    },
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "code": {
+                    "const": "MESSAGE_RATE_LIMITED"
+                  }
+                },
+                "required": ["code"]
+              },
+              "then": {
+                "required": ["retry_after"]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "code": {
+                    "const": "UPLOAD_RATE_LIMITED"
+                  }
+                },
+                "required": ["code"]
+              },
+              "then": {
+                "required": ["retry_after"]
+              }
+            }
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "status": {
+              "const": 400
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["INVALID_REQUEST"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 401
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["INVALID_CREDENTIAL"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 403
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "ORIGIN_NOT_ALLOWED",
+                    "CHANNEL_DISABLED",
+                    "VERIFICATION_REQUIRED",
+                    "VERIFICATION_FAILED",
+                    "UPLOADS_DISABLED"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 404
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["FILE_NOT_FOUND"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 409
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["MESSAGE_ID_CONFLICT", "STALE_INTERACTION"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 410
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["CONVERSATION_EXPIRED", "CONVERSATION_REVOKED", "CURSOR_EXPIRED"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 413
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["FILE_TOO_LARGE"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 415
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["UNSUPPORTED_FILE_TYPE"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 422
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["VALIDATION_FAILED"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 426
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["WIDGET_UPDATE_REQUIRED"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 429
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["MESSAGE_RATE_LIMITED", "UPLOAD_RATE_LIMITED"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 503
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["CHAT_UNAVAILABLE", "UPLOAD_UNAVAILABLE", "SERVICE_UNAVAILABLE"]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "DurableEvent": {
+      "description": "A change in the Visitor's stream. `sequence` rises by one in a conversation. Remove duplicates by `event_id`, never apply past a gap: apply an event only when its sequence is the last applied one + 1. Start from `event_sequence` of GET /conversation. A `message.created` whose message ID is already shown is not shown again; still apply its sequence. History messages have no `event_id`, so the message ID is the only match there. An unknown `event`: apply its sequence, ignore the rest.",
+      "type": "object",
+      "required": ["event", "event_id", "sequence", "occurred_at", "data"],
+      "properties": {
+        "event": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_id": {
+          "$ref": "#/$defs/PublicId"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurred_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "data": {
+          "type": "object"
+        },
+        "closed_message_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PublicId"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Only on message.created: the prompts that this message closed. The one in `data.reply_to` becomes answered with the chosen option, each other one closed."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "message.created"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/VisitorMessage"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "message.reaction"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": ["message_id", "sender", "emoji"],
+                "properties": {
+                  "message_id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "sender": {
+                    "type": "string",
+                    "enum": ["business", "visitor"]
+                  },
+                  "emoji": {
+                    "$ref": "#/$defs/Emoji"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "message.delivered"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "`side` is the side that received or read.",
+                "required": ["side", "through_message_id", "delivered_at"],
+                "properties": {
+                  "side": {
+                    "type": "string",
+                    "enum": ["business", "visitor"]
+                  },
+                  "through_message_id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "delivered_at": {
+                    "$ref": "#/$defs/Timestamp"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "message.read"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": ["side", "through_message_id", "read_at"],
+                "properties": {
+                  "side": {
+                    "type": "string",
+                    "enum": ["business", "visitor"]
+                  },
+                  "through_message_id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "read_at": {
+                    "$ref": "#/$defs/Timestamp"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "EventsResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "required": ["events", "pagination"],
+          "properties": {
+            "events": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DurableEvent"
+              },
+              "maxItems": 100
+            },
+            "pagination": {
+              "type": "object",
+              "description": "Store `after` only when the page is applied. An empty page changes nothing: keep the cursor and the sequence.",
+              "required": ["after", "has_more"],
+              "properties": {
+                "after": {
+                  "$ref": "#/$defs/Cursor"
+                },
+                "has_more": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "SocketAuth": {
+      "type": "object",
+      "description": "Socket.IO `auth` of the namespace /webchat.",
+      "required": ["widget_key", "visitor_secret"],
+      "properties": {
+        "widget_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "visitor_secret": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "As in the Authorization header: at least 32 random bytes, base64url."
+        }
+      }
+    },
+    "SocketServerEvent": {
+      "description": "Socket.IO event name = `event`; its one argument is this whole object. Transient events have no sequence. The end of a socket: after `conversation.revoked` access ended, do not connect again. \"io server disconnect\" without it: the place went to a newer tab (at most 5 sockets for each conversation) or a frame was over 16 KB; do not connect again by yourself, use GET /events, and connect when the Visitor comes back to this tab. A closed transport: a deploy or the network, reconnect with the waits of the live delivery decision. More than 20 events in 10 seconds from one socket are ignored without an answer.",
+      "type": "object",
+      "required": ["event", "data"],
+      "properties": {
+        "event": {
+          "type": "string",
+          "enum": [
+            "conversation.ready",
+            "message.created",
+            "message.reaction",
+            "message.delivered",
+            "message.read",
+            "typing.changed",
+            "unread.updated",
+            "availability.changed",
+            "conversation.revoked"
+          ]
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "pattern": "^message\\."
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/DurableEvent"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "conversation.ready"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "The position now. Never jump to it. `sequence` above the last applied one: catch up with GET /events from the last stored cursor. Equal: nothing is missing.",
+                "required": ["cursor", "sequence"],
+                "properties": {
+                  "cursor": {
+                    "$ref": "#/$defs/Cursor"
+                  },
+                  "sequence": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "typing.changed"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": ["typing"],
+                "properties": {
+                  "typing": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "unread.updated"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/UnreadPayload"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "availability.changed"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/AvailabilityPayload"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "conversation.revoked"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "Stop reconnecting and follow the HTTP rule of the code.",
+                "required": ["code"],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": ["CONVERSATION_REVOKED", "CONVERSATION_EXPIRED", "CHANNEL_DISABLED", "ORIGIN_NOT_ALLOWED"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SocketVisitorEvent": {
+      "description": "Same framing. No acknowledgement: the API ignores an invalid, older or duplicate position.",
+      "type": "object",
+      "required": ["event", "data"],
+      "properties": {
+        "event": {
+          "type": "string",
+          "enum": ["message.delivered", "message.read", "typing.changed", "presence.heartbeat"]
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "message.delivered"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": ["through_message_id"],
+                "properties": {
+                  "through_message_id": {
+                    "$ref": "#/$defs/PublicId"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "message.read"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": ["through_message_id"],
+                "properties": {
+                  "through_message_id": {
+                    "$ref": "#/$defs/PublicId"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "typing.changed"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": ["typing"],
+                "properties": {
+                  "typing": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "presence.heartbeat"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": ["chat_open", "visible"],
+                "properties": {
+                  "chat_open": {
+                    "type": "boolean"
+                  },
+                  "visible": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SocketConnectError": {
+      "type": "object",
+      "description": "The Socket.IO `connect_error`. Only SERVICE_UNAVAILABLE, or an error without `data.code`, may reconnect. SERVICE_UNAVAILABLE with `retry_after` can mean too many sockets for this address or business; HTTP goes on.",
+      "required": ["message", "data"],
+      "properties": {
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "object",
+          "required": ["status", "code"],
+          "properties": {
+            "status": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 599
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "INVALID_CREDENTIAL",
+                "ORIGIN_NOT_ALLOWED",
+                "CHANNEL_DISABLED",
+                "CONVERSATION_EXPIRED",
+                "CONVERSATION_REVOKED",
+                "WIDGET_UPDATE_REQUIRED",
+                "SERVICE_UNAVAILABLE"
+              ]
+            },
+            "retry_after": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "RecoveryScenario": {
+      "type": "object",
+      "description": "Steps in the order in which they arrive. A test applies them and compares the end state. `checkpoint` is the cursor for the next GET /events, `sequence` the last applied change. A live event has no cursor: it moves only `sequence`, and a later GET /events may repeat it.",
+      "required": ["start", "steps", "expect"],
+      "properties": {
+        "start": {
+          "type": "object",
+          "description": "What the widget has applied.",
+          "required": ["checkpoint", "sequence", "messages"],
+          "properties": {
+            "checkpoint": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Cursor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "sequence": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "messages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/PublicId"
+              }
+            }
+          }
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["request", "response"],
+                "properties": {
+                  "request": {
+                    "type": "string",
+                    "pattern": "^GET /api/v1/webchat/"
+                  },
+                  "response": {
+                    "type": "object"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": ["socket"],
+                "properties": {
+                  "socket": {
+                    "$ref": "#/$defs/SocketServerEvent"
+                  }
+                }
+              }
+            ]
+          },
+          "minItems": 1
+        },
+        "expect": {
+          "type": "object",
+          "required": ["messages", "checkpoint", "sequence"],
+          "properties": {
+            "messages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/PublicId"
+              },
+              "uniqueItems": true,
+              "description": "Shown, oldest first."
+            },
+            "checkpoint": {
+              "$ref": "#/$defs/Cursor"
+            },
+            "sequence": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "VisitorRefusalCase": {
+      "type": "object",
+      "description": "Answer of POST /messages to an ID that it cannot use. An ID of another conversation gets exactly the answer of an ID that does not exist.",
+      "required": ["situation", "request", "response"],
+      "properties": {
+        "situation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "request": {
+          "$ref": "#/$defs/VisitorSubmission"
+        },
+        "response": {
+          "$ref": "#/$defs/VisitorError"
+        }
+      }
+    },
+    "CapabilityResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "description": "A flag is on only when `available` is exactly true. Absent, 404, false and any other value are off.",
+          "required": ["contract_version", "web_chat", "superbot", "uploads", "file_delivery", "suspended_formats"],
+          "properties": {
+            "contract_version": {
+              "type": "string",
+              "pattern": "^1\\.\\d+\\.\\d+$"
+            },
+            "web_chat": {
+              "type": "object",
+              "description": "Off: no UI, no sends, no configuration writes, no charges. Existing Leads keep their history, files and CRM actions. With PLAN_NOT_ELIGIBLE or SUSPENDED_* a business that has settings may open them to see the reason and to switch the channel off.",
+              "required": ["available", "reason"],
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": ["string", "null"],
+                  "enum": [
+                    "NOT_RELEASED",
+                    "NOT_IN_BETA",
+                    "PLAN_NOT_ELIGIBLE",
+                    "SUSPENDED_GLOBALLY",
+                    "SUSPENDED_FOR_BUSINESS",
+                    null
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "description": "The channel is switched on. Counts as connected."
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "available": {
+                        "const": true
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "reason": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "superbot": {
+              "type": "object",
+              "description": "AGENTS_UNSUPPORTED: the agents build lacks it. AGENTS_UNVERIFIED: it could not be checked. SUSPENDED_*: EasySocial sends the conversations to the team; the chosen mode stays.",
+              "required": ["available", "reason"],
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": ["string", "null"],
+                  "enum": [
+                    "WEB_CHAT_UNAVAILABLE",
+                    "AGENTS_UNSUPPORTED",
+                    "AGENTS_UNVERIFIED",
+                    "PLAN_NOT_ELIGIBLE",
+                    "NOT_CONFIGURED",
+                    "SUSPENDED_GLOBALLY",
+                    "SUSPENDED_FOR_BUSINESS",
+                    null
+                  ]
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "available": {
+                        "const": true
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "reason": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "uploads": {
+              "type": "object",
+              "description": "New Visitor uploads. A suspension stops Visitors only: the team can still send files. STORAGE_FULL stops new files of both.",
+              "required": ["available", "reason"],
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": ["string", "null"],
+                  "enum": ["WEB_CHAT_UNAVAILABLE", "SUSPENDED_GLOBALLY", "SUSPENDED_FOR_BUSINESS", "STORAGE_FULL", null]
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "available": {
+                        "const": true
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "reason": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "file_delivery": {
+              "type": "object",
+              "description": "Reading files. A reason SUSPENDED_* shows also while Web chat is off. WEB_CHAT_UNAVAILABLE stops Visitors only: the team can still read the files of existing Leads. Follow the answer of the file route.",
+              "required": ["available", "reason"],
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": ["string", "null"],
+                  "enum": ["WEB_CHAT_UNAVAILABLE", "SUSPENDED_GLOBALLY", "SUSPENDED_FOR_BUSINESS", null]
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "available": {
+                        "const": true
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "reason": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "suspended_formats": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true,
+              "description": "MIME types that nobody can send on Web chat now: not the Visitor, the team, Superbot or a chatflow."
+            }
+          }
+        }
+      }
+    },
+    "TeamError": {
+      "description": "Errors of this contract on team routes. A 401, 403 or 422 without `payload.code` is the API's existing error: not signed in or no member, no permission, invalid field (`messages.errors`).",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ErrorEnvelope"
+        }
+      ],
+      "required": ["payload"],
+      "properties": {
+        "payload": {
+          "type": "object",
+          "required": ["code"],
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "WEB_CHAT_UNAVAILABLE",
+                "WEB_CHAT_NOT_CONFIGURED",
+                "ACTIVATION_REFUSED",
+                "DOMAIN_INVALID",
+                "DOMAIN_NOT_HTTPS",
+                "DOMAIN_HAS_PORT",
+                "DOMAIN_IS_IP_ADDRESS",
+                "DOMAIN_IS_LOCALHOST",
+                "DOMAIN_IS_PUBLIC_SUFFIX",
+                "DOMAIN_DUPLICATE",
+                "DOMAIN_LIMIT_REACHED",
+                "DOMAIN_NOT_FOUND",
+                "LAST_DOMAIN_CONFIRMATION_REQUIRED",
+                "WHATSAPP_NOT_CONNECTED",
+                "CHATFLOW_INCOMPATIBLE",
+                "SUPERBOT_UNAVAILABLE",
+                "LEAD_NOT_FOUND",
+                "GIVEN_NUMBER_INVALID",
+                "CONTACT_NUMBER_NOT_ALLOWED",
+                "WEB_CHAT_OUTREACH_NOT_ALLOWED",
+                "FILE_NOT_FOUND",
+                "FILE_DELIVERY_SUSPENDED"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "issues": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "minItems": 1
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "code": {
+                    "const": "WEB_CHAT_UNAVAILABLE"
+                  }
+                },
+                "required": ["code"]
+              },
+              "then": {
+                "required": ["reason"],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "NOT_RELEASED",
+                      "NOT_IN_BETA",
+                      "PLAN_NOT_ELIGIBLE",
+                      "SUSPENDED_GLOBALLY",
+                      "SUSPENDED_FOR_BUSINESS"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "code": {
+                    "const": "SUPERBOT_UNAVAILABLE"
+                  }
+                },
+                "required": ["code"]
+              },
+              "then": {
+                "required": ["reason"],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "WEB_CHAT_UNAVAILABLE",
+                      "AGENTS_UNSUPPORTED",
+                      "AGENTS_UNVERIFIED",
+                      "PLAN_NOT_ELIGIBLE",
+                      "NOT_CONFIGURED",
+                      "SUSPENDED_GLOBALLY",
+                      "SUSPENDED_FOR_BUSINESS"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "code": {
+                    "const": "ACTIVATION_REFUSED"
+                  }
+                },
+                "required": ["code"]
+              },
+              "then": {
+                "required": ["issues"],
+                "properties": {
+                  "issues": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ActivationIssue"
+                    },
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "code": {
+                    "const": "CHATFLOW_INCOMPATIBLE"
+                  }
+                },
+                "required": ["code"]
+              },
+              "then": {
+                "required": ["issues"],
+                "properties": {
+                  "issues": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ChatflowIssue"
+                    },
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "status": {
+              "const": 403
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["WEB_CHAT_UNAVAILABLE"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 404
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["DOMAIN_NOT_FOUND", "LEAD_NOT_FOUND", "FILE_NOT_FOUND"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 409
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "WEB_CHAT_NOT_CONFIGURED",
+                    "DOMAIN_DUPLICATE",
+                    "DOMAIN_LIMIT_REACHED",
+                    "LAST_DOMAIN_CONFIRMATION_REQUIRED",
+                    "WHATSAPP_NOT_CONNECTED"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 417
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["CHATFLOW_INCOMPATIBLE"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 422
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "ACTIVATION_REFUSED",
+                    "DOMAIN_INVALID",
+                    "DOMAIN_NOT_HTTPS",
+                    "DOMAIN_HAS_PORT",
+                    "DOMAIN_IS_IP_ADDRESS",
+                    "DOMAIN_IS_LOCALHOST",
+                    "DOMAIN_IS_PUBLIC_SUFFIX",
+                    "SUPERBOT_UNAVAILABLE",
+                    "GIVEN_NUMBER_INVALID",
+                    "CONTACT_NUMBER_NOT_ALLOWED",
+                    "WEB_CHAT_OUTREACH_NOT_ALLOWED"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": 503
+            },
+            "payload": {
+              "properties": {
+                "code": {
+                  "enum": ["FILE_DELIVERY_SUSPENDED"]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "TeamFrameworkError": {
+      "type": "object",
+      "description": "Existing errors of the API, without `payload.code`.",
+      "required": ["status", "success", "message"],
+      "properties": {
+        "status": {
+          "enum": [401, 403, 404, 422]
+        },
+        "success": {
+          "const": false
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "messages": {
+          "type": "object",
+          "required": ["errors"],
+          "properties": {
+            "errors": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/FieldError"
+              },
+              "minItems": 1
+            }
+          }
+        }
+      }
+    },
+    "TeamFieldMessagesError": {
+      "type": "object",
+      "description": "The existing 422 of GET leads/disengage/{id}, which differs from the other routes.",
+      "required": ["status", "success", "message", "messages"],
+      "properties": {
+        "status": {
+          "const": 422
+        },
+        "success": {
+          "const": false
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "messages": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "description": "Field name to its messages. There is no `errors` list."
+        }
+      }
+    },
+    "ActivationIssue": {
+      "type": "object",
+      "required": ["code", "field"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "PLAN_NOT_ELIGIBLE",
+            "NOT_IN_BETA",
+            "SUSPENDED",
+            "NO_APPROVED_DOMAIN",
+            "INVALID_SETTING",
+            "DEFAULT_CHATFLOW_MISSING",
+            "DEFAULT_CHATFLOW_INCOMPATIBLE",
+            "SUPERBOT_NOT_ELIGIBLE",
+            "SUPERBOT_NOT_CONFIGURED",
+            "SUPERBOT_UNSUPPORTED",
+            "SUPERBOT_UNVERIFIED",
+            "BOT_CHECK_UNAVAILABLE"
+          ],
+          "description": "BOT_CHECK_UNAVAILABLE: EasySocial has not set up the bot check, so the business cannot fix it. Show “Please contact support.” Show the same for a code that the client does not know."
+        },
+        "field": {
+          "type": ["string", "null"],
+          "description": "Path in TeamSettings, `domains`, or `mode` for automation."
+        }
+      }
+    },
+    "Domain": {
+      "type": "object",
+      "required": ["hostname", "first_detected_at", "last_detected_at"],
+      "properties": {
+        "hostname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253,
+          "pattern": "^[a-z0-9.-]+$",
+          "description": "Normalized. Covers its subdomains."
+        },
+        "first_detected_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_detected_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ChannelState": {
+      "type": "string",
+      "enum": ["disabled", "not_installed", "installed", "suspended"],
+      "description": "disabled: switched off. suspended: switched on, but not allowed now. Only the other two take chats."
+    },
+    "TeamSettings": {
+      "type": "object",
+      "required": [
+        "widget_key",
+        "enabled",
+        "state",
+        "suspended_reason",
+        "last_detected_at",
+        "appearance",
+        "inherited",
+        "welcome",
+        "unavailable_message",
+        "privacy_url",
+        "features",
+        "whatsapp",
+        "branding",
+        "embed",
+        "domains",
+        "domain_limit"
+      ],
+      "properties": {
+        "widget_key": {
+          "type": ["string", "null"],
+          "pattern": "^wc_[A-Za-z0-9_-]{4,60}$",
+          "description": "Null before the first save."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Change it only with /enable and /disable."
+        },
+        "state": {
+          "$ref": "#/$defs/ChannelState"
+        },
+        "suspended_reason": {
+          "type": ["string", "null"],
+          "enum": [
+            "NOT_RELEASED",
+            "NOT_IN_BETA",
+            "PLAN_NOT_ELIGIBLE",
+            "SUSPENDED_GLOBALLY",
+            "SUSPENDED_FOR_BUSINESS",
+            null
+          ]
+        },
+        "last_detected_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "appearance": {
+          "type": "object",
+          "description": "Null name, avatar or bubble colour: inherited or default. Upload a picture with the existing POST /api/v1/asset and save its URL.",
+          "required": [
+            "name",
+            "avatar_url",
+            "primary_color",
+            "visitor_bubble_color",
+            "business_bubble_color",
+            "position"
+          ],
+          "properties": {
+            "name": {
+              "type": ["string", "null"],
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "avatar_url": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HttpsUrl"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "primary_color": {
+              "$ref": "#/$defs/Color"
+            },
+            "visitor_bubble_color": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Color"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "business_bubble_color": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Color"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "position": {
+              "type": "string",
+              "enum": ["left", "right"]
+            }
+          }
+        },
+        "inherited": {
+          "type": "object",
+          "description": "Current business name and logo.",
+          "required": ["name", "avatar_url"],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "avatar_url": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HttpsUrl"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "welcome": {
+          "type": "object",
+          "required": ["message", "starters"],
+          "properties": {
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "starters": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "minItems": 0,
+              "maxItems": 4,
+              "uniqueItems": true,
+              "description": "Different also without regard to upper and lower case."
+            }
+          }
+        },
+        "unavailable_message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "privacy_url": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HttpsUrl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "features": {
+          "type": "object",
+          "required": ["file_uploads"],
+          "properties": {
+            "file_uploads": {
+              "type": "boolean"
+            }
+          }
+        },
+        "whatsapp": {
+          "type": "object",
+          "required": ["enabled", "prefill", "connection"],
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "The preference. Kept when WhatsApp disconnects."
+            },
+            "prefill": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "connection": {
+              "type": "string",
+              "enum": ["connected", "disconnected", "confirmation_required"],
+              "description": "The action shows only when enabled and connected. confirmation_required: another number is connected now."
+            },
+            "connected_number": {
+              "type": ["string", "null"],
+              "pattern": "^\\+[1-9]\\d{6,14}$",
+              "description": "The number that is connected now, for the confirmation. Null when none is."
+            }
+          }
+        },
+        "branding": {
+          "type": ["object", "null"],
+          "description": "Decided by the platform. Null: no “Powered by” line.",
+          "required": ["name"],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "embed": {
+          "type": ["object", "null"],
+          "description": "Loader of this business's host. Null before the first save.",
+          "required": ["script_url"],
+          "properties": {
+            "script_url": {
+              "$ref": "#/$defs/HttpsUrl"
+            }
+          }
+        },
+        "domains": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Domain"
+          }
+        },
+        "domain_limit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "TeamSettingsResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TeamSettings"
+        }
+      }
+    },
+    "TeamSettingsUpdate": {
+      "type": "object",
+      "description": "Partial, at both levels: an absent field stays. Null resets to inherited, default or none.",
+      "properties": {
+        "appearance": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": ["string", "null"],
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "avatar_url": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HttpsUrl"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "primary_color": {
+              "$ref": "#/$defs/Color"
+            },
+            "visitor_bubble_color": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Color"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "business_bubble_color": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Color"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "position": {
+              "type": "string",
+              "enum": ["left", "right"]
+            }
+          }
+        },
+        "welcome": {
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "starters": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "minItems": 0,
+              "maxItems": 4,
+              "uniqueItems": true,
+              "description": "Different also without regard to upper and lower case."
+            }
+          }
+        },
+        "unavailable_message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "privacy_url": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HttpsUrl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "features": {
+          "type": "object",
+          "properties": {
+            "file_uploads": {
+              "type": "boolean"
+            }
+          }
+        },
+        "whatsapp": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "prefill": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        }
+      },
+      "minProperties": 1
+    },
+    "DomainRequest": {
+      "type": "object",
+      "required": ["domain"],
+      "properties": {
+        "domain": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "description": "A hostname or a full website URL."
+        }
+      }
+    },
+    "DomainPreviewResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "required": ["hostname", "covered_by"],
+          "properties": {
+            "hostname": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            },
+            "covered_by": {
+              "type": ["string", "null"],
+              "description": "An approved parent. Adding the domain is allowed but not needed."
+            }
+          }
+        }
+      }
+    },
+    "ChatbotModeRequest": {
+      "type": "object",
+      "description": "Body of the existing PUT /api/v1/chatbots/update-status. Without `platform` it never changes Web chat.",
+      "required": ["mode", "platform"],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["OFF", "CHATFLOW", "SUPERBOT"]
+        },
+        "platform": {
+          "const": "WEBCHAT"
+        }
+      }
+    },
+    "PlatformRequest": {
+      "type": "object",
+      "description": "Body of the existing make-default and duplicate routes.",
+      "required": ["platform"],
+      "properties": {
+        "platform": {
+          "type": "string",
+          "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+        }
+      }
+    },
+    "ChatflowIssue": {
+      "type": "object",
+      "required": ["step_id", "step_type", "code", "field", "blocking"],
+      "properties": {
+        "step_id": {
+          "type": ["string", "null"]
+        },
+        "step_type": {
+          "type": ["integer", "null"]
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "STEP_NOT_SUPPORTED",
+            "TOO_MANY_BUTTONS",
+            "TOO_MANY_LIST_ROWS",
+            "TEXT_TOO_LONG",
+            "TITLE_TOO_LONG",
+            "MEDIA_NOT_SUPPORTED",
+            "LINK_NOT_ALLOWED",
+            "VERIFIED_PHONE_ASSUMED",
+            "TARGET_CHATFLOW_OTHER_CHANNEL",
+            "LINKED_CHATFLOW_INCOMPATIBLE"
+          ]
+        },
+        "field": {
+          "type": ["string", "null"],
+          "description": "Path in the step."
+        },
+        "blocking": {
+          "type": "boolean",
+          "description": "False: review only, activation is allowed."
+        },
+        "replacements": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "Step types that can take its place."
+        },
+        "chatflow_id": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The flow of the step, when it is not the requested one."
+        },
+        "parent_chatflow_id": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The live flow that the save would break."
+        },
+        "cause": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Only with LINKED_CHATFLOW_INCOMPATIBLE: the code of the issue in the linked flow."
+        },
+        "chatflow_name": {
+          "type": "string",
+          "description": "Name of `chatflow_id`."
+        },
+        "parent_chatflow_name": {
+          "type": "string",
+          "description": "Name of `parent_chatflow_id`."
+        }
+      }
+    },
+    "ChatflowIssuesPayload": {
+      "type": "object",
+      "required": ["chatflow_id", "platform", "compatible", "issues"],
+      "properties": {
+        "chatflow_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+        },
+        "compatible": {
+          "type": "boolean",
+          "description": "True when no issue is blocking."
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChatflowIssue"
+          }
+        }
+      }
+    },
+    "ChatflowIssuesResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ChatflowIssuesPayload"
+        }
+      }
+    },
+    "DuplicateResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "required": ["id", "platform", "compatibility"],
+          "properties": {
+            "id": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The copy, a chatflow row as today."
+            },
+            "platform": {
+              "type": "string",
+              "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+            },
+            "compatibility": {
+              "$ref": "#/$defs/ChatflowIssuesPayload"
+            }
+          }
+        }
+      }
+    },
+    "BuilderCapabilityResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "description": "A step type that is not listed is not supported.",
+          "required": ["platform", "steps", "limits"],
+          "properties": {
+            "platform": {
+              "type": "string",
+              "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["type", "supported", "reason"],
+                "properties": {
+                  "type": {
+                    "type": "integer"
+                  },
+                  "supported": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": ["string", "null"],
+                    "enum": [
+                      "WHATSAPP_TEMPLATE",
+                      "WHATSAPP_FLOW",
+                      "CATALOGUE",
+                      "PAYMENT",
+                      "SHOP",
+                      "CAMPAIGN_OR_SEQUENCE",
+                      "CALL",
+                      "OTHER_CHANNEL_ONLY",
+                      "NOT_AVAILABLE",
+                      null
+                    ]
+                  },
+                  "replacements": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "sub_codes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["sub_code", "supported", "reason"],
+                      "properties": {
+                        "sub_code": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "supported": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "type": ["string", "null"],
+                          "enum": [
+                            "WHATSAPP_TEMPLATE",
+                            "WHATSAPP_FLOW",
+                            "CATALOGUE",
+                            "PAYMENT",
+                            "SHOP",
+                            "CAMPAIGN_OR_SEQUENCE",
+                            "CALL",
+                            "OTHER_CHANNEL_ONLY",
+                            "NOT_AVAILABLE",
+                            null
+                          ]
+                        },
+                        "replacements": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "minItems": 1,
+                    "description": "Variants of this step with another answer. A step with one of these `sub_code` values follows this entry, each other one the row itself."
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "supported": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "reason": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "minItems": 1
+            },
+            "limits": {
+              "type": "object",
+              "required": [
+                "buttons",
+                "button_title",
+                "list_rows_total",
+                "section_title",
+                "row_title",
+                "row_description",
+                "text",
+                "interactive_body",
+                "caption",
+                "csat_options"
+              ],
+              "properties": {
+                "buttons": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "button_title": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "list_rows_total": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "section_title": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "row_title": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "row_description": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "text": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "interactive_body": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "caption": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "csat_options": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "header_text": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "footer_text": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "list_button": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "link_button": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "description": "A limit that is absent comes from an older API: use `limits.json`."
+            }
+          }
+        }
+      }
+    },
+    "LeadWebChat": {
+      "type": "object",
+      "description": "`web_chat` on each Lead that the API sends: lists, search, detail, `last_message` rows and the `lead` event. Always whole. Null for other channels, absent on an old API.",
+      "required": ["visitor_code", "reply", "presence", "last_message_page"],
+      "properties": {
+        "visitor_code": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{4,8}$",
+          "description": "Shown name without `lead_data.name`: “Visitor A7K2”."
+        },
+        "reply": {
+          "type": "object",
+          "description": "The first two are final, the other two temporary. Permission is checked apart.",
+          "required": ["allowed", "reason"],
+          "properties": {
+            "allowed": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": ["string", "null"],
+              "enum": ["CONVERSATION_EXPIRED", "CONVERSATION_REVOKED", "CHANNEL_DISABLED", "WEB_CHAT_UNAVAILABLE", null]
+            }
+          }
+        },
+        "presence": {
+          "type": "object",
+          "description": "Read chat_open and on_website as last_seen when last_seen_at is more than 90 seconds old.",
+          "required": ["state", "last_seen_at"],
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": ["chat_open", "on_website", "last_seen"]
+            },
+            "last_seen_at": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Timestamp"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "last_message_page": {
+          "type": ["object", "null"],
+          "required": ["url", "title"],
+          "properties": {
+            "url": {
+              "$ref": "#/$defs/PageUrl"
+            },
+            "title": {
+              "type": ["string", "null"]
+            }
+          }
+        }
+      }
+    },
+    "PageRef": {
+      "type": ["object", "null"],
+      "required": ["url", "title"],
+      "properties": {
+        "url": {
+          "$ref": "#/$defs/PageUrl"
+        },
+        "title": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "LeadDetailResponse": {
+      "type": "object",
+      "required": ["status", "success", "message", "payload"],
+      "properties": {
+        "status": {
+          "const": 200
+        },
+        "success": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "payload": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/LeadWebChat"
+            }
+          ],
+          "type": "object",
+          "required": ["given_number", "matches", "activity"],
+          "properties": {
+            "given_number": {
+              "type": ["object", "null"],
+              "required": ["number", "masked", "status"],
+              "properties": {
+                "number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Masked for a viewer with masked contacts."
+                },
+                "masked": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "const": "unverified"
+                }
+              }
+            },
+            "matches": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["lead_id", "name", "platform"],
+                "properties": {
+                  "lead_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "platform": {
+                    "const": "WHATSAPP"
+                  }
+                }
+              },
+              "description": "WhatsApp Leads with this number that the viewer may open. Empty also when one exists that the viewer may not see."
+            },
+            "activity": {
+              "type": "object",
+              "required": [
+                "site",
+                "first_page",
+                "last_message_page",
+                "referrer",
+                "utm",
+                "device_type",
+                "language",
+                "timezone",
+                "last_seen_at"
+              ],
+              "properties": {
+                "site": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "first_page": {
+                  "$ref": "#/$defs/PageRef"
+                },
+                "last_message_page": {
+                  "$ref": "#/$defs/PageRef"
+                },
+                "referrer": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/PageUrl"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "utm": {
+                  "type": "object",
+                  "required": ["source", "medium", "campaign"],
+                  "properties": {
+                    "source": {
+                      "type": ["string", "null"]
+                    },
+                    "medium": {
+                      "type": ["string", "null"]
+                    },
+                    "campaign": {
+                      "type": ["string", "null"]
+                    }
+                  }
+                },
+                "device_type": {
+                  "type": ["string", "null"],
+                  "enum": ["mobile", "tablet", "desktop", null]
+                },
+                "language": {
+                  "type": ["string", "null"]
+                },
+                "timezone": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/TimeZone"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "last_seen_at": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Timestamp"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "GivenNumberRequest": {
+      "type": "object",
+      "required": ["number"],
+      "properties": {
+        "number": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "With country code. The API normalizes it."
+        }
+      }
+    },
+    "LeadRow": {
+      "type": "object",
+      "description": "The fields of an existing Lead row that this contract uses. `platform` is on every Lead. An older API leaves it out of list rows: such a row is not loaded yet, so read the detail before you choose a channel. Only a loaded Lead without `platform` is an unsupported channel.",
+      "required": ["id", "platform", "contact_number"],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contact_number": {
+          "type": ["string", "null"]
+        },
+        "is_chat_initiated": {
+          "type": "boolean"
+        },
+        "disengage": {
+          "type": "boolean",
+          "description": "True: the chatflow does not answer this Lead."
+        },
+        "handler": {
+          "type": "string",
+          "enum": ["chatbot", "superbot", "agent"],
+          "description": "Who answers now. Clients show the composer when `disengage` is true and `handler` is agent."
+        },
+        "lead_data": {
+          "type": "object"
+        },
+        "web_chat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LeadWebChat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_message": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LeadLastMessage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "platform": {
+                "const": "WEBCHAT"
+              }
+            }
+          },
+          "then": {
+            "required": ["web_chat", "is_chat_initiated", "disengage", "handler"],
+            "properties": {
+              "contact_number": {
+                "type": "null"
+              },
+              "is_chat_initiated": {
+                "const": true,
+                "description": "Installed apps hide the composer without it."
+              },
+              "web_chat": {
+                "$ref": "#/$defs/LeadWebChat"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "LeadLastMessage": {
+      "type": "object",
+      "description": "`last_message` of a Lead in a list or a search. A part of the row. Take the channel from the Lead, not from here.",
+      "required": ["id", "type", "sent_by", "created_at"],
+      "properties": {
+        "id": {
+          "type": ["integer", "string"]
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platform": {
+          "type": "string"
+        },
+        "message_id": {
+          "type": ["string", "null"]
+        },
+        "client_message_id": {
+          "$ref": "#/$defs/ClientId"
+        },
+        "sent_by": {
+          "type": "string",
+          "enum": ["user", "self", "system"]
+        },
+        "message": {
+          "type": ["object", "null"]
+        },
+        "status": {
+          "type": ["string", "null"]
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "FoundMessage": {
+      "type": "object",
+      "description": "One row of `payload.lms.data` of the existing Lead search, for a message of a Web chat Lead. The text is masked like the message itself.",
+      "required": ["id", "lead_id", "type", "sent_by", "created_at", "lead"],
+      "properties": {
+        "id": {
+          "type": ["integer", "string"]
+        },
+        "lead_id": {
+          "type": ["integer", "string"]
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sent_by": {
+          "type": "string"
+        },
+        "status": {
+          "type": ["string", "null"]
+        },
+        "message": {
+          "type": "object"
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "lead": {
+          "type": "object",
+          "required": ["platform", "contact_number", "web_chat"],
+          "properties": {
+            "name": {
+              "type": ["string", "null"]
+            },
+            "platform": {
+              "const": "WEBCHAT"
+            },
+            "contact_number": {
+              "type": "null"
+            },
+            "web_chat": {
+              "$ref": "#/$defs/LeadWebChat"
+            }
+          }
+        }
+      }
+    },
+    "PushData": {
+      "type": "object",
+      "description": "Push values are strings. Numbers in `body` are masked. No file URL and no website data.",
+      "required": ["lead_id", "business_id", "platform", "title", "body"],
+      "properties": {
+        "lead_id": {
+          "type": "string",
+          "pattern": "^\\d+$"
+        },
+        "business_id": {
+          "type": "string",
+          "pattern": "^\\d+$"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "body": {
+          "type": "string"
+        },
+        "visitor_code": {
+          "type": "string"
+        }
+      }
+    },
+    "StoredMessage": {
+      "description": "`type` and `message` of a `lead_messages` row. Flat, as WhatsApp rows are. Agents read these rows from the database and fetch `file_id` with getAgentFile. The inbox gets them in the API's rows and uses getTeamFile. Do not set `text` on a media row: Superbot would read it as the customer's words.",
+      "type": "object",
+      "required": ["type", "message"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "text"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["message"],
+            "properties": {
+              "message": {
+                "type": "object",
+                "required": ["text"],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "image"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["message"],
+            "properties": {
+              "message": {
+                "type": "object",
+                "required": ["file_id", "link"],
+                "properties": {
+                  "file_id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "link": {
+                    "type": "null",
+                    "description": "Always null for a private file."
+                  },
+                  "mime_type": {
+                    "type": "string"
+                  },
+                  "file_size": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "KB, as in existing rows."
+                  },
+                  "caption": {
+                    "$ref": "#/$defs/Caption"
+                  },
+                  "preview_id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "available": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "video"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["message"],
+            "properties": {
+              "message": {
+                "type": "object",
+                "required": ["file_id", "link"],
+                "properties": {
+                  "file_id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "link": {
+                    "type": "null",
+                    "description": "Always null for a private file."
+                  },
+                  "mime_type": {
+                    "type": "string"
+                  },
+                  "file_size": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "KB, as in existing rows."
+                  },
+                  "caption": {
+                    "$ref": "#/$defs/Caption"
+                  },
+                  "preview_id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "available": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "document"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["message"],
+            "properties": {
+              "message": {
+                "type": "object",
+                "required": ["file_id", "link", "filename"],
+                "properties": {
+                  "file_id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "link": {
+                    "type": "null",
+                    "description": "Always null for a private file."
+                  },
+                  "filename": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "mime_type": {
+                    "type": "string"
+                  },
+                  "file_size": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "KB, as in existing rows."
+                  },
+                  "caption": {
+                    "$ref": "#/$defs/Caption"
+                  },
+                  "preview_id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "available": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "audio"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["message"],
+            "properties": {
+              "message": {
+                "type": "object",
+                "required": ["file_id", "link", "voice"],
+                "properties": {
+                  "file_id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "link": {
+                    "type": "null",
+                    "description": "Always null for a private file."
+                  },
+                  "voice": {
+                    "type": "boolean",
+                    "description": "True for a voice note."
+                  },
+                  "mime_type": {
+                    "type": "string"
+                  },
+                  "file_size": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "KB, as in existing rows."
+                  },
+                  "caption": {
+                    "$ref": "#/$defs/Caption"
+                  },
+                  "preview_id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "available": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "location"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["message"],
+            "properties": {
+              "message": {
+                "$ref": "#/$defs/Location"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "interactive"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["message"],
+            "properties": {
+              "message": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/StoredReply"
+                  },
+                  {
+                    "$ref": "#/$defs/Interactive"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "StoredReply": {
+      "description": "A choice. Date and CSAT answers are stored as list_reply; the replied row tells which prompt it was.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["button_reply", "list_reply"]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "button_reply"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["button_reply"],
+            "properties": {
+              "button_reply": {
+                "type": "object",
+                "required": ["id", "title"],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "list_reply"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["list_reply"],
+            "properties": {
+              "list_reply": {
+                "type": "object",
+                "required": ["id", "title"],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/PublicId"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "TeamMessageRow": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/StoredMessage"
+        }
+      ],
+      "type": "object",
+      "required": ["id", "lead_id", "message_id", "sent_by", "platform", "status", "created_at"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/MessageRowId"
+        },
+        "lead_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "message_id": {
+          "$ref": "#/$defs/PublicId",
+          "description": "The public message ID."
+        },
+        "sent_by": {
+          "type": "string",
+          "enum": ["user", "self", "system"]
+        },
+        "platform": {
+          "const": "WEBCHAT"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["sent", "delivered", "read", "failed"]
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "client_message_id": {
+          "$ref": "#/$defs/ClientId",
+          "description": "Only on a row with `sent_by` self whose send had one: in history, in the `message` event and in `last_message`. Match an unconfirmed bubble by it, never by text."
+        },
+        "sender_id": {
+          "type": ["integer", "null"]
+        },
+        "label": {
+          "type": ["string", "null"]
+        },
+        "replied_msg_id": {
+          "type": ["integer", "null"]
+        },
+        "reactions": {
+          "type": ["object", "null"],
+          "properties": {
+            "self": {
+              "type": "object",
+              "required": ["emoji"],
+              "properties": {
+                "emoji": {
+                  "$ref": "#/$defs/Emoji"
+                }
+              }
+            },
+            "user": {
+              "type": "object",
+              "required": ["emoji"],
+              "properties": {
+                "emoji": {
+                  "$ref": "#/$defs/Emoji"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "InboxSend": {
+      "type": "object",
+      "description": "Argument of `send-webchat-message` on the team's existing namespace. Fields as in the existing send events, plus client_message_id. A second authorized socket, such as a notification reply, may send it too. A reaction never takes control and starts no automation. Clients offer none while a bot has control (BOT_IN_CONTROL), as for a reply; the API does not refuse one that arrives, for example from an older app. The business side has one reaction per message, shared by the team and the bots.",
+      "required": ["leadId", "lastId", "client_message_id", "message"],
+      "properties": {
+        "leadId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "lastId": {
+          "type": ["integer", "string"],
+          "pattern": "^\\d+$",
+          "description": "Local row number, or its digits as a string: the web app sends the time in milliseconds as a string. The events of this send echo it."
+        },
+        "client_message_id": {
+          "$ref": "#/$defs/ClientId"
+        },
+        "message": {
+          "type": "object",
+          "required": ["type", "message"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["text", "image", "video", "audio", "document", "location", "reaction"]
+            },
+            "message": {
+              "type": "object"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "text"
+                  }
+                },
+                "required": ["type"]
+              },
+              "then": {
+                "required": ["message"],
+                "properties": {
+                  "message": {
+                    "type": "object",
+                    "required": ["text"],
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "image"
+                  }
+                },
+                "required": ["type"]
+              },
+              "then": {
+                "required": ["message"],
+                "properties": {
+                  "message": {
+                    "type": "object",
+                    "description": "A business asset, uploaded with the existing /api/v1/asset routes. The API fetches it, checks it as an upload and stores a private copy before it acknowledges.",
+                    "required": ["link"],
+                    "properties": {
+                      "link": {
+                        "$ref": "#/$defs/HttpsUrl"
+                      },
+                      "caption": {
+                        "$ref": "#/$defs/Caption"
+                      },
+                      "filename": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "video"
+                  }
+                },
+                "required": ["type"]
+              },
+              "then": {
+                "required": ["message"],
+                "properties": {
+                  "message": {
+                    "type": "object",
+                    "description": "A business asset, uploaded with the existing /api/v1/asset routes. The API fetches it, checks it as an upload and stores a private copy before it acknowledges.",
+                    "required": ["link"],
+                    "properties": {
+                      "link": {
+                        "$ref": "#/$defs/HttpsUrl"
+                      },
+                      "caption": {
+                        "$ref": "#/$defs/Caption"
+                      },
+                      "filename": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "document"
+                  }
+                },
+                "required": ["type"]
+              },
+              "then": {
+                "required": ["message"],
+                "properties": {
+                  "message": {
+                    "type": "object",
+                    "description": "A business asset, uploaded with the existing /api/v1/asset routes. The API fetches it, checks it as an upload and stores a private copy before it acknowledges.",
+                    "required": ["link"],
+                    "properties": {
+                      "link": {
+                        "$ref": "#/$defs/HttpsUrl"
+                      },
+                      "caption": {
+                        "$ref": "#/$defs/Caption"
+                      },
+                      "filename": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "audio"
+                  }
+                },
+                "required": ["type"]
+              },
+              "then": {
+                "required": ["message"],
+                "properties": {
+                  "message": {
+                    "type": "object",
+                    "description": "A business asset, uploaded with the existing /api/v1/asset routes. The API fetches it, checks it as an upload and stores a private copy before it acknowledges.",
+                    "required": ["link"],
+                    "properties": {
+                      "link": {
+                        "$ref": "#/$defs/HttpsUrl"
+                      },
+                      "caption": {
+                        "$ref": "#/$defs/Caption"
+                      },
+                      "filename": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      },
+                      "voice": {
+                        "type": "boolean",
+                        "description": "True for a voice note. Absent means false."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "location"
+                  }
+                },
+                "required": ["type"]
+              },
+              "then": {
+                "required": ["message"],
+                "properties": {
+                  "message": {
+                    "$ref": "#/$defs/Location"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "reaction"
+                  }
+                },
+                "required": ["type"]
+              },
+              "then": {
+                "required": ["message"],
+                "properties": {
+                  "message": {
+                    "type": "object",
+                    "required": ["message_id", "emoji"],
+                    "properties": {
+                      "message_id": {
+                        "$ref": "#/$defs/PublicId"
+                      },
+                      "emoji": {
+                        "$ref": "#/$defs/Emoji"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "disengage": {
+          "type": "boolean"
+        },
+        "exitTrigger": {
+          "type": "boolean"
+        },
+        "journey": {
+          "const": "resolved"
+        }
+      }
+    },
+    "InboxLegacySend": {
+      "type": "object",
+      "description": "Argument of `send-message`, `send-ig-message` and `send-fb-message` of installed clients. Accepted for a Web chat Lead: the stored channel decides, not the event.",
+      "required": ["leadId", "lastId", "message"],
+      "properties": {
+        "leadId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "lastId": {
+          "type": ["integer", "string"],
+          "pattern": "^\\d+$",
+          "description": "Local row number, or its digits as a string: the web app sends the time in milliseconds as a string. The events of this send echo it."
+        },
+        "message": {
+          "type": "object",
+          "required": ["type", "message"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "minLength": 1
+            },
+            "message": {
+              "type": "object"
+            },
+            "lead_message_id": {
+              "type": "integer",
+              "description": "A quote stays on the team row. The Visitor does not see it."
+            }
+          }
+        },
+        "disengage": {
+          "type": "boolean"
+        },
+        "exitTrigger": {
+          "type": "boolean"
+        },
+        "journey": {
+          "const": "resolved"
+        },
+        "lmId": {
+          "type": "integer"
+        }
+      }
+    },
+    "InboxSendResult": {
+      "type": "object",
+      "description": "Second acknowledgement argument; the first is null. It has no `message`, because installed clients read that as a failure. A replay gives the original result. A reaction: `id` and `message_id` are the row that carries it.",
+      "required": ["status", "success", "payload"],
+      "properties": {
+        "status": {
+          "const": 201
+        },
+        "success": {
+          "const": true
+        },
+        "payload": {
+          "type": "object",
+          "required": ["id", "lead_id", "message_id", "status", "created_at"],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/MessageRowId"
+            },
+            "lead_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "message_id": {
+              "$ref": "#/$defs/PublicId"
+            },
+            "status": {
+              "type": "string",
+              "enum": ["sent", "delivered", "read"]
+            },
+            "created_at": {
+              "$ref": "#/$defs/Timestamp"
+            },
+            "client_message_id": {
+              "$ref": "#/$defs/ClientId"
+            }
+          }
+        }
+      },
+      "not": {
+        "required": ["message"]
+      }
+    },
+    "InboxError": {
+      "type": "object",
+      "description": "First acknowledgement argument; the second is null. The refusals of a send for a Web chat Lead, also from a legacy event. Branch on `data.code`, a string here. Clients must accept a number there too: see InboxExistingError.",
+      "required": ["name", "message", "data"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "object",
+          "required": ["status", "code"],
+          "properties": {
+            "status": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 599
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "E_AUTHORIZATION_FAILURE",
+                "LEAD_NOT_FOUND",
+                "CHANNEL_DISABLED",
+                "WEB_CHAT_UNAVAILABLE",
+                "CONVERSATION_EXPIRED",
+                "CONVERSATION_REVOKED",
+                "UNKNOWN_CHANNEL",
+                "CHANNEL_MISMATCH",
+                "UNSUPPORTED_CONTENT",
+                "VALIDATION_FAILED",
+                "MESSAGE_ID_CONFLICT",
+                "FILE_TOO_LARGE",
+                "UNSUPPORTED_FILE_TYPE",
+                "FILE_REJECTED",
+                "UPLOAD_UNAVAILABLE",
+                "SERVICE_UNAVAILABLE"
+              ]
+            },
+            "errors": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/FieldError"
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "status": {
+                  "const": 403
+                },
+                "code": {
+                  "enum": ["E_AUTHORIZATION_FAILURE", "CHANNEL_DISABLED", "WEB_CHAT_UNAVAILABLE"]
+                }
+              }
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": 404
+                },
+                "code": {
+                  "enum": ["LEAD_NOT_FOUND"]
+                }
+              }
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": 409
+                },
+                "code": {
+                  "enum": ["CHANNEL_MISMATCH", "MESSAGE_ID_CONFLICT"]
+                }
+              }
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": 410
+                },
+                "code": {
+                  "enum": ["CONVERSATION_EXPIRED", "CONVERSATION_REVOKED"]
+                }
+              }
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": 413
+                },
+                "code": {
+                  "enum": ["FILE_TOO_LARGE"]
+                }
+              }
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": 415
+                },
+                "code": {
+                  "enum": ["UNSUPPORTED_FILE_TYPE"]
+                }
+              }
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": 422
+                },
+                "code": {
+                  "enum": ["UNKNOWN_CHANNEL", "UNSUPPORTED_CONTENT", "VALIDATION_FAILED", "FILE_REJECTED"]
+                }
+              }
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": 503
+                },
+                "code": {
+                  "enum": ["UPLOAD_UNAVAILABLE", "SERVICE_UNAVAILABLE"]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "InboxExistingError": {
+      "type": "object",
+      "description": "What the API's socket handler gives today for most refusals: `data.code` repeats the HTTP status as a number. It says no more than `data.status`: show `message`.",
+      "required": ["name", "message", "data"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "object",
+          "required": ["status", "code"],
+          "properties": {
+            "status": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 599
+            },
+            "code": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 599
+            }
+          }
+        }
+      }
+    },
+    "InboxAcknowledgement": {
+      "description": "[error, result].",
+      "type": "array",
+      "oneOf": [
+        {
+          "prefixItems": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/InboxSendResult"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/InboxError"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/InboxExistingError"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        }
+      ]
+    },
+    "InboxServerEvent": {
+      "description": "`event` is the Socket.IO event name, `data` its argument.",
+      "type": "object",
+      "required": ["event", "data"],
+      "properties": {
+        "event": {
+          "type": "string",
+          "enum": ["message", "message-event", "webchat-lead", "webchat-typing"]
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "message"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "Existing event, a new row. For a team send it goes to every socket that has the chat open except the sending one: a second device of the same person gets it. A repeat with the same client_message_id sends no second one.",
+                "required": ["leadId", "data"],
+                "properties": {
+                  "leadId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "data": {
+                    "$ref": "#/$defs/TeamMessageRow"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "message-event"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "Existing event, a change of a row: status Sent, Delivered or Read, or a reaction. For a team send it goes to every socket that has the chat open, also the sending one. It can come before the acknowledgement. Match by client_message_id, then by id.",
+                "required": ["leadId", "type", "data"],
+                "properties": {
+                  "leadId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["status", "reaction", "message"]
+                  },
+                  "data": {
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/MessageRowId"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "reactions": {
+                        "type": ["object", "null"]
+                      },
+                      "message_id": {
+                        "$ref": "#/$defs/PublicId"
+                      },
+                      "client_message_id": {
+                        "$ref": "#/$defs/ClientId",
+                        "description": "Of a team send that had one."
+                      }
+                    }
+                  },
+                  "lastId": {
+                    "type": ["integer", "string"],
+                    "description": "The local number from the send. It means something only on the socket that sent: on another device it can equal another row."
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "webchat-lead"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "Replaces `web_chat` of the Lead. Read the detail again when it is open. Null: the viewer lost access; drop the Lead's number, matches and files.",
+                "required": ["leadId", "web_chat"],
+                "properties": {
+                  "leadId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "web_chat": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/LeadWebChat"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "webchat-typing"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "The Visitor types. Clear it 8 seconds after the last true.",
+                "required": ["leadId", "typing"],
+                "properties": {
+                  "leadId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "typing": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "InboxClientEvent": {
+      "type": "object",
+      "required": ["event", "data"],
+      "properties": {
+        "event": {
+          "type": "string",
+          "enum": ["webchat-read", "typing"]
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "webchat-read"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "A person viewed this Visitor message. Only this moves the read position; mark-read and mark-unread never do.",
+                "required": ["leadId", "message_id"],
+                "properties": {
+                  "leadId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "message_id": {
+                    "$ref": "#/$defs/PublicId"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "typing"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "Existing event. Repeat true every 3 seconds, false after 5 seconds idle, on send, clear and close.",
+                "required": ["leadId", "typing"],
+                "properties": {
+                  "leadId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "typing": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "InboxClientCase": {
+      "type": "object",
+      "description": "Web and mobile both run these. `event` is null when the client must send nothing. Rows of other channels only pin the event: their own reply rules stay. The reason BOT_IN_CONTROL is no API refusal: the composer waits for the existing takeover, and a message that the takeover sends uses the Lead's event.",
+      "required": ["given", "expect"],
+      "properties": {
+        "given": {
+          "type": "object",
+          "required": ["capability", "send_message_permission", "role", "lead"],
+          "properties": {
+            "capability": {
+              "type": "boolean",
+              "description": "`web_chat.available`, or false when the read is absent."
+            },
+            "send_message_permission": {
+              "type": "boolean"
+            },
+            "role": {
+              "type": "string",
+              "enum": ["OWNER", "ADMIN", "TEAM_MEMBER"]
+            },
+            "lead": {
+              "type": "object"
+            }
+          }
+        },
+        "expect": {
+          "type": "object",
+          "required": ["channel", "can_reply", "reason", "event"],
+          "properties": {
+            "channel": {
+              "type": "string",
+              "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT", "UNSUPPORTED"]
+            },
+            "can_reply": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": ["string", "null"]
+            },
+            "event": {
+              "type": ["string", "null"],
+              "enum": ["send-message", "send-ig-message", "send-fb-message", "send-webchat-message", null]
+            }
+          }
+        }
+      }
+    },
+    "InboxRoutingCase": {
+      "type": "object",
+      "description": "What the API does with a send. `delivered_to` null: nothing stored, nothing sent, no Meta call. A null acknowledgement: the existing one of that channel.",
+      "required": ["stored_platform", "event", "request", "acknowledgement", "delivered_to"],
+      "properties": {
+        "stored_platform": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string"
+        },
+        "request": {
+          "type": "object"
+        },
+        "acknowledgement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InboxAcknowledgement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "delivered_to": {
+          "type": ["string", "null"],
+          "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT", null]
+        },
+        "repeat_of": {
+          "type": "string",
+          "description": "The case that this one retries."
+        }
+      }
+    },
+    "CompatibilityCase": {
+      "type": "object",
+      "description": "An answer to the capability read, and what a client may turn on.",
+      "required": ["status", "body", "expect"],
+      "properties": {
+        "status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "body": {},
+        "expect": {
+          "type": "object",
+          "required": ["web_chat", "superbot", "uploads", "file_delivery"],
+          "properties": {
+            "web_chat": {
+              "type": "boolean"
+            },
+            "superbot": {
+              "type": "boolean"
+            },
+            "uploads": {
+              "type": "boolean"
+            },
+            "file_delivery": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "ExportRow": {
+      "type": "object",
+      "description": "Columns that Web chat adds to or fills in a Lead export.",
+      "required": [
+        "Channel",
+        "Visitor code",
+        "Contact number",
+        "Given number",
+        "Given number status",
+        "First page",
+        "Last message page",
+        "Referring site",
+        "UTM source",
+        "UTM medium",
+        "UTM campaign",
+        "Device",
+        "Language",
+        "Time zone"
+      ],
+      "properties": {
+        "Channel": {
+          "type": ["string", "null"]
+        },
+        "Visitor code": {
+          "type": ["string", "null"]
+        },
+        "Contact number": {
+          "type": ["string", "null"]
+        },
+        "Given number": {
+          "type": ["string", "null"]
+        },
+        "Given number status": {
+          "type": ["string", "null"]
+        },
+        "First page": {
+          "type": ["string", "null"]
+        },
+        "Last message page": {
+          "type": ["string", "null"]
+        },
+        "Referring site": {
+          "type": ["string", "null"]
+        },
+        "UTM source": {
+          "type": ["string", "null"]
+        },
+        "UTM medium": {
+          "type": ["string", "null"]
+        },
+        "UTM campaign": {
+          "type": ["string", "null"]
+        },
+        "Device": {
+          "type": ["string", "null"]
+        },
+        "Language": {
+          "type": ["string", "null"]
+        },
+        "Time zone": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "ExcludedCount": {
+      "type": "object",
+      "description": "Part of `payload` in the answers of campaign, broadcast, sequence and bulk template previews and sends: `payload.web_chat_excluded_count`. Absent: not counted, so show nothing.",
+      "required": ["web_chat_excluded_count"],
+      "properties": {
+        "web_chat_excluded_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "LeadFilter": {
+      "type": "object",
+      "description": "Messaging channel, apart from the acquisition source. In the existing `filter` of Lead lists, bulk actions and exports. Send it with the bulk action too, not only with the list. A saved segment uses SegmentPlatformCondition.",
+      "required": ["filter"],
+      "properties": {
+        "filter": {
+          "type": "object",
+          "required": ["platforms"],
+          "properties": {
+            "platforms": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          }
+        }
+      }
+    },
+    "SegmentPlatformCondition": {
+      "type": "object",
+      "description": "One of the `definitions` of a segment, next to the existing types. It joins the others with AND. Keep a condition of an unknown type when you save: without it the segment gets larger.",
+      "required": ["type", "evaluation", "platforms"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "platform"
+        },
+        "evaluation": {
+          "type": "string",
+          "enum": ["include", "exclude"]
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "LeadQueue": {
+      "type": "object",
+      "description": "GET /api/engage/v1/lead/dashboard/queue: the existing answer with `visitor_code`.",
+      "required": ["unassigned", "oldest"],
+      "properties": {
+        "unassigned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "oldest": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": ["lead_id", "name", "platform", "waiting_sec"],
+              "properties": {
+                "lead_id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "name": {
+                  "type": ["string", "null"]
+                },
+                "platform": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Lowercase here, as today: `webchat`."
+                },
+                "waiting_sec": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "visitor_code": {
+                  "type": ["string", "null"],
+                  "pattern": "^[A-Z0-9]{4,8}$",
+                  "description": "Only for a Web chat Lead. Without `name`, show “Visitor A7K2”."
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "UtilizationPoint": {
+      "type": "object",
+      "required": ["bucket"],
+      "properties": {
+        "bucket": {
+          "type": "string"
+        },
+        "webchat_sessions": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Next to messenger_sessions and instagram_sessions. Absent on an old API: show no series."
+        }
+      }
+    },
+    "PlatformDetailRow": {
+      "type": "object",
+      "description": "GET /api/engage/v1/lead/dashboard/platform-details lists Web chat from the first save of its settings on, also while it is disabled or suspended and whatever the capability says: the inbox and its history stay reachable. Only `installed` and `not_installed` count as connected.",
+      "required": ["name", "type"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+        },
+        "state": {
+          "$ref": "#/$defs/ChannelState",
+          "description": "Web chat only."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "WEBCHAT"
+              }
+            }
+          },
+          "then": {
+            "required": ["state"]
+          }
+        }
+      ]
+    },
+    "AgentsTurnRequest": {
+      "type": "object",
+      "description": "Body of POST /engage/run_sse. Only the fields that Web chat adds or fixes; the rest stays as documented in easysocial-agents.",
+      "required": ["version", "event_type", "business_id", "timestamp", "payload"],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "event_type": {
+          "type": "string"
+        },
+        "business_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "timestamp": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "payload": {
+          "type": "object",
+          "required": ["lead_id"],
+          "properties": {
+            "lead_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "platform": {
+              "type": "string",
+              "description": "WEBCHAT, uppercase."
+            },
+            "contact_number": {
+              "type": ["string", "null"]
+            },
+            "timezone": {
+              "$ref": "#/$defs/TimeZone",
+              "description": "Business zone."
+            },
+            "lead_data": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": ["string", "null"],
+                  "description": "Null without a given name. Never the Visitor code."
+                }
+              }
+            },
+            "visitor_timezone": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TimeZone",
+                  "description": "From the browser, unchecked. Agents check it and fall back to `timezone`."
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "web_context": {
+              "type": "object",
+              "description": "Untrusted hints.",
+              "properties": {
+                "page_url": {
+                  "$ref": "#/$defs/PageUrl"
+                },
+                "page_title": {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "referrer": {
+                  "$ref": "#/$defs/PageUrl"
+                },
+                "utm_source": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "utm_medium": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "utm_campaign": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "utm_term": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "utm_content": {
+                  "type": "string",
+                  "maxLength": 255
+                }
+              }
+            },
+            "given_number": {
+              "$ref": "#/$defs/GivenNumberValue",
+              "description": "The current number of this Lead, full and unverified. Absent when none or cleared. Confirm it with the Visitor before use. Never log it and never write it back. The request never says whether it matches a Lead. If a reply repeats it, the API masks it for restricted viewers."
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "platform": {
+                    "const": "WEBCHAT"
+                  }
+                },
+                "required": ["platform"]
+              },
+              "then": {
+                "properties": {
+                  "contact_number": {
+                    "type": "null"
+                  }
+                }
+              },
+              "else": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": ["visitor_timezone"]
+                    },
+                    {
+                      "required": ["web_context"]
+                    },
+                    {
+                      "required": ["given_number"]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "event_id": {
+          "type": "string"
+        },
+        "pickup_reason": {
+          "type": "string"
+        }
+      }
+    },
+    "AgentsAction": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["cta_url", "list", "reply_buttons"]
+        }
+      },
+      "required": ["type"],
+      "description": "No option IDs: the API makes them, validates the limits and converts or falls back.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cta_url"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["display_text", "url"],
+            "properties": {
+              "display_text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "list"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["button", "sections"],
+            "properties": {
+              "button": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sections": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["rows"],
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["title"],
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "description": {
+                            "type": ["string", "null"]
+                          }
+                        }
+                      },
+                      "minItems": 1
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "reply_buttons"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["buttons"],
+            "properties": {
+              "buttons": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["title"],
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "type": {
+                      "const": "reply"
+                    }
+                  }
+                },
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AgentsMessageData": {
+      "type": "object",
+      "required": ["turn_id", "text"],
+      "properties": {
+        "turn_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "invocation_id": {
+          "type": "string"
+        },
+        "event_id": {
+          "type": "string"
+        },
+        "reply_mode": {
+          "type": "string",
+          "enum": ["text", "reaction", "none"],
+          "description": "Absent means text."
+        },
+        "reaction": {
+          "type": ["string", "null"],
+          "enum": ["👍", "🙏", null],
+          "description": "With `reply_mode` reaction: the API puts it on the Lead's newest message, as the business side, and sends no text."
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "url"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["image", "video", "audio", "document"]
+              },
+              "url": {
+                "$ref": "#/$defs/HttpsUrl"
+              },
+              "name": {
+                "type": ["string", "null"]
+              }
+            }
+          },
+          "description": "Deliver each, in order, before the text."
+        },
+        "action": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentsAction"
+            },
+            {
+              "type": "object",
+              "description": "What agents send today for a reply without an action. Every other field is null.",
+              "required": ["type"],
+              "properties": {
+                "type": {
+                  "type": "null"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "No action: null, or an object with `type` null. Both mean the same. A typed action can carry its unused fields as null."
+        },
+        "end_conversation": {
+          "type": "boolean"
+        }
+      }
+    },
+    "AgentsStreamEvent": {
+      "type": "object",
+      "required": ["event", "data"],
+      "properties": {
+        "event": {
+          "type": "string",
+          "enum": ["event", "message", "done", "error"]
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "description": "One SSE frame. `done` alone marks a normal end. Never forward a frame to the Visitor.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "message"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/AgentsMessageData"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "error"
+              }
+            },
+            "required": ["event"]
+          },
+          "then": {
+            "required": ["data"],
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": ["turn_id", "error_code", "error", "message_emitted"],
+                "properties": {
+                  "turn_id": {
+                    "type": "string"
+                  },
+                  "error_code": {
+                    "type": "string",
+                    "enum": [
+                      "parse_error",
+                      "runner_error",
+                      "turn_limit_exceeded",
+                      "client_cancelled",
+                      "no_response",
+                      "provider_unavailable"
+                    ]
+                  },
+                  "error": {
+                    "type": "string"
+                  },
+                  "message_emitted": {
+                    "type": "boolean",
+                    "description": "True: partial success. Compare with the API's own delivery records before any retry."
+                  },
+                  "invocation_id": {
+                    "type": ["string", "null"]
+                  },
+                  "provider_status": {
+                    "type": ["integer", "null"]
+                  },
+                  "provider_reason": {
+                    "type": ["string", "null"],
+                    "enum": ["rate_limit", "billing", "auth", null]
+                  },
+                  "retry_after_s": {
+                    "type": ["integer", "null"],
+                    "minimum": 0
+                  },
+                  "streamed_events_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Optional. Never branch on it."
+                  },
+                  "messages_loaded": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Optional. Never branch on it."
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AgentsStream": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AgentsStreamEvent"
+      },
+      "minItems": 1
+    },
+    "AgentsOutputCase": {
+      "type": "object",
+      "description": "What the API delivers. refused: no safe form keeps the meaning; the failure is recorded and the team takes over.",
+      "required": ["data", "expect"],
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/AgentsMessageData"
+        },
+        "expect": {
+          "type": "object",
+          "required": ["attachments", "as"],
+          "properties": {
+            "attachments": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "as": {
+              "type": "string",
+              "enum": ["text", "button", "list", "cta_url", "reaction", "refused"]
+            }
+          }
+        }
+      }
+    },
+    "AgentsCapability": {
+      "type": "object",
+      "description": "Answer of GET /engage/capabilities, with `x-internal-token`. A higher version is a breaking change; new fields are not.",
+      "required": ["version", "platforms"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+          },
+          "uniqueItems": true,
+          "description": "Channels that this build can serve."
+        }
+      }
+    },
+    "AgentsCapabilityCase": {
+      "type": "object",
+      "description": "The API checks on activation and before each turn. Not supported: the message goes to the team and no handled turn is replayed.",
+      "required": ["status", "body", "expect"],
+      "properties": {
+        "status": {
+          "type": ["integer", "null"],
+          "minimum": 100,
+          "maximum": 599,
+          "description": "Null: timeout or no connection."
+        },
+        "body": {},
+        "expect": {
+          "type": "object",
+          "required": ["supported", "reason"],
+          "properties": {
+            "supported": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": ["string", "null"],
+              "enum": ["AGENTS_UNSUPPORTED", "AGENTS_UNVERIFIED", null]
+            }
+          }
+        }
+      }
+    },
+    "AgentsFileCase": {
+      "type": "object",
+      "description": "The API checks on every request: approved, same business, same Lead, not deleted, expired or suspended. Any denial looks like a missing file.",
+      "required": ["request", "response"],
+      "properties": {
+        "request": {
+          "type": "object",
+          "required": ["method", "path", "headers"],
+          "properties": {
+            "method": {
+              "const": "GET"
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^/internal/agent/leads/\\d+/files/[a-z]{2,8}_[A-Za-z0-9_-]+\\?business_id=\\d+$"
+            },
+            "headers": {
+              "type": "object",
+              "required": ["x-internal-token"],
+              "properties": {
+                "x-internal-token": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        },
+        "response": {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": {
+              "enum": [200, 401, 404]
+            },
+            "headers": {
+              "type": "object"
+            },
+            "body": {
+              "type": ["object", "null"]
+            }
+          }
+        }
+      }
+    },
+    "AgentsCallbackCreated": {
+      "type": "object",
+      "description": "Redis `callback:created`, as today. For a Web chat Lead the API reads the line **Callback Number:** `+…` of the note and saves it as the Given number when it is E.164. Agents write only the note.",
+      "required": ["lead_note_id"],
+      "properties": {
+        "lead_note_id": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "AgentsCallbackNote": {
+      "type": "object",
+      "description": "The `lead_notes` row that schedule_callback inserts, Web chat form.",
+      "required": ["type", "source", "description"],
+      "properties": {
+        "type": {
+          "const": "CALLBACK_REQUEST"
+        },
+        "source": {
+          "const": "superbot"
+        },
+        "description": {
+          "type": "string",
+          "pattern": "\\*\\*Callback Number:\\*\\*[ \\t]*`\\+[1-9]\\d{6,14}`"
+        }
+      }
+    },
+    "Limits": {
+      "type": "object",
+      "additionalProperties": {
+        "type": ["integer", "array"]
+      }
+    },
+    "MessageRowId": {
+      "type": ["integer", "string"],
+      "minimum": 1,
+      "pattern": "^[1-9][0-9]*$",
+      "description": "The internal ID of a message. Every channel sends it as text today (`\"9001\"`), because it is a 64-bit number. Compare IDs as text."
+    }
+  }
+}

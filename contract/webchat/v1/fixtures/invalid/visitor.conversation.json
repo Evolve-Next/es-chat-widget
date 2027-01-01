@@ -1,0 +1,707 @@
+{
+  "not_active": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "expired",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "expires_at_without_zone": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28 10:30",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "negative_unread_count": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": -1,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "can_send_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": "yes",
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "can_upload_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": "yes",
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "database_id_as_last_message": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": 8131,
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "no_state": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "no_expires_at": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "no_unread_count": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "no_can_send": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "no_can_upload": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "no_last_message_id": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "negative_event_sequence": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": -1,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "number_as_event_cursor": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": 147,
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "position_without_read": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd"
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "one_side_of_receipts": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        }
+      }
+    }
+  },
+  "no_event_sequence": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "event_sequence_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": "147",
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "no_event_cursor": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "no_status": {
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "no_success": {
+    "status": 200,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "no_message": {
+    "status": 200,
+    "success": true,
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "no_payload": {
+    "status": 200,
+    "success": true,
+    "message": "success"
+  },
+  "other_status": {
+    "status": 201,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "success_false": {
+    "status": 200,
+    "success": false,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "message_as_number": {
+    "status": 200,
+    "success": true,
+    "message": 1,
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "payload_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": "none"
+  },
+  "body_as_text": "none",
+  "unread_count_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": "2",
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "receipts_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": "none"
+    }
+  },
+  "no_business_receipts": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "visitor": {
+          "delivered_through_message_id": "msg_8f31",
+          "read_through_message_id": "msg_8f31"
+        }
+      }
+    }
+  },
+  "visitor_receipts_as_text": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "state": "active",
+      "expires_at": "2027-01-28T10:30:00Z",
+      "unread_count": 2,
+      "can_send": true,
+      "can_upload": true,
+      "last_message_id": "msg_8f31",
+      "event_cursor": "cur_dseltahezg",
+      "event_sequence": 147,
+      "receipts": {
+        "business": {
+          "delivered_through_message_id": "msg_73dd",
+          "read_through_message_id": null
+        },
+        "visitor": "none"
+      }
+    }
+  }
+}

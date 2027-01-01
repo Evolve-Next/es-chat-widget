@@ -1,0 +1,20 @@
+{
+  "new": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "hostname": "www.example.com",
+      "covered_by": null
+    }
+  },
+  "covered_by_parent": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "hostname": "shop.example.com",
+      "covered_by": "example.com"
+    }
+  }
+}

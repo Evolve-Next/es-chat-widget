@@ -1,0 +1,42 @@
+{
+  "missing_code": {
+    "status": 429,
+    "success": false,
+    "message": "Wait.",
+    "payload": {
+      "retry_after": 12
+    }
+  },
+  "unknown_code": {
+    "status": 400,
+    "success": false,
+    "message": "No.",
+    "payload": {
+      "code": "SOMETHING_ELSE"
+    }
+  },
+  "code_with_wrong_status": {
+    "status": 400,
+    "success": false,
+    "message": "No.",
+    "payload": {
+      "code": "CURSOR_EXPIRED"
+    }
+  },
+  "rate_limit_without_retry_after": {
+    "status": 429,
+    "success": false,
+    "message": "Wait.",
+    "payload": {
+      "code": "MESSAGE_RATE_LIMITED"
+    }
+  },
+  "success_true": {
+    "status": 400,
+    "success": true,
+    "message": "No.",
+    "payload": {
+      "code": "INVALID_REQUEST"
+    }
+  }
+}

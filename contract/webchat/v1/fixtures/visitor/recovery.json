@@ -1,0 +1,542 @@
+{
+  "resume_history_events_overlap": {
+    "start": {
+      "checkpoint": null,
+      "sequence": null,
+      "messages": []
+    },
+    "steps": [
+      {
+        "request": "GET /api/v1/webchat/conversation",
+        "response": {
+          "status": 200,
+          "success": true,
+          "message": "success",
+          "payload": {
+            "state": "active",
+            "expires_at": "2027-01-28T10:30:00Z",
+            "unread_count": 2,
+            "can_send": true,
+            "can_upload": true,
+            "last_message_id": "msg_r147",
+            "event_cursor": "cur_dseltahezg",
+            "event_sequence": 147,
+            "receipts": {
+              "business": {
+                "delivered_through_message_id": "msg_73dd",
+                "read_through_message_id": null
+              },
+              "visitor": {
+                "delivered_through_message_id": "msg_8f31",
+                "read_through_message_id": "msg_8f31"
+              }
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/v1/webchat/messages",
+        "response": {
+          "status": 200,
+          "success": true,
+          "message": "success",
+          "payload": {
+            "messages": [
+              {
+                "id": "msg_r147",
+                "type": "text",
+                "sender": "business",
+                "text": {
+                  "body": "Message 147"
+                },
+                "created_at": "2026-12-29T10:35:27Z"
+              },
+              {
+                "id": "msg_r148",
+                "type": "text",
+                "sender": "business",
+                "text": {
+                  "body": "Message 148"
+                },
+                "created_at": "2026-12-29T10:35:28Z"
+              }
+            ],
+            "pagination": {
+              "has_older": false,
+              "before": null,
+              "after": "cur_hqtzwm"
+            }
+          }
+        }
+      },
+      {
+        "socket": {
+          "event": "message.created",
+          "event_id": "evt_0150",
+          "sequence": 150,
+          "occurred_at": "2026-12-29T10:35:00Z",
+          "data": {
+            "id": "msg_r150",
+            "type": "text",
+            "sender": "business",
+            "text": {
+              "body": "Message 150"
+            },
+            "created_at": "2026-12-29T10:35:30Z"
+          }
+        }
+      },
+      {
+        "request": "GET /api/v1/webchat/events?after=cur_dseltahezg",
+        "response": {
+          "status": 200,
+          "success": true,
+          "message": "success",
+          "payload": {
+            "events": [
+              {
+                "event": "message.created",
+                "event_id": "evt_0148",
+                "sequence": 148,
+                "occurred_at": "2026-12-29T10:35:00Z",
+                "data": {
+                  "id": "msg_r148",
+                  "type": "text",
+                  "sender": "business",
+                  "text": {
+                    "body": "Message 148"
+                  },
+                  "created_at": "2026-12-29T10:35:28Z"
+                }
+              }
+            ],
+            "pagination": {
+              "after": "cur_djskseonmr",
+              "has_more": true
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/v1/webchat/events?after=cur_djskseonmr",
+        "response": {
+          "status": 200,
+          "success": true,
+          "message": "success",
+          "payload": {
+            "events": [
+              {
+                "event": "message.created",
+                "event_id": "evt_0149",
+                "sequence": 149,
+                "occurred_at": "2026-12-29T10:35:00Z",
+                "data": {
+                  "id": "msg_r149",
+                  "type": "text",
+                  "sender": "business",
+                  "text": {
+                    "body": "Message 149"
+                  },
+                  "created_at": "2026-12-29T10:35:29Z"
+                }
+              },
+              {
+                "event": "message.created",
+                "event_id": "evt_0150",
+                "sequence": 150,
+                "occurred_at": "2026-12-29T10:35:00Z",
+                "data": {
+                  "id": "msg_r150",
+                  "type": "text",
+                  "sender": "business",
+                  "text": {
+                    "body": "Message 150"
+                  },
+                  "created_at": "2026-12-29T10:35:30Z"
+                }
+              }
+            ],
+            "pagination": {
+              "after": "cur_ovueeloqap",
+              "has_more": false
+            }
+          }
+        }
+      }
+    ],
+    "expect": {
+      "messages": ["msg_r147", "msg_r148", "msg_r149", "msg_r150"],
+      "checkpoint": "cur_ovueeloqap",
+      "sequence": 150
+    }
+  },
+  "quiet_resume_then_live_event": {
+    "start": {
+      "checkpoint": null,
+      "sequence": null,
+      "messages": []
+    },
+    "steps": [
+      {
+        "request": "GET /api/v1/webchat/conversation",
+        "response": {
+          "status": 200,
+          "success": true,
+          "message": "success",
+          "payload": {
+            "state": "active",
+            "expires_at": "2027-01-28T10:30:00Z",
+            "unread_count": 2,
+            "can_send": true,
+            "can_upload": true,
+            "last_message_id": "msg_r147",
+            "event_cursor": "cur_dseltahezg",
+            "event_sequence": 147,
+            "receipts": {
+              "business": {
+                "delivered_through_message_id": "msg_73dd",
+                "read_through_message_id": null
+              },
+              "visitor": {
+                "delivered_through_message_id": "msg_8f31",
+                "read_through_message_id": "msg_8f31"
+              }
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/v1/webchat/messages",
+        "response": {
+          "status": 200,
+          "success": true,
+          "message": "success",
+          "payload": {
+            "messages": [
+              {
+                "id": "msg_r147",
+                "type": "text",
+                "sender": "business",
+                "text": {
+                  "body": "Message 147"
+                },
+                "created_at": "2026-12-29T10:35:27Z"
+              }
+            ],
+            "pagination": {
+              "has_older": false,
+              "before": null,
+              "after": "cur_hqtzwm"
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/v1/webchat/events?after=cur_dseltahezg",
+        "response": {
+          "status": 200,
+          "success": true,
+          "message": "success",
+          "payload": {
+            "events": [],
+            "pagination": {
+              "after": "cur_dseltahezg",
+              "has_more": false
+            }
+          }
+        }
+      },
+      {
+        "socket": {
+          "event": "conversation.ready",
+          "data": {
+            "cursor": "cur_dseltahezg",
+            "sequence": 147
+          }
+        }
+      },
+      {
+        "socket": {
+          "event": "message.created",
+          "event_id": "evt_0148",
+          "sequence": 148,
+          "occurred_at": "2026-12-29T10:35:00Z",
+          "data": {
+            "id": "msg_r148",
+            "type": "text",
+            "sender": "business",
+            "text": {
+              "body": "Message 148"
+            },
+            "created_at": "2026-12-29T10:35:28Z"
+          }
+        }
+      }
+    ],
+    "expect": {
+      "messages": ["msg_r147", "msg_r148"],
+      "checkpoint": "cur_dseltahezg",
+      "sequence": 148
+    }
+  },
+  "deploy_gap_148_to_150": {
+    "start": {
+      "checkpoint": "cur_dseltahezg",
+      "sequence": 147,
+      "messages": ["msg_r147"]
+    },
+    "steps": [
+      {
+        "socket": {
+          "event": "conversation.ready",
+          "data": {
+            "cursor": "cur_ovueeloqap",
+            "sequence": 150
+          }
+        }
+      },
+      {
+        "socket": {
+          "event": "message.created",
+          "event_id": "evt_0151",
+          "sequence": 151,
+          "occurred_at": "2026-12-29T10:35:00Z",
+          "data": {
+            "id": "msg_r151",
+            "type": "text",
+            "sender": "business",
+            "text": {
+              "body": "Message 151"
+            },
+            "created_at": "2026-12-29T10:35:31Z"
+          }
+        }
+      },
+      {
+        "request": "GET /api/v1/webchat/events?after=cur_dseltahezg",
+        "response": {
+          "status": 200,
+          "success": true,
+          "message": "success",
+          "payload": {
+            "events": [
+              {
+                "event": "message.created",
+                "event_id": "evt_0148",
+                "sequence": 148,
+                "occurred_at": "2026-12-29T10:35:00Z",
+                "data": {
+                  "id": "msg_r148",
+                  "type": "text",
+                  "sender": "business",
+                  "text": {
+                    "body": "Message 148"
+                  },
+                  "created_at": "2026-12-29T10:35:28Z"
+                }
+              },
+              {
+                "event": "message.created",
+                "event_id": "evt_0149",
+                "sequence": 149,
+                "occurred_at": "2026-12-29T10:35:00Z",
+                "data": {
+                  "id": "msg_r149",
+                  "type": "text",
+                  "sender": "business",
+                  "text": {
+                    "body": "Message 149"
+                  },
+                  "created_at": "2026-12-29T10:35:29Z"
+                }
+              }
+            ],
+            "pagination": {
+              "after": "cur_phdzllcgrw",
+              "has_more": true
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/v1/webchat/events?after=cur_phdzllcgrw",
+        "response": {
+          "status": 200,
+          "success": true,
+          "message": "success",
+          "payload": {
+            "events": [
+              {
+                "event": "message.created",
+                "event_id": "evt_0150",
+                "sequence": 150,
+                "occurred_at": "2026-12-29T10:35:00Z",
+                "data": {
+                  "id": "msg_r150",
+                  "type": "text",
+                  "sender": "business",
+                  "text": {
+                    "body": "Message 150"
+                  },
+                  "created_at": "2026-12-29T10:35:30Z"
+                }
+              },
+              {
+                "event": "message.created",
+                "event_id": "evt_0151",
+                "sequence": 151,
+                "occurred_at": "2026-12-29T10:35:00Z",
+                "data": {
+                  "id": "msg_r151",
+                  "type": "text",
+                  "sender": "business",
+                  "text": {
+                    "body": "Message 151"
+                  },
+                  "created_at": "2026-12-29T10:35:31Z"
+                }
+              }
+            ],
+            "pagination": {
+              "after": "cur_fhvcipfjft",
+              "has_more": false
+            }
+          }
+        }
+      }
+    ],
+    "expect": {
+      "messages": ["msg_r147", "msg_r148", "msg_r149", "msg_r150", "msg_r151"],
+      "checkpoint": "cur_fhvcipfjft",
+      "sequence": 151
+    }
+  },
+  "after_cursor_expired": {
+    "start": {
+      "checkpoint": "cur_eomfbrjqyl",
+      "sequence": 9,
+      "messages": ["msg_r009"]
+    },
+    "steps": [
+      {
+        "request": "GET /api/v1/webchat/events?after=cur_eomfbrjqyl",
+        "response": {
+          "status": 410,
+          "success": false,
+          "message": "Reload the conversation.",
+          "payload": {
+            "code": "CURSOR_EXPIRED"
+          }
+        }
+      },
+      {
+        "request": "GET /api/v1/webchat/conversation",
+        "response": {
+          "status": 200,
+          "success": true,
+          "message": "success",
+          "payload": {
+            "state": "active",
+            "expires_at": "2027-01-28T10:30:00Z",
+            "unread_count": 2,
+            "can_send": true,
+            "can_upload": true,
+            "last_message_id": "msg_r200",
+            "event_cursor": "cur_gtctixqnso",
+            "event_sequence": 200,
+            "receipts": {
+              "business": {
+                "delivered_through_message_id": "msg_73dd",
+                "read_through_message_id": null
+              },
+              "visitor": {
+                "delivered_through_message_id": "msg_8f31",
+                "read_through_message_id": "msg_8f31"
+              }
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/v1/webchat/messages",
+        "response": {
+          "status": 200,
+          "success": true,
+          "message": "success",
+          "payload": {
+            "messages": [
+              {
+                "id": "msg_r199",
+                "type": "text",
+                "sender": "business",
+                "text": {
+                  "body": "Message 199"
+                },
+                "created_at": "2026-12-29T10:35:19Z"
+              },
+              {
+                "id": "msg_r200",
+                "type": "text",
+                "sender": "business",
+                "text": {
+                  "body": "Message 200"
+                },
+                "created_at": "2026-12-29T10:35:20Z"
+              },
+              {
+                "id": "msg_r201",
+                "type": "text",
+                "sender": "business",
+                "text": {
+                  "body": "Message 201"
+                },
+                "created_at": "2026-12-29T10:35:21Z"
+              }
+            ],
+            "pagination": {
+              "has_older": true,
+              "before": "cur_hbnrxd",
+              "after": "cur_hkvyps"
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/v1/webchat/events?after=cur_gtctixqnso",
+        "response": {
+          "status": 200,
+          "success": true,
+          "message": "success",
+          "payload": {
+            "events": [
+              {
+                "event": "message.created",
+                "event_id": "evt_0201",
+                "sequence": 201,
+                "occurred_at": "2026-12-29T10:35:00Z",
+                "data": {
+                  "id": "msg_r201",
+                  "type": "text",
+                  "sender": "business",
+                  "text": {
+                    "body": "Message 201"
+                  },
+                  "created_at": "2026-12-29T10:35:21Z"
+                }
+              }
+            ],
+            "pagination": {
+              "after": "cur_pubxpqidyb",
+              "has_more": false
+            }
+          }
+        }
+      }
+    ],
+    "expect": {
+      "messages": ["msg_r199", "msg_r200", "msg_r201"],
+      "checkpoint": "cur_pubxpqidyb",
+      "sequence": 201
+    }
+  }
+}

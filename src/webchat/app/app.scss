@@ -1,0 +1,969 @@
+@use "look" as *;
+
+// The open chat, inside the shadow root next to loader.scss. Units are px: the page decides what a rem is.
+// All colours come from palette.ts as CSS variables.
+// `content` twice: the second one, with what a screen reader says instead (nothing), is unknown to older browsers.
+
+.panel,
+.panel-shadow {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: min(460px, 100vw);
+  border-radius: 28px 0 0;
+  box-shadow: 0 0 80px -8px var(--shade);
+
+  [data-side="right"] & {
+    right: 0;
+    border-right: 0;
+  }
+
+  [data-side="left"] & {
+    left: 0;
+    border-left: 0;
+    border-radius: 0 28px 0 0;
+  }
+}
+
+.panel-shadow {
+  z-index: 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.panel {
+  --gutter: 32px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  background: var(--ground);
+  color: var(--ink);
+  overscroll-behavior: contain;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.panel ::selection,
+.viewer ::selection {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.viewer :focus-visible {
+  outline-color: var(--on-scrim);
+}
+button,
+textarea {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+// Our own texts are English, also on a page that reads from right to left: each keeps its full stop at its end
+.strip,
+.hint,
+time,
+.loading-chat,
+.failure,
+.status,
+.button,
+.text-button,
+.jump,
+.menu-item span,
+.card h2,
+.card p,
+.warning p,
+.foot span,
+.check span,
+.file-gone,
+.file-problem,
+.file-facts,
+.sheet-line,
+.sheet-problem,
+.choice-notice,
+.later,
+.problem span,
+.bubble p {
+  unicode-bidi: plaintext;
+}
+
+.past .status:not(.pending) {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// Top line
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding-block: calc(14px + env(safe-area-inset-top, 0px)) 6px;
+  padding-inline: var(--gutter) 14px;
+  // Dragging the header must not scroll the page behind
+  touch-action: none;
+}
+
+.logo {
+  background: var(--on-scrim);
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  // At the side of the logo, also when the name itself reads the other way
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  [dir="rtl"] & {
+    text-align: right;
+  }
+}
+
+.icon-button,
+.react {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: var(--quiet);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  &:hover,
+  &[aria-expanded="true"] {
+    color: var(--ink);
+  }
+
+  &:focus-visible {
+    outline-offset: -4px;
+  }
+
+  svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.icon-button:is(:hover, [aria-expanded="true"]),
+.react:is(:hover, [aria-expanded="true"])::before {
+  background-color: var(--well);
+}
+
+.menu-anchor {
+  display: contents;
+}
+.menu {
+  flex: 0 0 100%;
+  order: -1;
+  max-height: 45vh;
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: start;
+  text-decoration: none;
+
+  &:hover,
+  &:focus {
+    background: var(--well);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.switch {
+  margin-inline-start: auto;
+  font-weight: 600;
+
+  &::after {
+    content: "Off";
+    content: "Off" / "";
+  }
+
+  [aria-checked="true"] > &::after {
+    content: "On";
+    content: "On" / "";
+  }
+}
+
+.strip {
+  flex: none;
+  margin: 0;
+  padding: 6px 16px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 13px;
+  text-align: center;
+}
+
+// The question before a new chat
+
+.confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  align-items: center;
+  padding: 24px;
+  overflow-y: auto;
+  background: var(--ground);
+
+  h2 {
+    font-size: 16px;
+  }
+}
+
+// Conversation
+
+.conversation {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--gutter);
+  // Whole pixels, or what the Visitor reads creeps away while things change above it: browsers scroll by whole ones
+  line-height: 27px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  // scroller.ts does it, the same in every browser
+  --fade: 28px;
+  overflow-anchor: none;
+  scroll-padding-block: var(--fade) 8px;
+
+  &:focus-visible {
+    outline-offset: -4px;
+  }
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 100%;
+  margin-inline: calc(var(--gutter) * -1);
+  padding: 0 var(--gutter) 8px;
+  overflow-x: clip;
+
+  > * {
+    flex: none;
+  }
+}
+
+.panel:not(.fresh) .conversation {
+  mask-image: linear-gradient(transparent, #000 var(--fade));
+}
+
+.flight {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+
+  &:empty {
+    display: none;
+  }
+
+  > * {
+    position: absolute;
+  }
+}
+
+.closing {
+  overflow: hidden;
+}
+
+// First screen: welcome and starters stand on the message field
+.fresh .intro {
+  margin-top: auto;
+}
+
+.welcome {
+  padding: 24px 0 0;
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 44px;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+// Blocks, not one flex box with a gap: that would measure every message again for each new one
+.messages:empty {
+  display: none;
+}
+
+.room {
+  flex: none;
+  height: 0;
+}
+
+.group + .group,
+.message + .message {
+  margin-top: 14px;
+}
+
+.message.visitor.heading .bubble,
+.message.visitor .caption,
+.fly {
+  color: var(--heading);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 31px;
+  letter-spacing: -0.014em;
+  text-wrap: balance;
+}
+
+.message.visitor.heading.long .bubble,
+.message.visitor.long .caption,
+.fly.long {
+  font-size: 18px;
+  line-height: 27px;
+  letter-spacing: 0;
+  text-wrap: pretty;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-size: 17px;
+  line-height: 27px;
+
+  &.visitor {
+    margin-top: 40px;
+
+    &.reply {
+      margin-top: 4px;
+    }
+  }
+
+  &.past .bubble,
+  &.visitor.heading.past .bubble,
+  &.visitor.past .caption {
+    color: var(--quiet);
+  }
+}
+
+.intro.past .welcome {
+  color: var(--quiet);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  max-width: 100%;
+  padding: 0;
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 18px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.reaction {
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.failure {
+  flex: 1 0 100%;
+  // At the edge of its message, although it is always English. Chromium and Safari know only the first name
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
+}
+
+.failure,
+.hint.error {
+  color: var(--wrong);
+  font-weight: 500;
+}
+
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin-inline-start: -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.older {
+  align-self: center;
+  margin: 16px 0 0;
+}
+
+.loading-chat {
+  align-self: center;
+  margin: 16px 0 0;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.wait {
+  display: flex;
+  align-items: center;
+  height: 27px;
+  margin: 0;
+
+  .stroke {
+    width: 3px;
+    height: 24px;
+    border-radius: 2px;
+    background: var(--accent);
+    animation: blink 1s steps(2, jump-none) infinite;
+  }
+}
+
+.later {
+  margin: 0;
+  color: var(--quiet);
+  font-size: 15px;
+  line-height: 23px;
+  text-wrap: pretty;
+}
+
+@keyframes blink {
+  to {
+    opacity: 0.15;
+  }
+}
+
+.bubble:not(.welcome) {
+  width: 100%;
+}
+
+.bubble,
+.card,
+.starter,
+.choice,
+.file-name,
+a.option,
+.viewer .overlay-head h2,
+.viewer .caption {
+  overflow-wrap: anywhere;
+}
+
+.bubble {
+  p,
+  ul {
+    margin: 0;
+  }
+
+  * + p,
+  * + ul {
+    margin-top: 6px;
+  }
+
+  ul {
+    padding-inline-start: 20px;
+  }
+
+  .kind {
+    font-weight: 600;
+  }
+}
+
+code {
+  padding: 1px 4px;
+  border: 1px solid color-mix(in srgb, currentcolor 35%, transparent);
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  white-space: pre-wrap;
+}
+
+.bubble a,
+.card p a,
+.foot a {
+  border-radius: 2px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+
+  &:focus-visible {
+    outline-color: currentcolor;
+  }
+}
+
+.starters {
+  display: flex;
+  flex-direction: column;
+  padding-top: 28px;
+}
+
+.starter,
+.choice {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  text-align: start;
+}
+
+.starter {
+  display: block;
+  min-height: 44px;
+  padding: 15px 0;
+  padding-inline-end: 6px;
+  color: var(--heading);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 26px;
+}
+
+.starter span,
+.choice .choice-title {
+  display: block;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.starter:hover span,
+.choice:hover .choice-title {
+  transform: translateX(6px);
+}
+
+[dir="rtl"] .starter:hover span,
+[dir="rtl"] .choice:hover .choice-title {
+  transform: translateX(-6px);
+}
+
+.notices {
+  display: grid;
+  gap: 12px;
+
+  .fresh & {
+    margin-top: 24px;
+  }
+}
+
+.warning {
+  color: var(--quiet);
+  font-size: 13px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.panel.fresh:has(.unavailable) .intro {
+  padding-bottom: 16px;
+}
+
+.panel:has(.unavailable) .retry {
+  display: none;
+}
+.unavailable {
+  padding: 12px var(--gutter);
+  max-height: 50%;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.unavailable,
+.card {
+  display: grid;
+  gap: 12px;
+
+  p,
+  h2 {
+    margin: 0;
+  }
+}
+
+.draft {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--line);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.button,
+.whatsapp-button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 22px;
+  font-weight: 600;
+}
+
+.button {
+  flex: 1 1 auto;
+  border: 1px solid var(--rim);
+  background: var(--raised);
+
+  &:hover {
+    background: var(--well);
+  }
+
+  &.primary {
+    border-color: var(--edge);
+    background: var(--solid);
+    color: var(--on-solid);
+  }
+}
+
+.whatsapp-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--whatsapp);
+  color: var(--on-scrim);
+  text-decoration: none;
+}
+
+.jump {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  margin: 4px 16px 8px;
+  padding: 4px 16px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+// Composer
+
+.composer {
+  --pad: 20px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px var(--pad) 0;
+  touch-action: none;
+}
+
+.composer-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 18px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rim);
+  transition: box-shadow 0.15s;
+
+  &:focus-within {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+
+  .icon-button {
+    border-radius: 13px;
+  }
+}
+
+.hint {
+  margin: 0 0 6px;
+  padding-inline: calc(var(--gutter) - var(--pad));
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 8px;
+  border: 0;
+  background: transparent;
+  // Below 16px iOS zooms the page in when the field gets focus
+  font-size: 16px;
+  line-height: 24px;
+  resize: none;
+  outline: none;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+
+  &::placeholder {
+    color: var(--quiet);
+    opacity: 1;
+  }
+}
+
+.send {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  background: var(--solid);
+  color: var(--on-solid);
+
+  svg {
+    width: 22px;
+    height: 22px;
+    transform: scaleY(-1);
+  }
+}
+
+// Foot line ("Powered by" at start, privacy link at end; Turnstile takes its place)
+
+.foot,
+.check {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 10px;
+  margin: 0;
+  padding: 10px var(--gutter) calc(14px + env(safe-area-inset-bottom, 0px));
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 16px;
+  touch-action: none;
+
+  .privacy {
+    margin-inline-start: auto;
+  }
+}
+
+@media #{$phone} {
+  .panel {
+    --gutter: 24px;
+  }
+
+  [data-side] .panel {
+    inset: var(--view-top, 0) 0 auto;
+    width: 100%;
+    height: var(--view-height, 100%);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+
+    // Hides the page above and below the chat, where Safari shows it behind its own bars. Known limit, seen on iOS 27.3: with
+    // the on-screen keyboard, the page still shows between the two. Safari paints nothing there that is fixed to the screen
+    &::before {
+      content: "";
+      position: fixed;
+      inset: -50vh 0;
+      z-index: -1;
+      background: inherit;
+    }
+  }
+
+  .header {
+    padding-block: calc(8px + env(safe-area-inset-top, 0px)) 4px;
+    padding-inline: var(--gutter) 8px;
+  }
+
+  .composer {
+    --pad: 12px;
+  }
+
+  .foot,
+  .check {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+// A small window at 400% zoom: the space belongs to the messages
+@media (max-height: 320px) {
+  .header {
+    padding-block: 2px;
+  }
+
+  .welcome {
+    padding-top: 8px;
+    font-size: 20px;
+    line-height: 26px;
+  }
+
+  .starters {
+    padding-top: 8px;
+  }
+
+  .starter {
+    padding: 8px 0;
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .composer {
+    padding-top: 6px;
+  }
+
+  .field {
+    max-height: 64px;
+  }
+
+  .strip {
+    padding-block: 2px;
+  }
+
+  .hint {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .foot,
+  .check {
+    padding-block: 4px;
+  }
+
+  .sheet-place {
+    max-height: 80%;
+  }
+
+  .sheet {
+    gap: 6px;
+    padding-block: 6px 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel *,
+  .busy,
+  .recording-dot {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .panel:not(.fresh) .conversation {
+    mask-image: none;
+  }
+
+  .composer-box {
+    border: 1px solid ButtonBorder;
+
+    &:focus-within {
+      outline: 2px solid Highlight;
+      outline-offset: 1px;
+    }
+  }
+
+  .field.words:focus {
+    border-color: Highlight;
+  }
+
+  .wait .stroke {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .react::before {
+    forced-color-adjust: none;
+    color: ButtonText;
+  }
+
+  .menu-item:focus,
+  .button.primary,
+  .send,
+  .emoji[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .progress {
+    border: 1px solid CanvasText;
+  }
+
+  .progress::before {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

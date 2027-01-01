@@ -1,0 +1,232 @@
+{
+  "decision_success": [
+    {
+      "event": "message",
+      "data": {
+        "turn_id": "turn_81",
+        "invocation_id": "inv_81",
+        "event_id": "out_1",
+        "reply_mode": "text",
+        "text": "Which *finish* do you prefer?",
+        "attachments": [
+          {
+            "type": "image",
+            "url": "https://example.com/oak.jpg",
+            "name": "Oak"
+          },
+          {
+            "type": "image",
+            "url": "https://example.com/ash.jpg",
+            "name": "Ash"
+          }
+        ],
+        "action": {
+          "type": "reply_buttons",
+          "buttons": [
+            {
+              "type": "reply",
+              "title": "Oak"
+            },
+            {
+              "type": "reply",
+              "title": "Ash"
+            }
+          ]
+        },
+        "end_conversation": false
+      }
+    },
+    {
+      "event": "done",
+      "data": {}
+    }
+  ],
+  "decision_error_after_output": [
+    {
+      "event": "message",
+      "data": {
+        "turn_id": "turn_81",
+        "invocation_id": "inv_81",
+        "event_id": "out_1",
+        "reply_mode": "text",
+        "text": "Which *finish* do you prefer?",
+        "attachments": [
+          {
+            "type": "image",
+            "url": "https://example.com/oak.jpg",
+            "name": "Oak"
+          },
+          {
+            "type": "image",
+            "url": "https://example.com/ash.jpg",
+            "name": "Ash"
+          }
+        ],
+        "action": {
+          "type": "reply_buttons",
+          "buttons": [
+            {
+              "type": "reply",
+              "title": "Oak"
+            },
+            {
+              "type": "reply",
+              "title": "Ash"
+            }
+          ]
+        },
+        "end_conversation": false
+      }
+    },
+    {
+      "event": "error",
+      "data": {
+        "turn_id": "turn_81",
+        "invocation_id": "inv_81",
+        "error_code": "runner_error",
+        "error": "Turn interrupted after output",
+        "message_emitted": true,
+        "streamed_events_count": 1,
+        "messages_loaded": 1
+      }
+    }
+  ],
+  "decision_provider_outage": [
+    {
+      "event": "error",
+      "data": {
+        "turn_id": "turn_82",
+        "invocation_id": "inv_82",
+        "error_code": "provider_unavailable",
+        "error": "Provider unavailable",
+        "message_emitted": false,
+        "streamed_events_count": 0,
+        "messages_loaded": 1,
+        "provider_status": 429,
+        "provider_reason": "rate_limit",
+        "retry_after_s": 60
+      }
+    }
+  ],
+  "error_after_output_as_sent_today": [
+    {
+      "event": "message",
+      "data": {
+        "turn_id": "turn_81",
+        "invocation_id": "inv_81",
+        "event_id": "out_1",
+        "reply_mode": "text",
+        "text": "Which *finish* do you prefer?",
+        "attachments": [
+          {
+            "type": "image",
+            "url": "https://example.com/oak.jpg",
+            "name": "Oak"
+          },
+          {
+            "type": "image",
+            "url": "https://example.com/ash.jpg",
+            "name": "Ash"
+          }
+        ],
+        "action": {
+          "type": "reply_buttons",
+          "buttons": [
+            {
+              "type": "reply",
+              "title": "Oak"
+            },
+            {
+              "type": "reply",
+              "title": "Ash"
+            }
+          ]
+        },
+        "end_conversation": false
+      }
+    },
+    {
+      "event": "error",
+      "data": {
+        "turn_id": "turn_81",
+        "invocation_id": "inv_81",
+        "error_code": "runner_error",
+        "error": "Turn interrupted after output",
+        "message_emitted": true,
+        "provider_status": null,
+        "provider_reason": null,
+        "retry_after_s": null
+      }
+    }
+  ],
+  "provider_outage_as_sent_today": [
+    {
+      "event": "error",
+      "data": {
+        "turn_id": "turn_82",
+        "invocation_id": "inv_82",
+        "error_code": "provider_unavailable",
+        "error": "Provider unavailable",
+        "message_emitted": false,
+        "provider_status": 429,
+        "provider_reason": "rate_limit",
+        "retry_after_s": 60
+      }
+    }
+  ],
+  "with_tool_events": [
+    {
+      "event": "event",
+      "data": {
+        "turn_id": "turn_81",
+        "event_id": "evt_tool",
+        "invocation_id": "inv_81",
+        "event": {
+          "type": "tool_call",
+          "sent_by": "system",
+          "message": {}
+        }
+      }
+    },
+    {
+      "event": "message",
+      "data": {
+        "turn_id": "turn_81",
+        "invocation_id": "inv_81",
+        "event_id": "out_1",
+        "reply_mode": "text",
+        "text": "Which *finish* do you prefer?",
+        "attachments": [
+          {
+            "type": "image",
+            "url": "https://example.com/oak.jpg",
+            "name": "Oak"
+          },
+          {
+            "type": "image",
+            "url": "https://example.com/ash.jpg",
+            "name": "Ash"
+          }
+        ],
+        "action": {
+          "type": "reply_buttons",
+          "buttons": [
+            {
+              "type": "reply",
+              "title": "Oak"
+            },
+            {
+              "type": "reply",
+              "title": "Ash"
+            }
+          ]
+        },
+        "end_conversation": false
+      }
+    },
+    {
+      "event": "done",
+      "data": {}
+    }
+  ]
+}

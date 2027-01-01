@@ -1,0 +1,52 @@
+{
+  "INVALID_CREDENTIAL": {
+    "message": "Invalid credential.",
+    "data": {
+      "status": 401,
+      "code": "INVALID_CREDENTIAL"
+    }
+  },
+  "ORIGIN_NOT_ALLOWED": {
+    "message": "This website is not allowed.",
+    "data": {
+      "status": 403,
+      "code": "ORIGIN_NOT_ALLOWED"
+    }
+  },
+  "CHANNEL_DISABLED": {
+    "message": "Web chat is not available.",
+    "data": {
+      "status": 403,
+      "code": "CHANNEL_DISABLED"
+    }
+  },
+  "CONVERSATION_EXPIRED": {
+    "message": "This conversation has expired.",
+    "data": {
+      "status": 410,
+      "code": "CONVERSATION_EXPIRED"
+    }
+  },
+  "CONVERSATION_REVOKED": {
+    "message": "This conversation has ended.",
+    "data": {
+      "status": 410,
+      "code": "CONVERSATION_REVOKED"
+    }
+  },
+  "WIDGET_UPDATE_REQUIRED": {
+    "message": "Please refresh the page.",
+    "data": {
+      "status": 426,
+      "code": "WIDGET_UPDATE_REQUIRED"
+    }
+  },
+  "SERVICE_UNAVAILABLE": {
+    "message": "Temporarily unavailable.",
+    "data": {
+      "status": 503,
+      "code": "SERVICE_UNAVAILABLE",
+      "retry_after": 5
+    }
+  }
+}

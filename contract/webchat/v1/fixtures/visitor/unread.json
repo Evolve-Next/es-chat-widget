@@ -1,0 +1,20 @@
+{
+  "decision_example": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "unread_count": 3,
+      "last_message_id": "msg_8f31"
+    }
+  },
+  "none": {
+    "status": 200,
+    "success": true,
+    "message": "success",
+    "payload": {
+      "unread_count": 0,
+      "last_message_id": "msg_8f31"
+    }
+  }
+}

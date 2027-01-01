@@ -1,0 +1,17 @@
+{
+  "no_channel": {
+    "type": "platform",
+    "evaluation": "include",
+    "platforms": []
+  },
+  "unknown_channel": {
+    "type": "platform",
+    "evaluation": "include",
+    "platforms": ["TELEGRAM"]
+  },
+  "value_instead_of_platforms": {
+    "type": "platform",
+    "evaluation": "include",
+    "value": "WEBCHAT"
+  }
+}

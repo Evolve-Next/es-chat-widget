@@ -1,0 +1,761 @@
+// Files, voice notes, choices, dates, locations and reactions. Beside app.scss, with the same rules.
+@use "look" as *;
+
+.message {
+  position: relative;
+}
+.person,
+.break,
+.extra {
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 20px;
+}
+.person {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.extra {
+  position: absolute;
+  top: 100%;
+  inset-inline-start: 0;
+  display: flex;
+  align-items: center;
+  height: 20px;
+  background: var(--ground);
+  opacity: 0;
+  pointer-events: none;
+
+  .message:is(.pointed, .asked, :focus-within) & {
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+  }
+  .visitor & {
+    top: auto;
+    bottom: 100%;
+  }
+}
+.emoji-line {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 100%;
+  width: min(270px, calc(100vw - 48px));
+}
+
+// A file in a message or in the list of files to send
+.file {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+}
+
+.file-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--well);
+  color: var(--accent);
+
+  svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.file-words {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.file-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.file-facts {
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.file-gone {
+  margin: 0;
+  font-style: italic;
+
+  p {
+    margin: 0;
+  }
+
+  .text-button {
+    min-height: 44px;
+    color: inherit;
+  }
+}
+
+.bubble .file-problem {
+  margin: 8px 0 0;
+  font-weight: 500;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.bubble .caption {
+  margin-top: 6px;
+}
+
+.busy {
+  opacity: 0.6;
+  animation: wait 1s ease-in-out infinite alternate;
+}
+
+// Pictures and videos. The space is there from the start, so nothing jumps when they come
+.picture {
+  position: relative;
+  width: 100%;
+  max-height: calc(var(--view-height, 100vh) * 0.6);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--well);
+
+  .file-gone {
+    padding: 8px;
+    text-align: center;
+  }
+
+  &.busy {
+    opacity: 1;
+  }
+
+  video {
+    width: 100%;
+    height: 100%;
+    display: block;
+    background: var(--scrim);
+  }
+}
+
+.picture-open {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--quiet);
+
+  > svg {
+    width: 48px;
+    height: 48px;
+  }
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  // Inside, as the edge cuts what is outside: dark on light and light on dark
+  &:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 3px solid var(--on-scrim);
+    border-radius: 9px;
+    outline: 3px solid var(--scrim);
+    outline-offset: -6px;
+  }
+}
+
+.play-sign {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--scrim);
+  color: var(--on-scrim);
+
+  svg {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+.length {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline-end: 8px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--scrim);
+  color: var(--on-scrim);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+// Sound
+
+.sound {
+  display: block;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  // The slider goes from left to right in every language, as a recording does
+  direction: ltr;
+
+  .time {
+    flex: none;
+    min-width: 32px;
+    color: var(--quiet);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.play {
+  margin-inline-start: -16px;
+  padding-inline-end: 4px;
+  color: var(--accent);
+}
+
+.seek {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline-offset: -4px;
+    border-radius: 8px;
+  }
+}
+
+// Places
+
+.map {
+  width: 100%;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  // Drawn: blocks of houses and streets
+  background:
+    linear-gradient(115deg, transparent 46%, var(--raised) 46% 52%, transparent 52%),
+    repeating-linear-gradient(0deg, transparent 0 26px, var(--raised) 26px 30px),
+    repeating-linear-gradient(90deg, transparent 0 40px, var(--raised) 40px 44px), var(--map);
+  color: var(--wrong);
+
+  svg {
+    width: 36px;
+    height: 36px;
+    transform: translateY(-10px);
+  }
+}
+
+.bubble .map + p {
+  margin-top: 6px;
+}
+
+// Choices in the text
+
+.choices {
+  width: 100%;
+  padding-top: 10px;
+
+  .section + .section {
+    margin-top: 8px;
+  }
+
+  h3 {
+    margin: 0;
+    padding: 14px 0 6px;
+    color: var(--quiet);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+}
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  min-height: 48px;
+  padding: 12px 0;
+  padding-inline-end: 6px;
+
+  .choice-title {
+    color: var(--heading);
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+
+  .choice-more {
+    color: var(--quiet);
+    font-size: 15px;
+    line-height: 22px;
+  }
+}
+
+// Link button in a message or location sheet
+a.option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.bubble .choice-notice {
+  margin-top: 8px;
+  color: var(--wrong);
+  font-weight: 500;
+}
+
+.bubble .prompt-header {
+  font-weight: 700;
+}
+
+.bubble .prompt-footer {
+  font-size: 13px;
+  color: var(--quiet);
+}
+
+// Inline calendar
+
+.calendar {
+  table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 2px 0;
+    text-align: center;
+  }
+
+  th {
+    height: 28px;
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 20px;
+  }
+
+  .day-off {
+    display: inline-block;
+    color: var(--quiet);
+    font-size: 15px;
+    line-height: 44px;
+    text-decoration: line-through;
+  }
+}
+
+.day {
+  width: 44px;
+  max-width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 1.5px solid var(--rim);
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--heading);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  &:hover {
+    border-color: transparent;
+    background: var(--solid);
+    color: var(--on-solid);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.zone {
+  margin: 10px 0 2px;
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+// Reactions
+
+.react {
+  &:focus-visible {
+    outline-offset: -12px;
+  }
+
+  // A face. Drawn like this, as a clip path would make a layer for each message
+  &::before {
+    content: "";
+    width: 20px;
+    height: 20px;
+    border: 2px solid;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 5px 5px, currentcolor 1.2px, transparent 1.7px),
+      radial-gradient(circle at 11px 5px, currentcolor 1.2px, transparent 1.7px),
+      radial-gradient(circle at 5px 0, currentcolor 4px, transparent 4.5px) 3px 9px / 10px 5px no-repeat;
+  }
+}
+
+.emojis {
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: 0 4px 12px var(--shade);
+}
+
+.emoji {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+
+  &:hover,
+  &[aria-pressed="true"] {
+    background: var(--well);
+  }
+
+  &[aria-pressed="true"] {
+    border-color: var(--accent);
+  }
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+// Files on their way
+
+.uploads {
+  display: grid;
+  gap: 10px;
+}
+
+.progress {
+  height: 3px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+
+  &::before {
+    content: "";
+    display: block;
+    width: var(--done, 0);
+    height: 100%;
+    background: var(--accent);
+  }
+}
+
+.upload .meta {
+  margin-top: 6px;
+}
+
+.meta .text-button {
+  min-height: 44px;
+  margin-block: -8px;
+}
+
+// What takes the place of the message field
+
+.problem {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: calc(var(--gutter) - var(--pad));
+  color: var(--wrong);
+  font-size: 13px;
+  font-weight: 500;
+
+  span {
+    flex: 1;
+  }
+}
+
+.sheet-place {
+  flex: none;
+  max-height: 65%;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.sheet-problem {
+  flex: none;
+  margin: 0;
+  padding: 10px var(--gutter) 0;
+  color: var(--wrong);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.sheet {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px var(--gutter) 8px;
+
+  > * {
+    flex: none;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .text-button {
+    align-self: flex-start;
+    min-height: 44px;
+  }
+
+  .button svg {
+    width: 18px;
+    height: 18px;
+    margin-inline-end: 6px;
+    vertical-align: -4px;
+  }
+}
+
+.sheet > .sheet-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: grid;
+  gap: 10px;
+  // Room for the focus rings
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+
+  svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: var(--quiet);
+  }
+
+  .time {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.recording-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  // An edge, as forced colours take the background away
+  border: 6px solid var(--wrong);
+  border-radius: 50%;
+  animation: wait 0.8s ease-in-out infinite alternate;
+}
+
+.place-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  .map {
+    width: 96px;
+    flex: none;
+  }
+}
+
+.picked,
+.refused {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.refused li {
+  display: grid;
+  color: var(--wrong);
+  font-size: 13px;
+}
+
+.words-box {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.field.words {
+  width: 100%;
+  padding-inline: 0;
+  border-bottom: 1px solid var(--rim);
+
+  &:focus {
+    border-bottom: 2px solid var(--accent);
+    margin-bottom: -1px;
+    outline: none;
+  }
+}
+
+// Photo on the whole screen
+
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+
+  .overlay-box {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--scrim);
+    color: var(--on-scrim);
+  }
+
+  .overlay-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 4px 4px;
+    padding-inline-start: 16px;
+    border-bottom: 1px solid var(--scrim-line);
+
+    h2 {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      font-size: 16px;
+    }
+  }
+
+  .icon-button {
+    color: var(--on-scrim);
+
+    &:hover {
+      background: color-mix(in srgb, currentcolor 14%, transparent);
+    }
+  }
+
+  .overlay-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .stage {
+    flex: 1;
+    width: 100%;
+    min-height: 120px;
+    display: grid;
+    place-items: center;
+    // The picture must not make its own frame larger
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  .text-button {
+    color: inherit;
+  }
+
+  .caption {
+    flex: none;
+    max-width: 720px;
+    margin: 8px;
+  }
+}
+
+@keyframes wait {
+  to {
+    opacity: 0.3;
+  }
+}
+
+@media (max-width: 360px) {
+  .panel {
+    --gutter: 16px;
+  }
+
+  .calendar {
+    // 7 × 44 px = 308 px fits inside 320 px with 6 px on each side
+    margin-inline: -10px;
+  }
+}
+
+@media (max-width: 340px) {
+  .composer {
+    --pad: 8px;
+  }
+
+  .overlay-body {
+    padding-inline: 4px;
+  }
+}

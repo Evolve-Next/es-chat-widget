@@ -1,0 +1,7 @@
+{
+  "with_confirmed_number": {
+    "type": "CALLBACK_REQUEST",
+    "source": "superbot",
+    "description": "### 📞 Callback Request\n\nWants a demo.\n**Timezone:** `Europe/London`\n**Sentiment:** `positive`\n**Intent:** `purchase`\n**Callback Number:** `+447700900123`"
+  }
+}

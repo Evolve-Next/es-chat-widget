@@ -1,0 +1,175 @@
+{
+  "image": {
+    "request": {
+      "method": "GET",
+      "path": "/internal/agent/leads/72/files/media_351c?business_id=41",
+      "headers": {
+        "x-internal-token": "<internal-token>"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "image/jpeg",
+        "Content-Length": "184320",
+        "Cache-Control": "private, no-store"
+      },
+      "body": null
+    }
+  },
+  "missing": {
+    "request": {
+      "method": "GET",
+      "path": "/internal/agent/leads/72/files/media_351c?business_id=41",
+      "headers": {
+        "x-internal-token": "<internal-token>"
+      }
+    },
+    "response": {
+      "status": 404,
+      "body": {
+        "status": 404,
+        "success": false,
+        "message": "This attachment is no longer available.",
+        "payload": {
+          "code": "FILE_NOT_FOUND"
+        }
+      }
+    }
+  },
+  "other_lead": {
+    "request": {
+      "method": "GET",
+      "path": "/internal/agent/leads/72/files/media_351c?business_id=41",
+      "headers": {
+        "x-internal-token": "<internal-token>"
+      }
+    },
+    "response": {
+      "status": 404,
+      "body": {
+        "status": 404,
+        "success": false,
+        "message": "This attachment is no longer available.",
+        "payload": {
+          "code": "FILE_NOT_FOUND"
+        }
+      }
+    }
+  },
+  "other_business": {
+    "request": {
+      "method": "GET",
+      "path": "/internal/agent/leads/72/files/media_351c?business_id=41",
+      "headers": {
+        "x-internal-token": "<internal-token>"
+      }
+    },
+    "response": {
+      "status": 404,
+      "body": {
+        "status": 404,
+        "success": false,
+        "message": "This attachment is no longer available.",
+        "payload": {
+          "code": "FILE_NOT_FOUND"
+        }
+      }
+    }
+  },
+  "not_approved": {
+    "request": {
+      "method": "GET",
+      "path": "/internal/agent/leads/72/files/media_351c?business_id=41",
+      "headers": {
+        "x-internal-token": "<internal-token>"
+      }
+    },
+    "response": {
+      "status": 404,
+      "body": {
+        "status": 404,
+        "success": false,
+        "message": "This attachment is no longer available.",
+        "payload": {
+          "code": "FILE_NOT_FOUND"
+        }
+      }
+    }
+  },
+  "deleted": {
+    "request": {
+      "method": "GET",
+      "path": "/internal/agent/leads/72/files/media_351c?business_id=41",
+      "headers": {
+        "x-internal-token": "<internal-token>"
+      }
+    },
+    "response": {
+      "status": 404,
+      "body": {
+        "status": 404,
+        "success": false,
+        "message": "This attachment is no longer available.",
+        "payload": {
+          "code": "FILE_NOT_FOUND"
+        }
+      }
+    }
+  },
+  "delivery_suspended": {
+    "request": {
+      "method": "GET",
+      "path": "/internal/agent/leads/72/files/media_351c?business_id=41",
+      "headers": {
+        "x-internal-token": "<internal-token>"
+      }
+    },
+    "response": {
+      "status": 404,
+      "body": {
+        "status": 404,
+        "success": false,
+        "message": "This attachment is no longer available.",
+        "payload": {
+          "code": "FILE_NOT_FOUND"
+        }
+      }
+    }
+  },
+  "wrong_token": {
+    "request": {
+      "method": "GET",
+      "path": "/internal/agent/leads/72/files/media_351c?business_id=41",
+      "headers": {
+        "x-internal-token": "<wrong>"
+      }
+    },
+    "response": {
+      "status": 401,
+      "body": {
+        "status": 401,
+        "success": false,
+        "message": "Unauthorized"
+      }
+    }
+  },
+  "heic_upload_served_as_jpeg": {
+    "request": {
+      "method": "GET",
+      "path": "/internal/agent/leads/72/files/media_52fe?business_id=41",
+      "headers": {
+        "x-internal-token": "<internal-token>"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "image/jpeg",
+        "Content-Length": "184320",
+        "Cache-Control": "private, no-store"
+      },
+      "body": null
+    }
+  }
+}

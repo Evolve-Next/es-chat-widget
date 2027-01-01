@@ -1,0 +1,3387 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EasySocial Web chat",
+    "version": "1.9.0",
+    "description": "Visitor API, team API and the internal file route of Web chat. Everything that is not HTTP is in `schemas.json`: sockets, inbox events, agents.\n\nVisitor API: `X-Widget-Key` and the browser's `Origin` on every call; the secret on every conversation call. An unknown or rotated key gives CHANNEL_DISABLED. Preflight succeeds for any origin and allows `Authorization, X-Widget-Key, Content-Type, Range`: it carries no key, so it cannot be refused per business. Every answer of the API, refusals included, has `Access-Control-Allow-Origin: <origin>` and `Vary: Origin`, no `Access-Control-Allow-Credentials`, and exposes `Retry-After, Content-Range, Accept-Ranges, Content-Length, Content-Disposition`. So the widget can read `payload.code` of ORIGIN_NOT_ALLOWED. The origin check itself still answers 403. An answer without these headers did not come from the API: treat it as a network error. A replay is answered before any limit.\n\nVisitor socket: namespace `/webchat`, path `/socket.io`, Socket.IO 4, websocket then polling, auth `SocketAuth`.\n\nValues: `platform` is uppercase on output, except in `LeadQueue`, which stays lowercase as today; inputs take any case; clients treat an unknown value as an unsupported channel. Lengths count Unicode code points (`limits.json`).\n\nUntil the API opens the channel, the request validators refuse `platform: WEBCHAT` with 422, without `payload.code`: create and search chatflows, a chatflow or template by tag, `chatbots/update-status`, the Superbot platforms and `leads/disengage/{id}`. The body is `TeamFrameworkError`, only `leads/disengage/{id}` answers `TeamFieldMessagesError`. `chatflow/make-default/{id}`, `chatflow/{id}/duplicate`, `chatbots/setting`, the chatflow list and the template list answer 403 WEB_CHAT_UNAVAILABLE instead. The capability read is absent or off then, so a client does not call them for Web chat.\n\n`platform=WEBCHAT` on `chatbots/setting`, the chatflow list and the template list: 403 WEB_CHAT_UNAVAILABLE while the reason is NOT_RELEASED or NOT_IN_BETA. With PLAN_NOT_ELIGIBLE or SUSPENDED_* they answer as if Web chat were on, so that a business can open its settings.\n\nExisting team reads that change:\n- Each Lead has `web_chat` (`LeadWebChat`); payloads with only a name and number (search results, follow-ups, escalations, push) get `visitor_code`. Lead search matches the code.\n- `is_chat_initiated` is true for a Web chat Lead, and `handler` does not fall back to chatbot after 24 hours: installed apps would hide the composer.\n- The takeover call `leads/disengage/{id}` needs `platform=WEBCHAT`: without it the API looks at the WhatsApp chatbot.\n- `[given_number]` works in chatflow texts, conditions and webhooks of Web chat wherever `[contact_number]` works on other channels; it is empty without a Given number.\n- `filter.platforms` (`LeadFilter`), the segment condition `platform` (`SegmentPlatformCondition`), `webchat_sessions` (`UtilizationPoint`), a WEBCHAT row with `state` in platform-details (`PlatformDetailRow`), `web_chat_excluded_count` (`ExcludedCount`).\n- Chatflow list, search and templates take `platform=WEBCHAT`; templates can be an empty list.\n- `chatbots/update-status` without `platform` never changes the Web chat mode.\n- The integration with the slug `website-widget` is named “WhatsApp Widget”.\n- On a Web chat Lead, a contact_number write gives CONTACT_NUMBER_NOT_ALLOWED and outreach gives WEB_CHAT_OUTREACH_NOT_ALLOWED.\n- mark-read, bulk read and mark-unread never change a Visitor receipt."
+  },
+  "servers": [
+    {
+      "url": "https://api.example.com",
+      "description": "Placeholder."
+    }
+  ],
+  "tags": [
+    {
+      "name": "Visitor"
+    },
+    {
+      "name": "Team"
+    },
+    {
+      "name": "Existing routes"
+    },
+    {
+      "name": "Agents"
+    }
+  ],
+  "paths": {
+    "/api/v1/webchat/settings": {
+      "get": {
+        "operationId": "getSettings",
+        "tags": ["Visitor"],
+        "summary": "Public appearance and features",
+        "description": "Cacheable for 5 minutes, per widget key and origin. Hide the widget without retry on 403 and 404, also a 404 without `payload.code` (not deployed). Retry quietly on a network error or 5xx, then stay hidden.",
+        "security": [
+          {
+            "widgetKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE"
+        ]
+      }
+    },
+    "/api/v1/webchat/conversations": {
+      "post": {
+        "operationId": "startConversation",
+        "tags": ["Visitor"],
+        "summary": "Start with the first message",
+        "description": "Creates the Lead and stores the message together. The same secret always means the same Lead: a second tab's first message, or a replay, joins it. After VERIFICATION_REQUIRED send the same request again with `verification`. A widget with an unacknowledged first message repeats this call before it treats 401 elsewhere as final. A secret that was reset, also before this call arrived, gives CONVERSATION_REVOKED and no Lead. While Turnstile is down, a start that needs it gets VERIFICATION_FAILED.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas.json#/$defs/StartRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "widgetKey": [],
+            "visitorSecret": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/AcceptedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED, VERIFICATION_REQUIRED, VERIFICATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MESSAGE_ID_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CONVERSATION_EXPIRED, CONVERSATION_REVOKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "MESSAGE_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE, CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE",
+          "CONVERSATION_EXPIRED",
+          "CONVERSATION_REVOKED",
+          "VERIFICATION_REQUIRED",
+          "VERIFICATION_FAILED",
+          "VALIDATION_FAILED",
+          "MESSAGE_ID_CONFLICT",
+          "MESSAGE_RATE_LIMITED",
+          "CHAT_UNAVAILABLE"
+        ]
+      }
+    },
+    "/api/v1/webchat/conversation": {
+      "get": {
+        "operationId": "resumeConversation",
+        "tags": ["Visitor"],
+        "summary": "Resume, and read the current position",
+        "description": "Order: this call, then the latest history, then GET /events from `event_cursor`. History is read after the cursor, so changes can overlap but never get lost. The last applied sequence starts at `event_sequence`: a live event applies when its sequence is the last applied one + 1, else GET /events first. An empty page changes nothing. Never jump to the position of `conversation.ready`. Do the same after an accepted start and after CURSOR_EXPIRED.",
+        "security": [
+          {
+            "widgetKey": [],
+            "visitorSecret": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/ConversationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CONVERSATION_EXPIRED, CONVERSATION_REVOKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE",
+          "INVALID_CREDENTIAL",
+          "CONVERSATION_EXPIRED",
+          "CONVERSATION_REVOKED"
+        ]
+      },
+      "delete": {
+        "operationId": "resetConversation",
+        "tags": ["Visitor"],
+        "summary": "Revoke browser access",
+        "description": "Idempotent. Also succeeds for a secret that the API never saw, and blocks a later start with it. The team keeps the history. Works while the channel is disabled or suspended: CHANNEL_DISABLED means only an unknown or rotated key here. The origin is still checked.",
+        "security": [
+          {
+            "widgetKey": [],
+            "visitorSecret": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/ResetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE"
+        ]
+      }
+    },
+    "/api/v1/webchat/messages": {
+      "post": {
+        "operationId": "sendMessage",
+        "tags": ["Visitor"],
+        "summary": "Send a message, a choice or a reaction",
+        "description": "The same client_message_id with the same content gives the original answer. An ID that does not exist and an ID of another conversation get the same answer: `reply_to` STALE_INTERACTION, `message_id` of a reaction VALIDATION_FAILED, a media ID FILE_NOT_FOUND, also when it is not ready.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas.json#/$defs/VisitorSubmission"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "widgetKey": [],
+            "visitorSecret": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/AcceptedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED, UPLOADS_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FILE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_INTERACTION, MESSAGE_ID_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CONVERSATION_EXPIRED, CONVERSATION_REVOKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "MESSAGE_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE, CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE",
+          "INVALID_CREDENTIAL",
+          "CONVERSATION_EXPIRED",
+          "CONVERSATION_REVOKED",
+          "FILE_NOT_FOUND",
+          "STALE_INTERACTION",
+          "UPLOADS_DISABLED",
+          "VALIDATION_FAILED",
+          "MESSAGE_ID_CONFLICT",
+          "MESSAGE_RATE_LIMITED",
+          "CHAT_UNAVAILABLE"
+        ]
+      },
+      "get": {
+        "operationId": "getMessages",
+        "tags": ["Visitor"],
+        "summary": "Latest, older or newer messages",
+        "description": "Without a cursor: the latest page. A foreign cursor looks like an expired one.",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "./schemas.json#/$defs/Cursor"
+            },
+            "description": "Older than this."
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "./schemas.json#/$defs/Cursor"
+            },
+            "description": "Newer than this. Not together with before."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          }
+        ],
+        "security": [
+          {
+            "widgetKey": [],
+            "visitorSecret": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/HistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CONVERSATION_EXPIRED, CONVERSATION_REVOKED, CURSOR_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE",
+          "INVALID_CREDENTIAL",
+          "CONVERSATION_EXPIRED",
+          "CONVERSATION_REVOKED",
+          "CURSOR_EXPIRED"
+        ]
+      }
+    },
+    "/api/v1/webchat/events": {
+      "get": {
+        "operationId": "getEvents",
+        "tags": ["Visitor"],
+        "summary": "Changes after an event cursor",
+        "description": "Kept for 7 days. Also the fallback without a socket: every 5 seconds, with backoff, only while the chat is open and visible. Each call is also the heartbeat of an open, visible chat: a hidden tab catches up when it is visible again. It never marks anything as delivered or read. Obey `retry_after` when it is there.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "./schemas.json#/$defs/Cursor"
+            },
+            "description": "Event cursor of the last applied change."
+          }
+        ],
+        "security": [
+          {
+            "widgetKey": [],
+            "visitorSecret": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/EventsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CONVERSATION_EXPIRED, CONVERSATION_REVOKED, CURSOR_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE",
+          "INVALID_CREDENTIAL",
+          "CONVERSATION_EXPIRED",
+          "CONVERSATION_REVOKED",
+          "CURSOR_EXPIRED"
+        ]
+      }
+    },
+    "/api/v1/webchat/availability": {
+      "get": {
+        "operationId": "getAvailability",
+        "tags": ["Visitor"],
+        "summary": "What the Visitor can do now",
+        "description": "Without a secret: a new start. With one: this conversation. Recheck every 60 seconds while unavailable, open and visible.",
+        "security": [
+          {
+            "widgetKey": []
+          },
+          {
+            "widgetKey": [],
+            "visitorSecret": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/AvailabilityResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CONVERSATION_EXPIRED, CONVERSATION_REVOKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE",
+          "INVALID_CREDENTIAL",
+          "CONVERSATION_EXPIRED",
+          "CONVERSATION_REVOKED"
+        ]
+      }
+    },
+    "/api/v1/webchat/unread": {
+      "get": {
+        "operationId": "getUnread",
+        "tags": ["Visitor"],
+        "summary": "Unread count and minimized heartbeat",
+        "description": "Call every 30 seconds while minimized and visible: it also keeps presence. It never marks anything read.",
+        "security": [
+          {
+            "widgetKey": [],
+            "visitorSecret": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/UnreadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CONVERSATION_EXPIRED, CONVERSATION_REVOKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE",
+          "INVALID_CREDENTIAL",
+          "CONVERSATION_EXPIRED",
+          "CONVERSATION_REVOKED"
+        ]
+      }
+    },
+    "/api/v1/webchat/uploads": {
+      "post": {
+        "operationId": "createUpload",
+        "tags": ["Visitor"],
+        "summary": "Reserve space and get a write grant",
+        "description": "Needs an accepted text message first. The same client_upload_id reserves once. Every file limit answers UPLOAD_RATE_LIMITED; full storage answers UPLOAD_UNAVAILABLE. Only uploads in the state `pending` count for the two at once. A replay gives the same upload and address, also after it expired: then use a new client_upload_id. `retry_after` always comes with UPLOAD_RATE_LIMITED, for a daily limit until midnight of the business. The storage allows the PUT from any origin with the two headers; a refused PUT can be unreadable, so ask GET /uploads/{uploadId} before a repeat. An image must also keep to `image_jpeg_scans`, `image_pixels` (all frames together) and `image_side` of limits.json; the processing finds it, so the upload ends as `rejected`. Superbot may not see a PNG, WebP, GIF or progressive JPEG above 25 million pixels; the Visitor and the team do.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas.json#/$defs/UploadRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "widgetKey": [],
+            "visitorSecret": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/UploadGrantResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED, UPLOADS_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MESSAGE_ID_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CONVERSATION_EXPIRED, CONVERSATION_REVOKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_FILE_TYPE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "UPLOAD_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE, UPLOAD_UNAVAILABLE, CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE",
+          "INVALID_CREDENTIAL",
+          "CONVERSATION_EXPIRED",
+          "CONVERSATION_REVOKED",
+          "UPLOADS_DISABLED",
+          "FILE_TOO_LARGE",
+          "UNSUPPORTED_FILE_TYPE",
+          "VALIDATION_FAILED",
+          "MESSAGE_ID_CONFLICT",
+          "UPLOAD_RATE_LIMITED",
+          "UPLOAD_UNAVAILABLE",
+          "CHAT_UNAVAILABLE"
+        ]
+      }
+    },
+    "/api/v1/webchat/uploads/{uploadId}/complete": {
+      "post": {
+        "operationId": "completeUpload",
+        "tags": ["Visitor"],
+        "summary": "Verify the object and start processing",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./schemas.json#/$defs/PublicId"
+            }
+          }
+        ],
+        "security": [
+          {
+            "widgetKey": [],
+            "visitorSecret": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/UploadStateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED, UPLOADS_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FILE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CONVERSATION_EXPIRED, CONVERSATION_REVOKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE, UPLOAD_UNAVAILABLE, CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE",
+          "INVALID_CREDENTIAL",
+          "CONVERSATION_EXPIRED",
+          "CONVERSATION_REVOKED",
+          "FILE_NOT_FOUND",
+          "UPLOADS_DISABLED",
+          "UPLOAD_UNAVAILABLE",
+          "CHAT_UNAVAILABLE"
+        ],
+        "description": "Idempotent: 202 with the current state, in every state. `pending` while the object is not in the storage."
+      }
+    },
+    "/api/v1/webchat/uploads/{uploadId}": {
+      "get": {
+        "operationId": "getUpload",
+        "tags": ["Visitor"],
+        "summary": "Processing state",
+        "description": "Only `ready` has a `media_id`.",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./schemas.json#/$defs/PublicId"
+            }
+          }
+        ],
+        "security": [
+          {
+            "widgetKey": [],
+            "visitorSecret": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/UploadStateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FILE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CONVERSATION_EXPIRED, CONVERSATION_REVOKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE",
+          "INVALID_CREDENTIAL",
+          "CONVERSATION_EXPIRED",
+          "CONVERSATION_REVOKED",
+          "FILE_NOT_FOUND"
+        ]
+      },
+      "delete": {
+        "operationId": "cancelUpload",
+        "tags": ["Visitor"],
+        "summary": "Cancel",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./schemas.json#/$defs/PublicId"
+            }
+          }
+        ],
+        "security": [
+          {
+            "widgetKey": [],
+            "visitorSecret": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/UploadStateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FILE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CONVERSATION_EXPIRED, CONVERSATION_REVOKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE",
+          "INVALID_CREDENTIAL",
+          "CONVERSATION_EXPIRED",
+          "CONVERSATION_REVOKED",
+          "FILE_NOT_FOUND"
+        ],
+        "description": "An expired upload frees its place without this call."
+      }
+    },
+    "/api/v1/webchat/files/{fileId}": {
+      "get": {
+        "operationId": "getFile",
+        "tags": ["Visitor"],
+        "summary": "A file, preview or byte range",
+        "description": "Fetch it with the headers and show a blob: URL. UPLOAD_UNAVAILABLE: file delivery is suspended.",
+        "parameters": [
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./schemas.json#/$defs/PublicId"
+            }
+          }
+        ],
+        "security": [
+          {
+            "widgetKey": [],
+            "visitorSecret": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole file.",
+            "headers": {
+              "Accept-Ranges": {
+                "schema": {
+                  "const": "bytes"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "private, no-store"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The range that `Range` asks for. A range that cannot be served is ignored: 200.",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED, CHANNEL_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FILE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CONVERSATION_EXPIRED, CONVERSATION_REVOKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "WIDGET_UPDATE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE, UPLOAD_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/VisitorError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "INVALID_REQUEST",
+          "ORIGIN_NOT_ALLOWED",
+          "CHANNEL_DISABLED",
+          "WIDGET_UPDATE_REQUIRED",
+          "SERVICE_UNAVAILABLE",
+          "INVALID_CREDENTIAL",
+          "CONVERSATION_EXPIRED",
+          "CONVERSATION_REVOKED",
+          "FILE_NOT_FOUND",
+          "UPLOAD_UNAVAILABLE"
+        ]
+      }
+    },
+    "/api/engage/v1/web-chat/capability": {
+      "get": {
+        "operationId": "getCapability",
+        "tags": ["Team"],
+        "summary": "What this business may show and use",
+        "description": "Any member. Always 200 when deployed. Read it after sign-in, on a business switch and on app resume. A 404 is an old API: everything is off.",
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/CapabilityResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": []
+      }
+    },
+    "/api/engage/v1/web-chat/settings": {
+      "get": {
+        "operationId": "getTeamSettings",
+        "tags": ["Team"],
+        "summary": "Settings, state, key, embed and domains",
+        "description": "Defaults before the first save. A configured business that is suspended still gets its settings, with `state: suspended`; only this call and /disable then work. `whatsapp.connected_number` is for users who may read the settings.",
+        "x-permission": "business_settings.access_settings",
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/TeamSettingsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE"]
+      },
+      "put": {
+        "operationId": "updateTeamSettings",
+        "tags": ["Team"],
+        "summary": "Save part of the settings",
+        "description": "The first save makes the widget key. Drafts may be incomplete while disabled. WHATSAPP_NOT_CONNECTED: the request turns `whatsapp.enabled` on while no number is connected; a preference that is already on stays on. Chatbot mode and default flow are saved with the existing routes below.",
+        "x-permission": "business_settings.access_settings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas.json#/$defs/TeamSettingsUpdate"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/TeamSettingsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid field, without `payload.code`: `messages.errors` has the path of each one. Nothing was saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WHATSAPP_NOT_CONNECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE", "WHATSAPP_NOT_CONNECTED"]
+      }
+    },
+    "/api/engage/v1/web-chat/enable": {
+      "post": {
+        "operationId": "enableWebChat",
+        "tags": ["Team"],
+        "summary": "Switch the channel on",
+        "x-permission": "business_settings.access_settings",
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/TeamSettingsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEB_CHAT_NOT_CONFIGURED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACTIVATION_REFUSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE", "WEB_CHAT_NOT_CONFIGURED", "ACTIVATION_REFUSED"]
+      }
+    },
+    "/api/engage/v1/web-chat/disable": {
+      "post": {
+        "operationId": "disableWebChat",
+        "tags": ["Team"],
+        "summary": "Switch the channel off",
+        "description": "Also works while suspended. The channel then stays off when the suspension ends.",
+        "x-permission": "business_settings.access_settings",
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/TeamSettingsResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEB_CHAT_NOT_CONFIGURED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_NOT_CONFIGURED"]
+      }
+    },
+    "/api/engage/v1/web-chat/domains/preview": {
+      "post": {
+        "operationId": "previewDomain",
+        "tags": ["Team"],
+        "summary": "Show the hostname before saving",
+        "x-permission": "business_settings.access_settings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas.json#/$defs/DomainRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/DomainPreviewResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DOMAIN_DUPLICATE, DOMAIN_LIMIT_REACHED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DOMAIN_INVALID, DOMAIN_NOT_HTTPS, DOMAIN_HAS_PORT, DOMAIN_IS_IP_ADDRESS, DOMAIN_IS_LOCALHOST, DOMAIN_IS_PUBLIC_SUFFIX",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "WEB_CHAT_UNAVAILABLE",
+          "DOMAIN_INVALID",
+          "DOMAIN_NOT_HTTPS",
+          "DOMAIN_HAS_PORT",
+          "DOMAIN_IS_IP_ADDRESS",
+          "DOMAIN_IS_LOCALHOST",
+          "DOMAIN_IS_PUBLIC_SUFFIX",
+          "DOMAIN_DUPLICATE",
+          "DOMAIN_LIMIT_REACHED"
+        ]
+      }
+    },
+    "/api/engage/v1/web-chat/domains": {
+      "post": {
+        "operationId": "addDomain",
+        "tags": ["Team"],
+        "summary": "Approve a domain",
+        "x-permission": "business_settings.access_settings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas.json#/$defs/DomainRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/TeamSettingsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEB_CHAT_NOT_CONFIGURED, DOMAIN_DUPLICATE, DOMAIN_LIMIT_REACHED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DOMAIN_INVALID, DOMAIN_NOT_HTTPS, DOMAIN_HAS_PORT, DOMAIN_IS_IP_ADDRESS, DOMAIN_IS_LOCALHOST, DOMAIN_IS_PUBLIC_SUFFIX",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "WEB_CHAT_UNAVAILABLE",
+          "WEB_CHAT_NOT_CONFIGURED",
+          "DOMAIN_INVALID",
+          "DOMAIN_NOT_HTTPS",
+          "DOMAIN_HAS_PORT",
+          "DOMAIN_IS_IP_ADDRESS",
+          "DOMAIN_IS_LOCALHOST",
+          "DOMAIN_IS_PUBLIC_SUFFIX",
+          "DOMAIN_DUPLICATE",
+          "DOMAIN_LIMIT_REACHED"
+        ]
+      }
+    },
+    "/api/engage/v1/web-chat/domains/{hostname}": {
+      "delete": {
+        "operationId": "removeDomain",
+        "tags": ["Team"],
+        "summary": "Remove a domain",
+        "description": "Ends the conversations of origins that no other domain covers. Approving the domain again does not bring them back.",
+        "x-permission": "business_settings.access_settings",
+        "parameters": [
+          {
+            "name": "hostname",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            }
+          },
+          {
+            "name": "confirm_disable",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Needed for the last domain: it also switches the channel off."
+          }
+        ],
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/TeamSettingsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DOMAIN_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LAST_DOMAIN_CONFIRMATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE", "DOMAIN_NOT_FOUND", "LAST_DOMAIN_CONFIRMATION_REQUIRED"]
+      }
+    },
+    "/api/engage/v1/web-chat/widget-key/rotate": {
+      "post": {
+        "operationId": "rotateWidgetKey",
+        "tags": ["Team"],
+        "summary": "Make a new widget key",
+        "description": "The old key stops at once. Conversations go on with the new key on the same origin.",
+        "x-permission": "business_settings.access_settings",
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/TeamSettingsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEB_CHAT_NOT_CONFIGURED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE", "WEB_CHAT_NOT_CONFIGURED"]
+      }
+    },
+    "/api/engage/v1/web-chat/whatsapp/confirm": {
+      "post": {
+        "operationId": "confirmWhatsappNumber",
+        "tags": ["Team"],
+        "summary": "Accept the newly connected WhatsApp number",
+        "x-permission": "business_settings.access_settings",
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/TeamSettingsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEB_CHAT_NOT_CONFIGURED, WHATSAPP_NOT_CONNECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE", "WEB_CHAT_NOT_CONFIGURED", "WHATSAPP_NOT_CONNECTED"]
+      }
+    },
+    "/api/engage/v1/web-chat/builder-capability": {
+      "get": {
+        "operationId": "getBuilderCapability",
+        "tags": ["Team"],
+        "summary": "Steps and limits of a channel",
+        "description": "The one definition for the step menu, copy checks and explanations. The API enforces it for old clients too.",
+        "x-permission": "business_settings.manage_chatflows",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+            }
+          }
+        ],
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/BuilderCapabilityResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE"]
+      }
+    },
+    "/api/engage/v1/web-chat/chatflows/{chatflowId}/issues": {
+      "get": {
+        "operationId": "getChatflowIssues",
+        "tags": ["Team"],
+        "summary": "Compatibility of a saved chatflow",
+        "description": "404 without code for an unknown chatflow, as on the other chatflow routes.",
+        "x-permission": "business_settings.manage_chatflows",
+        "parameters": [
+          {
+            "name": "chatflowId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "platform",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+            }
+          }
+        ],
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/ChatflowIssuesResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE"]
+      }
+    },
+    "/api/engage/v1/web-chat/leads/{leadId}": {
+      "get": {
+        "operationId": "getWebChatLead",
+        "tags": ["Team"],
+        "summary": "Given number, permitted matches and website activity",
+        "description": "Works while the channel is off, as history does. Matches are computed on each read. Any member who may see the Lead.",
+        "parameters": [
+          {
+            "name": "leadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/LeadDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LEAD_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["LEAD_NOT_FOUND"]
+      }
+    },
+    "/api/engage/v1/web-chat/leads/{leadId}/given-number": {
+      "put": {
+        "operationId": "setGivenNumber",
+        "tags": ["Team"],
+        "summary": "Set or replace the Given number",
+        "x-permission": "lead.update_leads",
+        "parameters": [
+          {
+            "name": "leadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas.json#/$defs/GivenNumberRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/LeadDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LEAD_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "GIVEN_NUMBER_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["LEAD_NOT_FOUND", "GIVEN_NUMBER_INVALID"]
+      },
+      "delete": {
+        "operationId": "clearGivenNumber",
+        "tags": ["Team"],
+        "summary": "Clear the Given number",
+        "x-permission": "lead.update_leads",
+        "parameters": [
+          {
+            "name": "leadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/LeadDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LEAD_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["LEAD_NOT_FOUND"]
+      }
+    },
+    "/api/engage/v1/web-chat/files/{fileId}": {
+      "get": {
+        "operationId": "getTeamFile",
+        "tags": ["Team"],
+        "summary": "A file, preview or byte range",
+        "description": "`file_id` or `preview_id` of a message row. Send the headers: a URL alone gives nothing. Access to the Lead is checked on each request. It also works while Web chat is off for the business; only a stop of the file delivery gives FILE_DELIVERY_SUSPENDED.",
+        "parameters": [
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./schemas.json#/$defs/PublicId"
+            }
+          }
+        ],
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole file.",
+            "headers": {
+              "Accept-Ranges": {
+                "schema": {
+                  "const": "bytes"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "private, no-store"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The range that `Range` asks for. A range that cannot be served is ignored: 200.",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FILE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "FILE_DELIVERY_SUSPENDED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["FILE_NOT_FOUND", "FILE_DELIVERY_SUSPENDED"]
+      }
+    },
+    "/api/v1/chatbots/setting": {
+      "get": {
+        "operationId": "getChatbotSetting",
+        "tags": ["Existing routes"],
+        "summary": "Chatbot mode",
+        "description": "Accepts WEBCHAT. 403: the business has no Web chat (NOT_RELEASED or NOT_IN_BETA), so show nothing. 404: it has Web chat, but the settings were never saved, as today for a channel without a chatbot: show mode OFF, and let the user change it only after the first save, which makes the chatbot with mode OFF. During a suspension or without an eligible plan it answers 200 or 404.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+            }
+          }
+        ],
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As today."
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE, with the reason NOT_RELEASED or NOT_IN_BETA.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "“No chatbot found.”, without `payload.code`: the business has Web chat, and its settings were never saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE"]
+      }
+    },
+    "/api/v1/chatbots/update-status": {
+      "put": {
+        "operationId": "setChatbotMode",
+        "tags": ["Existing routes"],
+        "summary": "Change the Chatbot mode",
+        "description": "ACTIVATION_REFUSED: CHATFLOW on an enabled channel without a compatible default flow, with the issue DEFAULT_CHATFLOW_MISSING or DEFAULT_CHATFLOW_INCOMPATIBLE. The mode stays as it was. Refused with 422 before the release, see the introduction. A disabled channel takes the mode, and /enable checks it. Without `platform`, Web chat keeps its mode.",
+        "x-permission": "business_settings.manage_chatflows",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas.json#/$defs/ChatbotModeRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "As today."
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEB_CHAT_NOT_CONFIGURED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACTIVATION_REFUSED, SUPERBOT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "WEB_CHAT_UNAVAILABLE",
+          "WEB_CHAT_NOT_CONFIGURED",
+          "ACTIVATION_REFUSED",
+          "SUPERBOT_UNAVAILABLE"
+        ]
+      }
+    },
+    "/api/v1/chatbots/{chatbotId}": {
+      "put": {
+        "operationId": "updateChatbotSettings",
+        "tags": ["Existing routes"],
+        "summary": "Reminders, reset keyword and session settings",
+        "description": "Works for the Web chat chatbot, with the body of today. Only for that chatbot the permission is checked. WEB_CHAT_UNAVAILABLE also during a suspension. A new Web chat chatbot has mode OFF and `auto_reminder.status` false. `meta.trigger_sequence_on_reset` has no effect on Web chat. An ID of another business changes nothing.",
+        "x-permission": "business_settings.manage_chatflows",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "As today."
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "As today."
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE"],
+        "parameters": [
+          {
+            "name": "chatbotId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/chatflow": {
+      "get": {
+        "operationId": "listChatflows",
+        "tags": ["Existing routes"],
+        "summary": "Chatflows of one channel",
+        "description": "Accepts WEBCHAT. During a suspension or without an eligible plan it still answers.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+            }
+          }
+        ],
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As today."
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE, with the reason NOT_RELEASED or NOT_IN_BETA.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE"]
+      }
+    },
+    "/api/v1/chatflow-templates": {
+      "get": {
+        "operationId": "listChatflowTemplates",
+        "tags": ["Existing routes"],
+        "summary": "Chatflow templates of one channel",
+        "description": "Accepts WEBCHAT; the list can be empty. The other parameters are as today.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["WHATSAPP", "INSTAGRAM", "MESSENGER", "WEBCHAT"]
+            }
+          }
+        ],
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As today."
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE, with the reason NOT_RELEASED or NOT_IN_BETA.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE"]
+      }
+    },
+    "/api/v1/chatflow/make-default/{chatflowId}": {
+      "put": {
+        "operationId": "makeDefaultChatflow",
+        "tags": ["Existing routes"],
+        "summary": "Change the default flow",
+        "x-permission": "business_settings.manage_chatflows",
+        "parameters": [
+          {
+            "name": "chatflowId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas.json#/$defs/PlatformRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As today."
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "CHATFLOW_INCOMPATIBLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE", "CHATFLOW_INCOMPATIBLE"]
+      }
+    },
+    "/api/v1/chatflow/{chatflowId}/duplicate": {
+      "post": {
+        "operationId": "duplicateChatflow",
+        "tags": ["Existing routes"],
+        "summary": "Copy to a channel",
+        "description": "New: `compatibility`. The copy keeps unsupported steps and cannot become the default until they are fixed. A phone step fills the Given number in the copy.",
+        "x-permission": "business_settings.manage_chatflows",
+        "parameters": [
+          {
+            "name": "chatflowId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas.json#/$defs/PlatformRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/DuplicateResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "WEB_CHAT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["WEB_CHAT_UNAVAILABLE"]
+      }
+    },
+    "/api/v1/chatflow/diagram/{chatflowId}": {
+      "put": {
+        "operationId": "saveChatflowDiagram",
+        "tags": ["Existing routes"],
+        "summary": "Save the steps",
+        "description": "Refused before any change when the flow is live on Web chat, or linked from a live one, and would stop working. Offer a copy.",
+        "x-permission": "business_settings.manage_chatflows",
+        "parameters": [
+          {
+            "name": "chatflowId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "userToken": [],
+            "businessId": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As today."
+          },
+          "417": {
+            "description": "CHATFLOW_INCOMPATIBLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamError"
+                    },
+                    {
+                      "$ref": "./schemas.json#/$defs/TeamFrameworkError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["CHATFLOW_INCOMPATIBLE"]
+      }
+    },
+    "/internal/agent/leads/{leadId}/files/{fileId}": {
+      "get": {
+        "operationId": "getAgentFile",
+        "tags": ["Agents"],
+        "summary": "An approved file of this Lead, for Superbot",
+        "description": "Service to service, with the token that agents already use for /internal/agent routes. Valid for each retry of a turn: nothing expires in the URL. Agents need this fetch path beside their CDN and bucket list. `fileId` is the `id` of the media, never its `preview_id`. It gives the same version as for browsers: a HEIC or HEIF upload comes as JPEG.",
+        "parameters": [
+          {
+            "name": "leadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./schemas.json#/$defs/PublicId"
+            }
+          },
+          {
+            "name": "business_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "agentsToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole file.",
+            "headers": {
+              "Accept-Ranges": {
+                "schema": {
+                  "const": "bytes"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "private, no-store"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The range that `Range` asks for. A range that cannot be served is ignored: 200.",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FILE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas.json#/$defs/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": ["FILE_NOT_FOUND"]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "widgetKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Widget-Key",
+        "description": "Public key from the embed. Grants no conversation access."
+      },
+      "visitorSecret": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Made by the widget at the first send: at least 32 random bytes, base64url. Never in a URL, cookie or log."
+      },
+      "userToken": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "businessId": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-businessId"
+      },
+      "agentsToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-internal-token"
+      }
+    }
+  }
+}

@@ -1,0 +1,155 @@
+{
+  "reply_to_missing": {
+    "situation": "The ID does not exist.",
+    "request": {
+      "client_message_id": "cmsg_92b2",
+      "reply_to": "msg_9bb2",
+      "type": "interactive",
+      "interactive": {
+        "type": "button_reply",
+        "button_reply": {
+          "id": "opt_72ad"
+        }
+      }
+    },
+    "response": {
+      "status": 409,
+      "success": false,
+      "message": "This option is no longer available. Please use the latest options.",
+      "payload": {
+        "code": "STALE_INTERACTION"
+      }
+    }
+  },
+  "reply_to_other_conversation": {
+    "situation": "The ID belongs to another conversation.",
+    "request": {
+      "client_message_id": "cmsg_92b2",
+      "reply_to": "msg_9bb2",
+      "type": "interactive",
+      "interactive": {
+        "type": "button_reply",
+        "button_reply": {
+          "id": "opt_72ad"
+        }
+      }
+    },
+    "response": {
+      "status": 409,
+      "success": false,
+      "message": "This option is no longer available. Please use the latest options.",
+      "payload": {
+        "code": "STALE_INTERACTION"
+      }
+    }
+  },
+  "reaction_missing": {
+    "situation": "The ID does not exist.",
+    "request": {
+      "client_message_id": "cmsg_92b6",
+      "type": "reaction",
+      "reaction": {
+        "message_id": "msg_8f31",
+        "emoji": "👍"
+      }
+    },
+    "response": {
+      "status": 422,
+      "success": false,
+      "message": "Check the message.",
+      "payload": {
+        "code": "VALIDATION_FAILED",
+        "errors": [
+          {
+            "field": "reaction.message_id",
+            "rule": "exists",
+            "message": "This message cannot take a reaction."
+          }
+        ]
+      }
+    }
+  },
+  "reaction_other_conversation": {
+    "situation": "The ID belongs to another conversation.",
+    "request": {
+      "client_message_id": "cmsg_92b6",
+      "type": "reaction",
+      "reaction": {
+        "message_id": "msg_8f31",
+        "emoji": "👍"
+      }
+    },
+    "response": {
+      "status": 422,
+      "success": false,
+      "message": "Check the message.",
+      "payload": {
+        "code": "VALIDATION_FAILED",
+        "errors": [
+          {
+            "field": "reaction.message_id",
+            "rule": "exists",
+            "message": "This message cannot take a reaction."
+          }
+        ]
+      }
+    }
+  },
+  "media_missing": {
+    "situation": "The ID does not exist.",
+    "request": {
+      "client_message_id": "cmsg_92ac",
+      "type": "image",
+      "image": {
+        "id": "media_351c",
+        "caption": "Front view"
+      }
+    },
+    "response": {
+      "status": 404,
+      "success": false,
+      "message": "This attachment is no longer available.",
+      "payload": {
+        "code": "FILE_NOT_FOUND"
+      }
+    }
+  },
+  "media_other_conversation": {
+    "situation": "The ID belongs to another conversation.",
+    "request": {
+      "client_message_id": "cmsg_92ac",
+      "type": "image",
+      "image": {
+        "id": "media_351c",
+        "caption": "Front view"
+      }
+    },
+    "response": {
+      "status": 404,
+      "success": false,
+      "message": "This attachment is no longer available.",
+      "payload": {
+        "code": "FILE_NOT_FOUND"
+      }
+    }
+  },
+  "media_not_ready": {
+    "situation": "The upload is not ready.",
+    "request": {
+      "client_message_id": "cmsg_92ac",
+      "type": "image",
+      "image": {
+        "id": "media_351c",
+        "caption": "Front view"
+      }
+    },
+    "response": {
+      "status": 404,
+      "success": false,
+      "message": "This attachment is no longer available.",
+      "payload": {
+        "code": "FILE_NOT_FOUND"
+      }
+    }
+  }
+}

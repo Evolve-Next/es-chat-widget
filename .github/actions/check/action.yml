@@ -1,5 +1,5 @@
 name: Install and check
-description: npm ci, then typecheck, lint, format check, production build (dist/ + lib/) and all tests.
+description: npm ci, then typecheck, lint, format check, production build (dist/, dist-webchat/, hosting/ and lib/) and all tests.
 runs:
   using: composite
   steps:

@@ -1,0 +1,294 @@
+{
+  "WEB_CHAT_UNAVAILABLE": {
+    "status": 403,
+    "success": false,
+    "message": "Web chat unavailable.",
+    "payload": {
+      "code": "WEB_CHAT_UNAVAILABLE",
+      "reason": "NOT_IN_BETA"
+    }
+  },
+  "WEB_CHAT_NOT_CONFIGURED": {
+    "status": 409,
+    "success": false,
+    "message": "Web chat not configured.",
+    "payload": {
+      "code": "WEB_CHAT_NOT_CONFIGURED"
+    }
+  },
+  "ACTIVATION_REFUSED": {
+    "status": 422,
+    "success": false,
+    "message": "Activation refused.",
+    "payload": {
+      "code": "ACTIVATION_REFUSED",
+      "issues": [
+        {
+          "code": "NO_APPROVED_DOMAIN",
+          "field": "domains"
+        },
+        {
+          "code": "DEFAULT_CHATFLOW_INCOMPATIBLE",
+          "field": "mode"
+        },
+        {
+          "code": "INVALID_SETTING",
+          "field": "appearance.name"
+        },
+        {
+          "code": "PLAN_NOT_ELIGIBLE",
+          "field": null
+        }
+      ]
+    }
+  },
+  "DOMAIN_INVALID": {
+    "status": 422,
+    "success": false,
+    "message": "Domain invalid.",
+    "payload": {
+      "code": "DOMAIN_INVALID"
+    }
+  },
+  "DOMAIN_NOT_HTTPS": {
+    "status": 422,
+    "success": false,
+    "message": "Domain not https.",
+    "payload": {
+      "code": "DOMAIN_NOT_HTTPS"
+    }
+  },
+  "DOMAIN_HAS_PORT": {
+    "status": 422,
+    "success": false,
+    "message": "Domain has port.",
+    "payload": {
+      "code": "DOMAIN_HAS_PORT"
+    }
+  },
+  "DOMAIN_IS_IP_ADDRESS": {
+    "status": 422,
+    "success": false,
+    "message": "Domain is ip address.",
+    "payload": {
+      "code": "DOMAIN_IS_IP_ADDRESS"
+    }
+  },
+  "DOMAIN_IS_LOCALHOST": {
+    "status": 422,
+    "success": false,
+    "message": "Domain is localhost.",
+    "payload": {
+      "code": "DOMAIN_IS_LOCALHOST"
+    }
+  },
+  "DOMAIN_IS_PUBLIC_SUFFIX": {
+    "status": 422,
+    "success": false,
+    "message": "Domain is public suffix.",
+    "payload": {
+      "code": "DOMAIN_IS_PUBLIC_SUFFIX"
+    }
+  },
+  "DOMAIN_DUPLICATE": {
+    "status": 409,
+    "success": false,
+    "message": "This domain is already approved.",
+    "payload": {
+      "code": "DOMAIN_DUPLICATE"
+    }
+  },
+  "DOMAIN_LIMIT_REACHED": {
+    "status": 409,
+    "success": false,
+    "message": "Domain limit reached.",
+    "payload": {
+      "code": "DOMAIN_LIMIT_REACHED"
+    }
+  },
+  "DOMAIN_NOT_FOUND": {
+    "status": 404,
+    "success": false,
+    "message": "Domain not found.",
+    "payload": {
+      "code": "DOMAIN_NOT_FOUND"
+    }
+  },
+  "LAST_DOMAIN_CONFIRMATION_REQUIRED": {
+    "status": 409,
+    "success": false,
+    "message": "Removing the last domain turns Web chat off.",
+    "payload": {
+      "code": "LAST_DOMAIN_CONFIRMATION_REQUIRED"
+    }
+  },
+  "WHATSAPP_NOT_CONNECTED": {
+    "status": 409,
+    "success": false,
+    "message": "Whatsapp not connected.",
+    "payload": {
+      "code": "WHATSAPP_NOT_CONNECTED"
+    }
+  },
+  "CHATFLOW_INCOMPATIBLE": {
+    "status": 417,
+    "success": false,
+    "message": "The chatflow has steps that Web chat does not support.",
+    "payload": {
+      "code": "CHATFLOW_INCOMPATIBLE",
+      "issues": [
+        {
+          "step_id": "stp_1",
+          "step_type": 106,
+          "code": "STEP_NOT_SUPPORTED",
+          "field": null,
+          "blocking": true,
+          "replacements": [110]
+        },
+        {
+          "step_id": "stp_2",
+          "step_type": 110,
+          "code": "TITLE_TOO_LONG",
+          "field": "action.buttons.0.title",
+          "blocking": true
+        },
+        {
+          "step_id": "stp_3",
+          "step_type": 300,
+          "code": "TARGET_CHATFLOW_OTHER_CHANNEL",
+          "field": "chatflow_id",
+          "blocking": true
+        },
+        {
+          "step_id": "stp_4",
+          "step_type": 105,
+          "code": "VERIFIED_PHONE_ASSUMED",
+          "field": "api_url",
+          "blocking": false
+        }
+      ]
+    }
+  },
+  "SUPERBOT_UNAVAILABLE": {
+    "status": 422,
+    "success": false,
+    "message": "Superbot unavailable.",
+    "payload": {
+      "code": "SUPERBOT_UNAVAILABLE",
+      "reason": "AGENTS_UNSUPPORTED"
+    }
+  },
+  "LEAD_NOT_FOUND": {
+    "status": 404,
+    "success": false,
+    "message": "Lead not found.",
+    "payload": {
+      "code": "LEAD_NOT_FOUND"
+    }
+  },
+  "GIVEN_NUMBER_INVALID": {
+    "status": 422,
+    "success": false,
+    "message": "Given number invalid.",
+    "payload": {
+      "code": "GIVEN_NUMBER_INVALID"
+    }
+  },
+  "CONTACT_NUMBER_NOT_ALLOWED": {
+    "status": 422,
+    "success": false,
+    "message": "A Web chat contact cannot have a contact number, because nobody proved that the number is theirs.",
+    "payload": {
+      "code": "CONTACT_NUMBER_NOT_ALLOWED"
+    }
+  },
+  "WEB_CHAT_OUTREACH_NOT_ALLOWED": {
+    "status": 422,
+    "success": false,
+    "message": "Web chat outreach not allowed.",
+    "payload": {
+      "code": "WEB_CHAT_OUTREACH_NOT_ALLOWED"
+    }
+  },
+  "FILE_NOT_FOUND": {
+    "status": 404,
+    "success": false,
+    "message": "File not found.",
+    "payload": {
+      "code": "FILE_NOT_FOUND"
+    }
+  },
+  "FILE_DELIVERY_SUSPENDED": {
+    "status": 503,
+    "success": false,
+    "message": "File delivery suspended.",
+    "payload": {
+      "code": "FILE_DELIVERY_SUSPENDED"
+    }
+  },
+  "CHATFLOW_INCOMPATIBLE_linked_to_live_flow": {
+    "status": 417,
+    "success": false,
+    "message": "The chatflow has steps that Web chat does not support.",
+    "payload": {
+      "code": "CHATFLOW_INCOMPATIBLE",
+      "issues": [
+        {
+          "step_id": "stp_7",
+          "step_type": 106,
+          "code": "LINKED_CHATFLOW_INCOMPATIBLE",
+          "field": null,
+          "blocking": true,
+          "chatflow_id": 502,
+          "parent_chatflow_id": 501
+        }
+      ]
+    }
+  },
+  "ACTIVATION_REFUSED_chatflow_mode_without_default": {
+    "status": 422,
+    "success": false,
+    "message": "Web chat has no default chatflow.",
+    "payload": {
+      "code": "ACTIVATION_REFUSED",
+      "issues": [
+        {
+          "code": "DEFAULT_CHATFLOW_MISSING",
+          "field": "mode"
+        }
+      ]
+    }
+  },
+  "SUPERBOT_UNAVAILABLE_suspended_globally": {
+    "status": 422,
+    "success": false,
+    "message": "Superbot unavailable.",
+    "payload": {
+      "code": "SUPERBOT_UNAVAILABLE",
+      "reason": "SUSPENDED_GLOBALLY"
+    }
+  },
+  "SUPERBOT_UNAVAILABLE_suspended_for_business": {
+    "status": 422,
+    "success": false,
+    "message": "Superbot unavailable.",
+    "payload": {
+      "code": "SUPERBOT_UNAVAILABLE",
+      "reason": "SUSPENDED_FOR_BUSINESS"
+    }
+  },
+  "ACTIVATION_REFUSED_bot_check_not_set_up": {
+    "status": 422,
+    "success": false,
+    "message": "Activation refused.",
+    "payload": {
+      "code": "ACTIVATION_REFUSED",
+      "issues": [
+        {
+          "code": "BOT_CHECK_UNAVAILABLE",
+          "field": null
+        }
+      ]
+    }
+  }
+}

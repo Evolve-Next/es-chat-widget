@@ -1,6 +1,12 @@
 dist
 dist-*
+hosting
+hosting-*
+test-results
+playwright-report
 storybook-static
 package-lock.json
 reference
 lib
+contract/webchat/v1
+tests/browser/vendor

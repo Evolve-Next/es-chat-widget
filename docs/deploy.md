@@ -3,15 +3,20 @@
 Releases are driven by pushing to branches. Work lands on `master` through PRs; promote a commit by pushing it to a
 release branch.
 
-| Push to      | Workflow                | What happens                                                                                                     |
-| ------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| any PR       | `ci.yml`                | check + Storybook build; a Firebase preview channel (7 days) with the PR's production build, URL in a PR comment |
-| `master`     | `storybook.yml`         | check + Storybook published to GitHub Pages                                                                      |
-| `staging`    | `deploy-staging.yml`    | check + **staging** build (`stg-api.e-so.in`) to Firebase channel `staging` (refreshed on every push)            |
-| `production` | `deploy-production.yml` | check + **live CDN** deploy (`cdn.easysocial.in`, `cdn.msgmaker.in`), check both serve it, tag `v<version>`      |
-| `npm`        | `publish-npm.yml`       | check + `npm publish` of `easysocial-chat-widget@<version>` if that version isn't on npm yet                     |
+| Push to      | Workflow                | What happens                                                                                                                              |
+| ------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| any PR       | `ci.yml`                | check + Storybook build + Web chat browser tests; a Firebase preview channel (7 days) with the PR's production build, URL in a PR comment |
+| `master`     | `storybook.yml`         | check + Storybook published to GitHub Pages                                                                                               |
+| `staging`    | `deploy-staging.yml`    | check + **staging** build (`stg-api.e-so.in`) to Firebase channel `staging` (refreshed on every push)                                     |
+| `production` | `deploy-production.yml` | check + **live CDN** deploy (`cdn.easysocial.in`, `cdn.msgmaker.in`), check both serve it, tag `v<version>`                               |
+| `npm`        | `publish-npm.yml`       | check + `npm publish` of `easysocial-chat-widget@<version>` if that version isn't on npm yet                                              |
 
 Every workflow runs the full `npm run check` first, so a red check never deploys.
+
+What gets deployed is `hosting/`, which `npm run build` puts together from the two products: the WhatsApp widget's four
+files at the root, byte for byte as in `dist/`, and Web chat under `/webchat/v1/`. One deploy updates both. Every file is
+cached for an hour, so for that long a page can run the previous Web chat loader with the new `app.js`, or the other way
+round. `tests/dist/webchat.test.ts` checks the folder.
 
 The CDN root (`/` and `/index.html`) 301-redirects to `/es.chat.min.js` (`firebase.json`).
 
@@ -44,7 +49,7 @@ release history.
 key.json`, delete the file, and remove `FIREBASE_TOKEN`. PR preview channels (`ci.yml`) only run with this secret.
 
    Without either secret, deploy steps are skipped with a warning; deploy by hand with `npm run deploy` (live) or
-   `node scripts/build.mjs --mode staging --out-dir dist && firebase hosting:channel:deploy staging --expires 30d`.
+   `npm run build:staging && rm -rf hosting && mv hosting-staging hosting && firebase hosting:channel:deploy staging --expires 30d`.
 
 2. **npm** — automated: the repository secret `NPM_TOKEN` (an npm token of `ankit5hukla` that can publish
    `easysocial-chat-widget`) and the variable `NPM_PUBLISH_ENABLED=true`. Pushing to `npm` checks the token, then
@@ -57,4 +62,5 @@ key.json`, delete the file, and remove `FIREBASE_TOKEN`. PR preview channels (`c
    to the `production` environment for a second pair of eyes.
 
 The Firebase preview channels serve the widget files at their channel URL, so test a build with
-`<script src="https://<channel-url>/es.chat.min.js?t=TOKEN"></script>` on any page.
+`<script src="https://<channel-url>/es.chat.min.js?t=TOKEN"></script>` on any page. Web chat is at
+`https://<channel-url>/webchat/v1/chat.js`; it only shows on a domain that the business has approved.

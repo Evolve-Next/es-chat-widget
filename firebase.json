@@ -1,7 +1,7 @@
 {
   "hosting": {
     "site": "easysocial-chat",
-    "public": "dist",
+    "public": "hosting",
     "ignore": ["firebase.json", "**/.*"],
     "headers": [
       {

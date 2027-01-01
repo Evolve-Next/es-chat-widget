@@ -1,0 +1,208 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`messages of every kind > pass through, and what is unknown keeps its place 1`] = `
+[
+  {
+    "text": "How can we help you?",
+    "type": "text",
+  },
+  {
+    "body": "Choose a plan",
+    "footer": null,
+    "header": null,
+    "question": {
+      "kind": "button",
+      "options": [
+        {
+          "id": "opt_72ad",
+          "title": "Pro",
+        },
+        {
+          "id": "opt_89ca",
+          "title": "Basic",
+        },
+      ],
+    },
+    "selectedOptionId": null,
+    "state": "open",
+    "type": "prompt",
+  },
+  {
+    "body": "Which department?",
+    "footer": null,
+    "header": null,
+    "question": {
+      "button": "Choose",
+      "kind": "list",
+      "sections": [
+        {
+          "options": [
+            {
+              "description": "Plans and pricing",
+              "id": "opt_ae21",
+              "title": "Sales",
+            },
+            {
+              "id": "opt_ace2",
+              "title": "Support",
+            },
+          ],
+          "title": "Departments",
+        },
+      ],
+    },
+    "selectedOptionId": null,
+    "state": "open",
+    "type": "prompt",
+  },
+  {
+    "body": "Explore plans",
+    "footer": null,
+    "header": null,
+    "label": "View plans",
+    "type": "link",
+    "url": "https://example.com/plans",
+  },
+  {
+    "body": "Choose a date",
+    "footer": null,
+    "header": null,
+    "question": {
+      "dates": [
+        {
+          "date": "2027-01-07",
+          "id": "opt_a54e",
+          "title": "Thursday - 07/01/2027",
+        },
+      ],
+      "kind": "date_picker",
+      "timeZone": "Asia/Kolkata",
+    },
+    "selectedOptionId": null,
+    "state": "open",
+    "type": "prompt",
+  },
+  {
+    "body": "How was your experience?",
+    "footer": null,
+    "header": null,
+    "question": {
+      "kind": "csat",
+      "options": [
+        {
+          "id": "opt_879a",
+          "title": "Poor",
+        },
+        {
+          "id": "opt_114a",
+          "title": "Good",
+        },
+        {
+          "id": "opt_634f",
+          "title": "Excellent",
+        },
+      ],
+    },
+    "selectedOptionId": null,
+    "state": "open",
+    "type": "prompt",
+  },
+  {
+    "media": {
+      "available": true,
+      "caption": "Front view",
+      "durationSeconds": null,
+      "filename": "front.jpg",
+      "height": 960,
+      "id": "media_351c",
+      "mimeType": "image/jpeg",
+      "previewId": "media_351p",
+      "size": 184320,
+      "voice": false,
+      "width": 1280,
+    },
+    "type": "image",
+  },
+  {
+    "media": {
+      "available": true,
+      "caption": "Demo",
+      "durationSeconds": 32.5,
+      "filename": null,
+      "height": 720,
+      "id": "media_7cf1",
+      "mimeType": "video/mp4",
+      "previewId": "media_7cfp",
+      "size": 5242880,
+      "voice": false,
+      "width": 1280,
+    },
+    "type": "video",
+  },
+  {
+    "media": {
+      "available": true,
+      "caption": null,
+      "durationSeconds": 61,
+      "filename": null,
+      "height": null,
+      "id": "media_431b",
+      "mimeType": "audio/mpeg",
+      "previewId": null,
+      "size": 921600,
+      "voice": false,
+      "width": null,
+    },
+    "type": "audio",
+  },
+  {
+    "media": {
+      "available": true,
+      "caption": "Project brief",
+      "durationSeconds": null,
+      "filename": "brief.pdf",
+      "height": null,
+      "id": "media_944f",
+      "mimeType": "application/pdf",
+      "previewId": null,
+      "size": 245760,
+      "voice": false,
+      "width": null,
+    },
+    "type": "document",
+  },
+  {
+    "media": {
+      "available": false,
+      "caption": null,
+      "durationSeconds": null,
+      "filename": null,
+      "height": null,
+      "id": "media_0dd1",
+      "mimeType": null,
+      "previewId": null,
+      "size": null,
+      "voice": false,
+      "width": null,
+    },
+    "type": "image",
+  },
+  {
+    "address": "New Delhi",
+    "latitude": 28.6129,
+    "longitude": 77.2295,
+    "name": "India Gate",
+    "type": "location",
+  },
+  {
+    "text": "<script>alert(1)</script> *bold* _italic_ ~old~ \`code\`",
+    "type": "text",
+  },
+  {
+    "type": "unknown",
+  },
+  {
+    "type": "unknown",
+  },
+]
+`;

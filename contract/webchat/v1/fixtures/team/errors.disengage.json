@@ -1,0 +1,10 @@
+{
+  "web_chat_not_released": {
+    "status": 422,
+    "success": false,
+    "message": "VALIDATION_FAILURE",
+    "messages": {
+      "platform": ["enum validation failed"]
+    }
+  }
+}

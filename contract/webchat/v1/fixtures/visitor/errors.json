@@ -1,0 +1,198 @@
+{
+  "INVALID_REQUEST": {
+    "status": 400,
+    "success": false,
+    "message": "Invalid request.",
+    "payload": {
+      "code": "INVALID_REQUEST"
+    }
+  },
+  "INVALID_CREDENTIAL": {
+    "status": 401,
+    "success": false,
+    "message": "Invalid credential.",
+    "payload": {
+      "code": "INVALID_CREDENTIAL"
+    }
+  },
+  "ORIGIN_NOT_ALLOWED": {
+    "status": 403,
+    "success": false,
+    "message": "This website is not allowed.",
+    "payload": {
+      "code": "ORIGIN_NOT_ALLOWED"
+    }
+  },
+  "CHANNEL_DISABLED": {
+    "status": 403,
+    "success": false,
+    "message": "Web chat is not available.",
+    "payload": {
+      "code": "CHANNEL_DISABLED"
+    }
+  },
+  "VERIFICATION_REQUIRED": {
+    "status": 403,
+    "success": false,
+    "message": "Verification required.",
+    "payload": {
+      "code": "VERIFICATION_REQUIRED",
+      "provider": "turnstile",
+      "site_key": "<public-site-key>"
+    }
+  },
+  "VERIFICATION_FAILED": {
+    "status": 403,
+    "success": false,
+    "message": "We couldn't verify your request. Please try again.",
+    "payload": {
+      "code": "VERIFICATION_FAILED"
+    }
+  },
+  "UPLOADS_DISABLED": {
+    "status": 403,
+    "success": false,
+    "message": "File sharing is off.",
+    "payload": {
+      "code": "UPLOADS_DISABLED"
+    }
+  },
+  "FILE_NOT_FOUND": {
+    "status": 404,
+    "success": false,
+    "message": "This attachment is no longer available.",
+    "payload": {
+      "code": "FILE_NOT_FOUND"
+    }
+  },
+  "MESSAGE_ID_CONFLICT": {
+    "status": 409,
+    "success": false,
+    "message": "This message ID was used for other content.",
+    "payload": {
+      "code": "MESSAGE_ID_CONFLICT"
+    }
+  },
+  "STALE_INTERACTION": {
+    "status": 409,
+    "success": false,
+    "message": "This option is no longer available. Please use the latest options.",
+    "payload": {
+      "code": "STALE_INTERACTION"
+    }
+  },
+  "CONVERSATION_EXPIRED": {
+    "status": 410,
+    "success": false,
+    "message": "This conversation has expired.",
+    "payload": {
+      "code": "CONVERSATION_EXPIRED"
+    }
+  },
+  "CONVERSATION_REVOKED": {
+    "status": 410,
+    "success": false,
+    "message": "This conversation has ended.",
+    "payload": {
+      "code": "CONVERSATION_REVOKED"
+    }
+  },
+  "CURSOR_EXPIRED": {
+    "status": 410,
+    "success": false,
+    "message": "Reload the conversation.",
+    "payload": {
+      "code": "CURSOR_EXPIRED"
+    }
+  },
+  "FILE_TOO_LARGE": {
+    "status": 413,
+    "success": false,
+    "message": "The file is larger than 16 MB.",
+    "payload": {
+      "code": "FILE_TOO_LARGE"
+    }
+  },
+  "UNSUPPORTED_FILE_TYPE": {
+    "status": 415,
+    "success": false,
+    "message": "This file type is not supported.",
+    "payload": {
+      "code": "UNSUPPORTED_FILE_TYPE"
+    }
+  },
+  "VALIDATION_FAILED": {
+    "status": 422,
+    "success": false,
+    "message": "Check the message.",
+    "payload": {
+      "code": "VALIDATION_FAILED",
+      "errors": [
+        {
+          "field": "text.body",
+          "rule": "maxLength",
+          "message": "At most 4096 characters."
+        }
+      ]
+    }
+  },
+  "WIDGET_UPDATE_REQUIRED": {
+    "status": 426,
+    "success": false,
+    "message": "Please refresh the page.",
+    "payload": {
+      "code": "WIDGET_UPDATE_REQUIRED"
+    }
+  },
+  "MESSAGE_RATE_LIMITED": {
+    "status": 429,
+    "success": false,
+    "message": "Please wait before sending another message.",
+    "payload": {
+      "code": "MESSAGE_RATE_LIMITED",
+      "retry_after": 12
+    }
+  },
+  "UPLOAD_RATE_LIMITED": {
+    "status": 429,
+    "success": false,
+    "message": "Please wait before sending another file.",
+    "payload": {
+      "code": "UPLOAD_RATE_LIMITED",
+      "retry_after": 30
+    }
+  },
+  "CHAT_UNAVAILABLE": {
+    "status": 503,
+    "success": false,
+    "message": "We're currently unavailable. Please try again later.",
+    "payload": {
+      "code": "CHAT_UNAVAILABLE"
+    }
+  },
+  "UPLOAD_UNAVAILABLE": {
+    "status": 503,
+    "success": false,
+    "message": "File sharing is temporarily unavailable. You can still send text messages.",
+    "payload": {
+      "code": "UPLOAD_UNAVAILABLE"
+    }
+  },
+  "SERVICE_UNAVAILABLE": {
+    "status": 503,
+    "success": false,
+    "message": "Temporarily unavailable.",
+    "payload": {
+      "code": "SERVICE_UNAVAILABLE"
+    }
+  },
+  "SERVICE_UNAVAILABLE_with_retry_after": {
+    "status": 503,
+    "success": false,
+    "message": "Temporarily unavailable.",
+    "payload": {
+      "code": "SERVICE_UNAVAILABLE",
+      "retry_after": 5
+    }
+  }
+}

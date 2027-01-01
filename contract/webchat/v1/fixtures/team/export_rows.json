@@ -1,0 +1,50 @@
+{
+  "web_chat": {
+    "Channel": "Web chat",
+    "Visitor code": "A7K2",
+    "Contact number": null,
+    "Given number": "+447700900123",
+    "Given number status": "Unverified",
+    "First page": "https://example.com/pricing",
+    "Last message page": "https://example.com/products/chair",
+    "Referring site": "https://google.com",
+    "UTM source": "google",
+    "UTM medium": "cpc",
+    "UTM campaign": "summer_sale",
+    "Device": "mobile",
+    "Language": "en-IN",
+    "Time zone": "Asia/Kolkata"
+  },
+  "masked_user": {
+    "Channel": "Web chat",
+    "Visitor code": "A7K2",
+    "Contact number": null,
+    "Given number": "44*******123",
+    "Given number status": "Unverified",
+    "First page": "https://example.com/pricing",
+    "Last message page": "https://example.com/products/chair",
+    "Referring site": "https://google.com",
+    "UTM source": "google",
+    "UTM medium": "cpc",
+    "UTM campaign": "summer_sale",
+    "Device": "mobile",
+    "Language": "en-IN",
+    "Time zone": "Asia/Kolkata"
+  },
+  "whatsapp": {
+    "Channel": "WhatsApp",
+    "Visitor code": null,
+    "Contact number": "919876543210",
+    "Given number": null,
+    "Given number status": null,
+    "First page": null,
+    "Last message page": null,
+    "Referring site": null,
+    "UTM source": null,
+    "UTM medium": null,
+    "UTM campaign": null,
+    "Device": null,
+    "Language": null,
+    "Time zone": null
+  }
+}
