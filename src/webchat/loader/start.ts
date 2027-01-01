@@ -57,6 +57,12 @@ const whenBodyReady = (doc: Document) =>
     ? Promise.resolve()
     : new Promise<void>((resolve) => doc.addEventListener("readystatechange", () => resolve(), { once: true }));
 
+/** Firefox and Safari count a module that is asked for earlier as a part of the page, and its `load` waits for it. */
+const whenPageLoaded = () =>
+  document.readyState === "complete"
+    ? Promise.resolve()
+    : new Promise<unknown>((resolve) => window.addEventListener("load", resolve, { once: true }));
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The button of a WhatsApp widget that the page shows, apart from our own rule. */
 const findWhatsappButton = () =>
@@ -307,10 +313,12 @@ export const startWebChat = async ({
   if (wasFocused) launcher.focus();
   // Unread messages show before the chat is opened. If this fails, opening the chat tries again
   if (isReturning(apiBase)) {
-    load().then(
-      () => (hasFailed = false),
-      () => isWaiting || handBack(),
-    );
+    whenPageLoaded()
+      .then(load)
+      .then(
+        () => (hasFailed = false),
+        () => isWaiting || handBack(),
+      );
   }
   return host.element;
 };

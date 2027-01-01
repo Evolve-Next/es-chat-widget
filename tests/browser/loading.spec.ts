@@ -5,6 +5,7 @@ import errors from "../../contract/webchat/v1/fixtures/visitor/errors.json" with
 import oldApi from "../../contract/webchat/v1/fixtures/visitor/old_api.json" with { type: "json" };
 import { contrast } from "../../src/webchat/colour.ts";
 import { answerSettings, wireFixtures } from "../../src/webchat/contract/fixtures.ts";
+import { storagePrefix } from "../../src/webchat/conversation/store.ts";
 import { API, CDN, chat, earlyEmbed, embedCode, html, openDocument, SITE, startChat, visit } from "./harness.ts";
 
 const SETTINGS = `${API}/api/v1/webchat/settings`;
@@ -521,4 +522,47 @@ test.describe("loader button", () => {
     release();
     await expect(chat(page).dialog).toBeVisible();
   });
+});
+
+test("a Visitor who came back: app.js does not hold up the page", async ({ page }) => {
+  await page.addInitScript((name) => localStorage.setItem(name, "{}"), `${storagePrefix(API)}id:wc_test`);
+  let asked = 0;
+  let showPicture = () => {};
+  const picture = new Promise<void>((resolve) => (showPicture = resolve));
+  const goto = page.goto.bind(page);
+  // The page goes on loading until its picture is there, and by then Web chat has long started
+  page.goto = async (url) => {
+    await page.route("**/slow.png", async (route) => {
+      await picture;
+      await route.abort();
+    });
+    return goto(url, { waitUntil: "domcontentloaded" });
+  };
+  await visit(page, {
+    app: () => {
+      asked++;
+      return new Promise(() => {});
+    },
+    html: { body: '<main><img src="/slow.png" alt=""></main>' },
+  });
+  const { launcher } = chat(page);
+  await expect(launcher).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(asked).toBe(0);
+  showPicture();
+  await page.waitForLoadState("load", { timeout: 5000 });
+  await expect.poll(() => asked).toBe(1);
+});
+
+test("a tap while the page still loads: the chat does not wait for the page", async ({ page }) => {
+  const goto = page.goto.bind(page);
+  page.goto = async (url) => {
+    await page.route("**/slow.png", () => {});
+    return goto(url, { waitUntil: "domcontentloaded" });
+  };
+  await page.addInitScript((name) => localStorage.setItem(name, "{}"), `${storagePrefix(API)}id:wc_test`);
+  await visit(page, { html: { body: '<main><img src="/slow.png" alt=""></main>' } });
+  await chat(page).launcher.click();
+  await expect(chat(page).dialog).toBeVisible();
+  expect(await page.evaluate(() => document.readyState)).toBe("interactive");
 });
