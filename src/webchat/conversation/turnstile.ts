@@ -27,23 +27,30 @@ declare global {
   }
 }
 
-/** A website may use Turnstile itself. Then its copy is there already, and a second one would only log warnings. */
-const loadScript = (document: Document): Promise<Turnstile> =>
+/**
+ * Loads a copy for us alone. Cloudflare's script draws nothing on a page that has a `window.turnstile` already, so ours
+ * leaves `window` in the task in which it came, before a script of the website can see it. One of the website that comes
+ * first stays, and serves us too.
+ */
+const loadScript = (document: Document, view: Window): Promise<Turnstile> =>
   new Promise((resolve, reject) => {
-    const ready = () => {
-      const { turnstile } = document.defaultView ?? {};
-      if (turnstile) resolve(turnstile);
-      else reject(new Error("Turnstile did not start"));
-    };
-    if (document.defaultView?.turnstile) return ready();
     const script = document.createElement("script");
+    let isTheirs = false;
+    // Each script's `load` comes right behind it
+    const note = ({ target }: Event) => {
+      if (target !== script && view.turnstile) isTheirs = true;
+    };
     script.src = SCRIPT_URL;
     script.async = true;
-    script.addEventListener("load", ready);
-    script.addEventListener("error", () => {
+    script.onload = script.onerror = () => {
+      const { turnstile } = view;
+      if (!isTheirs) delete view.turnstile;
+      document.removeEventListener("load", note, true);
       script.remove();
-      reject(new Error("Turnstile could not be loaded"));
-    });
+      if (turnstile) resolve(turnstile);
+      else reject(new Error("Turnstile could not be loaded"));
+    };
+    document.addEventListener("load", note, true);
     document.head.append(script);
   });
 
@@ -51,9 +58,10 @@ const loadScript = (document: Document): Promise<Turnstile> =>
  * Cloudflare Turnstile in invisible mode, which is a property of the site key. Nothing of it is on the page before the
  * API asks for a check, and its element is gone right after.
  */
-export const turnstileChallenge =
-  (document: Document): Challenge =>
-  async (siteKey) => {
+export const turnstileChallenge = (document: Document): Challenge => {
+  const view = document.defaultView!;
+  let loading: Promise<Turnstile> | undefined;
+  return async (siteKey) => {
     const container = document.createElement("div");
     let isOver = false;
     let remove = () => {};
@@ -85,7 +93,11 @@ export const turnstileChallenge =
             if (id) turnstile.remove(id);
           };
         };
-        loadScript(document).then(render).catch(reject);
+        loading ??= (view.turnstile ? Promise.resolve(view.turnstile) : loadScript(document, view)).catch((error) => {
+          loading = undefined;
+          throw error;
+        });
+        loading.then(render).catch(reject);
       });
     } finally {
       isOver = true;
@@ -94,3 +106,4 @@ export const turnstileChallenge =
       container.remove();
     }
   };
+};

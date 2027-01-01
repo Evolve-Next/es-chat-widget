@@ -566,3 +566,49 @@ test("a tap while the page still loads: the chat does not wait for the page", as
   await expect(chat(page).dialog).toBeVisible();
   expect(await page.evaluate(() => document.readyState)).toBe("interactive");
 });
+
+test("opens, and chats, in a browser without Array.prototype.at", async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (Array.prototype as { at?: unknown }).at;
+    delete (String.prototype as { at?: unknown }).at;
+  });
+  const { errors, network } = await visit(page);
+  const { sent } = await startChat(page, network);
+  await expect(sent).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test("the chat breaks while it opens: no broken panel stays, and the next click tries again", async ({ page }) => {
+  const { errors } = await visit(page, {
+    app: (route) =>
+      route.fulfill({
+        headers: { "access-control-allow-origin": "*" },
+        contentType: "text/javascript",
+        body: `export const mountV1 = (frame) => {
+          const panel = document.createElement("div");
+          panel.setAttribute("role", "dialog");
+          panel.textContent = "Half a chat";
+          panel.hidden = true;
+          panel.style.cssText = "position:fixed;right:20px;bottom:20px;width:200px;height:200px";
+          frame.container.append(panel);
+          let calls = 0;
+          return {
+            open() {
+              panel.hidden = false;
+              if (!calls++) throw new Error("broken");
+            },
+            hide: () => (panel.hidden = true),
+            handleKey() {},
+          };
+        };`,
+      }),
+  });
+  const { launcher, dialog, notice } = chat(page);
+  await launcher.click();
+  await expect(notice).toHaveText("The chat could not be opened. Please try again.");
+  await expect(dialog).toBeHidden();
+  await expect(launcher).toHaveAttribute("aria-expanded", "false");
+  await launcher.click();
+  await expect(dialog).toBeVisible();
+  expect(errors).toEqual([]);
+});

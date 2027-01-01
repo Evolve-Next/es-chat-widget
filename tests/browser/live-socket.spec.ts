@@ -53,6 +53,8 @@ const startLiveRig = async () => {
   const transports: string[] = [];
   const received: [string, unknown][] = [];
   const openSocketRequests = new Set<IncomingMessage>();
+  /** What every request to the API says about the page. */
+  const referrers = new Set<string | undefined>();
   let lastSocket: Socket | null = null;
   let refuseCode: string | null = null;
   let slowHandshakeMs = 0;
@@ -74,6 +76,7 @@ const startLiveRig = async () => {
 
   apiServer.on("request", (req, res) => {
     const url = req.url ?? "/";
+    if (!req.headers.upgrade) referrers.add(req.headers.referer);
     if (url.startsWith("/socket.io")) {
       openSocketRequests.add(req);
       res.on("close", () => openSocketRequests.delete(req));
@@ -157,7 +160,7 @@ const startLiveRig = async () => {
     }
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(
-      `<!doctype html><title>Cross-origin shop</title><main><h1>Lamp shop</h1></main><script src="/webchat/v1/chat.js" data-widget-key="${WIDGET_KEY}" data-api="${apiOrigin}" async></script>`,
+      `<!doctype html><meta name="referrer" content="unsafe-url"><title>Cross-origin shop</title><main><h1>Lamp shop</h1></main><script src="/webchat/v1/chat.js" data-widget-key="${WIDGET_KEY}" data-api="${apiOrigin}" async></script>`,
     );
   });
   const pagePort = await listen(pageServer);
@@ -199,6 +202,7 @@ const startLiveRig = async () => {
     transports,
     received,
     openSocketRequests,
+    referrers,
     get lastSocket() {
       return lastSocket;
     },
@@ -305,6 +309,20 @@ test("built app.js over real cross-origin WebSocket: auth, emoji + 100 KB both w
     rig.lastSocket!.emit(revoked.event, revoked);
     rig.namespace.disconnectSockets();
     await expect(parts.host.locator(".ended")).toContainText("Your previous chat has ended.", { timeout: 10_000 });
+  } finally {
+    await rig.stop();
+  }
+});
+
+test("the same referrer policy for every request", async ({ page }) => {
+  const rig = await startLiveRig();
+  try {
+    await blockWebSockets(page, 999);
+    const parts = await openAndStart(page, `${rig.pageOrigin}/orders/1?name=a`);
+    await expect.poll(() => rig.transports).toEqual(["polling"]);
+    await parts.field.fill("Typing goes over the socket");
+    await expect.poll(() => rig.received.some(([name]) => name === "typing.changed")).toBe(true);
+    expect([...rig.referrers]).toEqual([`${rig.pageOrigin}/`]);
   } finally {
     await rig.stop();
   }

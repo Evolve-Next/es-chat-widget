@@ -5,9 +5,9 @@ import oldApi from "../../../contract/webchat/v1/fixtures/visitor/old_api.json";
 import examples from "../../../contract/webchat/v1/fixtures/visitor/settings.json";
 import limits from "../../../contract/webchat/v1/limits.json";
 import { $defs as schemas } from "../../../contract/webchat/v1/schemas.json";
-import { readLauncher, readResponse, readSettings, settingsRequest } from "../../../src/webchat/contract";
+import { publicRequest, readLauncher, readResponse, readSettings } from "../../../src/webchat/contract";
 import { readEvents, readFrame, readHistory } from "../../../src/webchat/contract/visitor";
-import { DEFAULT_SETTINGS } from "../../../src/webchat/settings";
+import { DEFAULT_LAUNCHER, DEFAULT_SETTINGS } from "../../../src/webchat/settings";
 
 it("nothing on the socket is binary: `build-webchat.mjs` leaves that half of Socket.IO out of app.js", () => {
   const seen = new Set<string>();
@@ -26,9 +26,9 @@ it("nothing on the socket is binary: `build-webchat.mjs` leaves that half of Soc
   expect(seen.size).toBeGreaterThan(10);
 });
 
-describe("settingsRequest", () => {
+describe("publicRequest", () => {
   it("sends the widget key in a header, never in the URL", () => {
-    expect(settingsRequest("https://api.easysocial.in/", "wc_1")).toEqual({
+    expect(publicRequest("https://api.easysocial.in/", "wc_1", "settings")).toEqual({
       url: "https://api.easysocial.in/api/v1/webchat/settings",
       headers: { "X-Widget-Key": "wc_1" },
     });
@@ -164,8 +164,9 @@ describe("readSettings", () => {
 
   it("falls back to the agreed defaults when the API sends nothing but enabled", () => {
     expect(readSettings({ enabled: true, something_new: 1 })).toEqual({
+      ...DEFAULT_LAUNCHER,
       ...DEFAULT_SETTINGS,
-      visitorBubbleColor: DEFAULT_SETTINGS.primaryColor,
+      visitorBubbleColor: DEFAULT_LAUNCHER.primaryColor,
       businessBubbleColor: null,
       avatarUrl: null,
       side: "right",

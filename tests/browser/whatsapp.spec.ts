@@ -108,7 +108,7 @@ for (const size of [
   });
 }
 
-test("hides a WhatsApp nudge that would come later, also when business is closed and WhatsApp link is off", async ({
+test("hides a WhatsApp nudge that would come later; when business is closed and WhatsApp link is off, closing the chat brings WhatsApp back", async ({
   page,
 }) => {
   const settings = settingsOnSide("right", { whatsapp: { enabled: false, url: null } });
@@ -118,7 +118,6 @@ test("hides a WhatsApp nudge that would come later, also when business is closed
     whatsappNudge: 1,
     whatsappFirst: true,
   });
-  network.api.business.isAvailable = false;
   const { launcher, unavailable, close } = chat(page);
   const theirs = page.locator(".es-chat-iconButton");
   const nudge = page.locator(".es-notification-bubble");
@@ -130,11 +129,13 @@ test("hides a WhatsApp nudge that would come later, also when business is closed
   await expect(nudge).toBeHidden();
   await expect(theirs).toBeHidden();
 
+  network.api.business.isAvailable = false;
   await launcher.click();
   await expect(unavailable).toBeVisible();
   await expect(theirs).toBeHidden();
   await close.click();
-  await expect(theirs).toBeHidden();
+  await expect(theirs).toBeVisible();
+  await expect(launcher).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

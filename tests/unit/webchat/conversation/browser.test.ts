@@ -27,7 +27,10 @@ const page = (options: {
 const wire = (context: unknown) => JSON.parse(JSON.stringify(context)) as Record<string, unknown>;
 
 describe("what the API learns about the page", () => {
-  it("first contact: page and referrer without query and fragment, and the campaign", () => {
+  /** Newer than the pinned copy, which leaves unknown fields open. */
+  const PAGE_URL = /^https?:\/\/[^?#]{1,2040}$/;
+
+  it("first contact: landing page and referrer without query and fragment, and the campaign", () => {
     const context = wire(
       firstContact(
         page({
@@ -37,14 +40,12 @@ describe("what the API learns about the page", () => {
       ),
     );
     expect(context).toEqual({
-      page_url: "https://example.com/pricing",
-      page_title: "Plans and Pricing",
+      landing_page_url: "https://example.com/pricing",
       referrer: "https://google.com/search",
       utm: { source: "google", medium: "cpc", campaign: "summer_sale" },
       device_type: "desktop",
-      language: "en-IN",
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
+    expect(context.landing_page_url).toMatch(PAGE_URL);
     expect(problem("VisitorContext", context)).toBeNull();
   });
 
@@ -52,8 +53,7 @@ describe("what the API learns about the page", () => {
     const context = wire(
       firstContact(page({ url: "https://example.com/cart", landing: "https://example.com/?utm_source=mail" })),
     );
-    expect(context).toMatchObject({ page_url: "https://example.com/", utm: { source: "mail" } });
-    expect(context).not.toHaveProperty("page_title");
+    expect(context).toMatchObject({ landing_page_url: "https://example.com/", utm: { source: "mail" } });
   });
 
   it("later messages: only where the Visitor is now", () => {
@@ -63,17 +63,15 @@ describe("what the API learns about the page", () => {
   });
 
   it("stays within the limits of the contract, and leaves out what it does not know", () => {
-    const context = wire(
-      firstContact(
-        page({
-          url: `https://example.com/${"a".repeat(3000)}?utm_source=${"é".repeat(400)}&utm_term=`,
-          referrer: "android-app://com.example",
-          title: "😀".repeat(400),
-        }),
-      ),
-    );
+    const here = page({
+      url: `https://example.com/${"a".repeat(3000)}?utm_source=${"é".repeat(400)}&utm_term=`,
+      referrer: "android-app://com.example",
+      title: "😀".repeat(400),
+    });
+    const context = wire({ ...currentPage(here), ...firstContact(here) });
     expect(problem("VisitorContext", context)).toBeNull();
     expect(context).not.toHaveProperty("page_url");
+    expect(context).not.toHaveProperty("landing_page_url");
     expect(context).not.toHaveProperty("referrer");
     expect([...(context.page_title as string)]).toHaveLength(300);
   });
@@ -209,6 +207,7 @@ describe("Turnstile", () => {
     expect(options).toMatchObject({ sitekey: "site-key", retry: "never", "refresh-expired": "never" });
     options.callback("0.token");
     await expect(proof).resolves.toBe("0.token");
+    expect("turnstile" in window).toBe(false);
     expect(turnstile.remove).toHaveBeenCalledWith("widget-1");
     expect(document.body.children).toHaveLength(before);
 

@@ -1,23 +1,18 @@
 import { h } from "../../core/dom";
+import { safeLink } from "../contract/links";
 import { NEW_TAB } from "./ui";
 
 /** WhatsApp-style markers and the element each one becomes. */
 const MARKERS: Record<string, "strong" | "em" | "s"> = { "*": "strong", _: "em", "~": "s" };
 const LINK = /^(?:https?:\/\/|mailto:|tel:)[^\s<>"`]+/i;
-const SAFE_PROTOCOLS = ["http:", "https:", "mailto:", "tel:"];
 
 const isWord = (char: string | undefined) => char !== undefined && /[\p{L}\p{N}]/u.test(char);
 const isSpace = (char: string | undefined) => char === undefined || /\s/.test(char);
 
 /** A link in a new tab; null when `address` is none that is safe to open. */
 export const link = (address: string, text = address): Node | null => {
-  try {
-    const url = new URL(address);
-    if (!SAFE_PROTOCOLS.includes(url.protocol)) return null;
-    return h("a", { attrs: { href: url.href, ...NEW_TAB }, text });
-  } catch {
-    return null;
-  }
+  const href = safeLink(address);
+  return href === null ? null : h("a", { attrs: { href, ...NEW_TAB }, text });
 };
 
 /** Without the punctuation and the closing markers at the end. A pattern would take far longer for a hostile text. */

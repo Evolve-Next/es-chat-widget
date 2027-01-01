@@ -1,4 +1,5 @@
-import { readResponse, settingsRequest } from "../contract";
+import { isClosed, publicRequest, readResponse } from "../contract";
+import { once, sleep } from "./wait";
 
 /** Settings could not be loaded. `retryable` says whether trying again can help. */
 export class SettingsError extends Error {
@@ -8,21 +9,22 @@ export class SettingsError extends Error {
     readonly retryAfterMs = 0,
   ) {
     super(message);
-    this.name = "SettingsError";
   }
 }
 
 /** The seam between the loader and wherever the public settings come from. Resolves to the wire payload. */
 export interface SettingsSource {
   load(widgetKey: string): Promise<unknown>;
+  /** Whether the business takes no new conversation now. False when nobody knows. */
+  isClosed?(widgetKey: string): Promise<boolean>;
 }
 
 const TIMEOUT_MS = 10_000;
 
 /** Loads settings from the EasySocial API. A request that takes longer than ten seconds counts as failed. */
-export const httpSettingsSource = (apiBase: string, fetchImpl: typeof fetch = fetch): SettingsSource => ({
-  async load(widgetKey) {
-    const { url, headers } = settingsRequest(apiBase, widgetKey);
+export const httpSettingsSource = (apiBase: string, fetchImpl: typeof fetch = fetch): SettingsSource => {
+  const ask = async (widgetKey: string, path: "settings" | "availability") => {
+    const { url, headers } = publicRequest(apiBase, widgetKey, path);
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
     let status: number;
@@ -50,8 +52,12 @@ export const httpSettingsSource = (apiBase: string, fetchImpl: typeof fetch = fe
     const result = readResponse(status, body);
     if (!result.ok) throw new SettingsError(result.reason, result.retryable, result.retryAfterMs);
     return result.payload;
-  },
-});
+  };
+  return {
+    load: (widgetKey) => ask(widgetKey, "settings"),
+    isClosed: (widgetKey) => ask(widgetKey, "availability").then(isClosed, () => false),
+  };
+};
 
 /** Serves settings from memory. An unknown key fails like a key that the API does not know. */
 export const fixtureSettingsSource = (fixtures: Record<string, unknown>): SettingsSource => ({
@@ -66,14 +72,6 @@ const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16_000];
 /** A longer wait is not worth it: the Visitor has left the page, and `setTimeout` turns 25 days into no wait at all. */
 const LONGEST_WAIT_MS = 5 * 60_000;
 
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/** Resolves at once, or when an offline browser is back online. */
-const online = () =>
-  navigator.onLine === false
-    ? new Promise<void>((resolve) => window.addEventListener("online", () => resolve(), { once: true }))
-    : Promise.resolve();
-
 /**
  * Loads settings, retrying temporary failures quietly after 1, 2, 4, 8 and 16 seconds (plus up to 25% jitter, and never
  * before the delay the server asked for). Rejects with the last error, also when the server asks for more than five
@@ -82,7 +80,7 @@ const online = () =>
 export const loadWithRetry = async (
   source: SettingsSource,
   widgetKey: string,
-  { wait = pause, random = Math.random }: { wait?: (ms: number) => Promise<void>; random?: () => number } = {},
+  { wait = sleep, random = Math.random }: { wait?: (ms: number) => Promise<unknown>; random?: () => number } = {},
 ): Promise<unknown> => {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -92,7 +90,7 @@ export const loadWithRetry = async (
       if (!(error instanceof SettingsError) || !error.retryable || delay === undefined) throw error;
       if (error.retryAfterMs > LONGEST_WAIT_MS) throw error;
       await wait(Math.max(delay * (1 + random() * 0.25), error.retryAfterMs));
-      await online();
+      if (navigator.onLine === false) await once(window, "online");
     }
   }
 };

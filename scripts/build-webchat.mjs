@@ -45,7 +45,7 @@ const UNUSED = {
         this._stop.abort();
       }
       _ask(options, done) {
-        fetch(this.uri(), options)
+        fetch(this.uri(), { ...options, referrerPolicy: "strict-origin" })
           .then((answer) => (answer.ok ? answer.text() : Promise.reject(answer.status)))
           .then(done)
           // Also when the first packet cannot be read: it would throw on the page of the business, and nothing would connect
@@ -115,11 +115,20 @@ const OWN_NAMES = `
   confirmNewChat declineNewChat fileFailed fileUnavailable focusHome getState hasNewsBelow isAllowed
   isAvailable isConfirmed isHandedOver isInSight isLoadingOlder isMemoryOnly isMuted isOnline isOpen isReady
   isResetIncomplete isVerifying limitedUntil loadOlder markViewed menuButton menuItems onChange onClosed
-  onLost onSent onStuck onToggle privacyUrl setMuted stoppedBy toNews unavailableMessage visitorBubbleColor
+  onLost onSent onStuck onToggle privacyUrl resetCount setMuted stoppedBy toNews unavailableMessage visitorBubbleColor
   welcomeMessage whatsappUrl
 `
   .trim()
   .split(/\s+/);
+/** The same for chat.js. */
+const LOADER_NAMES =
+  "appUrl background closed isClosed loadApp loadFailed onWhite primaryColor retryAfterMs retryable unread".split(" ");
+const shorten = (names, reserved = []) => ({
+  compress: true,
+  mangle: true,
+  mangleProps: { include: new RegExp(`^(${names.join("|")})$`), reserved },
+  codegen: true,
+});
 /** Where names stand that others know: the contract, what app.js sends and stores, and what the loader and app.js share. */
 const KEPT = [
   "contract/webchat/v1/openapi.json",
@@ -176,16 +185,8 @@ const run = (entry, fileName, format, { define = {}, target, minify = true } = {
 // vite.config.ts, and not replace it
 await run("src/webchat/app/index.ts", "app.js", "es", {
   target: "es2020",
-  minify: {
-    compress: true,
-    mangle: true,
-    // Private names, ours and those of Socket.IO, and `OWN_NAMES`. Kept: one that it sends, and two that it writes as strings
-    mangleProps: {
-      include: new RegExp(`^(_[a-zA-Z].*|${OWN_NAMES.join("|")})$`),
-      reserved: ["_placeholder", "_destroy", "_reconnecting"],
-    },
-    codegen: true,
-  },
+  // Private names, ours and those of Socket.IO, and `OWN_NAMES`. Kept: one that it sends, and two that it writes as strings
+  minify: shorten(["_[a-zA-Z].*", ...OWN_NAMES], ["_placeholder", "_destroy", "_reconnecting"]),
 });
 const app = readFileSync(new URL(`../${outDir}/webchat/v1/app.js`, import.meta.url));
 
@@ -195,6 +196,7 @@ await run("src/webchat/loader/index.ts", "chat.js", "iife", {
   define: { __WEBCHAT_APP_VERSION__: JSON.stringify(appVersion) },
   // As app.js: a browser that cannot read this could not open the chat either, and shows no button
   target: "es2020",
+  minify: shorten(LOADER_NAMES),
 });
 
 for (const file of ["app.js", "chat.js"]) failOnOwnName(`${outDir}/webchat/v1/${file}`);

@@ -1,7 +1,7 @@
 /** HTTP calls of the Visitor API for files: uploads, and what the conversation holds. */
-import type { Clock } from "../conversation/ports";
-import { NO_ANSWER, readEnvelope, readFailure, refusalDetails, seconds } from "./visitor";
-import type { Answer } from "./visitor-api";
+import { seconds } from "./visitor";
+import type { Answer, ApiOptions } from "./visitor-api";
+import { apiCall, payloadOf } from "./visitor-api";
 
 export interface UploadRequest {
   /** One per file that the Visitor sends. The API reserves once for it, however often it is asked. */
@@ -39,7 +39,6 @@ export interface FilesApi {
   file(secret: string, fileId: string, signal: AbortSignal): Promise<Answer<Blob>>;
 }
 
-const TIMEOUT_MS = 15_000;
 /** 16 MB at 0.5 Mbit/s take four and a half minutes. */
 const DOWNLOAD_TIMEOUT_MS = 5 * 60_000;
 
@@ -71,66 +70,8 @@ const readProgress = (payload: unknown): UploadProgress | null => {
   return state === "ready" && !mediaId ? null : { state, mediaId, reason: text(reason) };
 };
 
-/** No call ever rejects: a request that got no readable answer resolves to `NO_ANSWER`. */
-export const filesApi = (options: {
-  apiBase: string;
-  widgetKey: string;
-  fetch: typeof fetch;
-  clock: Clock;
-}): FilesApi => {
-  const { fetch: request, clock } = options;
-  const base = `${options.apiBase.replace(/\/+$/, "")}/api/v1/webchat`;
-
-  const call = async <T>(
-    method: "GET" | "POST" | "DELETE",
-    path: string,
-    secret: string,
-    read: (response: Response) => Promise<T | null>,
-    {
-      body,
-      signal,
-      timeoutMs = TIMEOUT_MS,
-      keepalive,
-    }: { body?: unknown; signal?: AbortSignal; timeoutMs?: number; keepalive?: boolean } = {},
-  ): Promise<Answer<T>> => {
-    const abort = new AbortController();
-    const giveUp = () => abort.abort();
-    const stop = clock.after(timeoutMs, giveUp);
-    if (signal?.aborted) giveUp();
-    signal?.addEventListener("abort", giveUp);
-    try {
-      const response = await request(base + path, {
-        method,
-        headers: {
-          "X-Widget-Key": options.widgetKey,
-          Authorization: `Bearer ${secret}`,
-          ...(body ? { "Content-Type": "application/json" } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-        credentials: "omit",
-        cache: "no-store",
-        referrerPolicy: "strict-origin",
-        keepalive,
-        signal: abort.signal,
-      });
-      if (!response.ok) {
-        const failure = readFailure(response.status, refusalDetails(await response.json().catch(() => null)));
-        return { ...failure, retryAfterMs: failure.retryAfterMs || seconds(response.headers.get("Retry-After")) };
-      }
-      const value = await read(response);
-      return value === null ? NO_ANSWER : { ok: true, value };
-    } catch {
-      return NO_ANSWER;
-    } finally {
-      stop();
-      signal?.removeEventListener("abort", giveUp);
-    }
-  };
-
-  const payloadOf =
-    <T>(read: (payload: unknown) => T | null) =>
-    async (response: Response) =>
-      read(readEnvelope(await response.json().catch(() => null)));
+export const filesApi = (options: ApiOptions): FilesApi => {
+  const call = apiCall(options);
   const upload = (id: string) => `/uploads/${encodeURIComponent(id)}`;
 
   return {

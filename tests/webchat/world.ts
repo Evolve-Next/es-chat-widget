@@ -228,7 +228,7 @@ export class Tab {
     this.#world = world;
     this.#number = ++world.tabsMade;
     this.#options = options;
-    this.landing = options.landing ?? { page_url: "https://example.com/pricing", page_title: "Plans and Pricing" };
+    this.landing = options.landing ?? { landing_page_url: "https://example.com/pricing", device_type: "desktop" };
     this.#load();
   }
 

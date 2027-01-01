@@ -644,7 +644,17 @@ const unknownField = (body: Json): string | null => {
   const known = body.client_upload_id
     ? ["client_upload_id", "filename", "content_type", "size"]
     : ["client_message_id", "type", "reply_to", "context", "verification", body.type];
-  const context = ["page_url", "page_title", "referrer", "utm", "device_type", "language", "timezone"];
+  // `landing_page_url` is newer than the pinned copy
+  const context = [
+    "page_url",
+    "page_title",
+    "landing_page_url",
+    "referrer",
+    "utm",
+    "device_type",
+    "language",
+    "timezone",
+  ];
   const extra = [
     ...Object.keys(body).filter((name) => !known.includes(name)),
     ...Object.keys((body.context ?? {}) as Json).filter((name) => !context.includes(name)),

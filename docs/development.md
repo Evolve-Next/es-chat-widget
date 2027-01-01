@@ -190,7 +190,8 @@ src/webchat/
   behaviour, `scripts/build-webchat.mjs` pins exact Socket.IO/Engine.IO versions (`WRITTEN_FOR`), replaces unused parts
   (WebTransport, binary packet encoders/decoders, legacy URL/querystring parsers replaced with native `URL` and
   `URLSearchParams`, and XHR long-polling replaced with `fetch` + `AbortController` so closing aborts pending polls), and
-  mangles internal property names in `OWN_NAMES` (checked against the contract, storage and loader boundary). Both files
+  mangles internal property names in `OWN_NAMES` (checked against the contract, storage and loader boundary) and
+  `LOADER_NAMES`. Both files
   are built for `es2020`; older browsers show no button.
   `tests/browser/live-socket.spec.ts` verifies the built `app.js` against a real cross-origin Socket.IO server over both
   WebSocket and long-polling.
@@ -203,7 +204,12 @@ src/webchat/
   and 5xx: five quiet retries, then hidden; hidden at once if the server asks to wait longer than five minutes), draws the launcher, and imports `app.js` on the first click. The app gets
   the settings exactly as the API sent them and reads them with its own contract code.
 - **A Visitor who comes back**: the loader looks whether `localStorage` has a key of Web chat (`hasStoredChat`). Only then
-  it imports `app.js` at once, so that the launcher shows the unread count. The loader never writes storage.
+  it imports `app.js`, after the page's `load` event, so that the launcher shows the unread count. The loader never writes
+  storage.
+- **Closed, and a WhatsApp widget on the page**: when the settings have no WhatsApp link and nothing goes on in this browser
+  (`hasStoredChat(…, true)`), the loader asks GET /availability, without a secret, before it draws its button. With
+  `can_start: false` the WhatsApp widget stays. No answer counts as open. Later the app says it with `setClosed`, and the
+  loader acts on that when the Visitor closes the chat. Pages without a WhatsApp widget or with the link ask nothing.
 - **The screen** (`app/panel.ts`) draws a `ConversationState` and calls the actions of `Conversation`; it keeps no state of
   the conversation itself. Changes that come together are drawn once. `content.ts` is the only place that turns a message
   into elements: one entry of `RENDERERS` per type. `scroller.ts` decides what is in view and calls `markViewed`.
@@ -238,8 +244,18 @@ src/webchat/
 - **Actions**: `createActions` (`actions/index.ts`) says how to show a prompt (`choice`) and a reaction, on top of the
   engine's state. `visibleItems` leaves out reactions on their way, which are items of the engine but no lines of the chat. A
   reaction that nobody answered stays in sight with `reactionNotice`, as the engine sends it again when it is back online.
-- **A website with a Content-Security-Policy** has to allow the API and the storage in `connect-src`, and `blob:` in
-  `img-src` and `media-src`.
+- **A website with a Content-Security-Policy** has to allow:
+  - `script-src`: our CDN (`https://cdn.easysocial.in`), for both files, and `https://challenges.cloudflare.com`
+  - `frame-src`: `https://challenges.cloudflare.com`
+  - `connect-src`: the API with `https://` and with `wss://`, and the storage for files
+  - `img-src`: the host of the business picture, and `blob:`
+  - `media-src`: `blob:`
+- **Turnstile** (`turnstile.ts`): loaded when the API asks for a check. Cloudflare's script does nothing on a page that has
+  a `window.turnstile`, so ours leaves `window` as soon as it is loaded. One of the website stays, and is used if it came
+  first. The tests have a stand-in; after a change, try the real script by hand with Cloudflare's test keys.
+- **Where the Visitor is**: each message says the page of that moment (`page_url`). A first one also says how they came:
+  `landing_page_url`, referrer and campaign. That field is newer than our copy of the contract.
+- **After "Start new chat"** the message field is empty in every tab (`resetCount` of the state).
 - **What the engine stores** (`localStorage`, from the first send on, keys `es-webchat:<API>:…`, so that no API ever gets the secret of another one; an API is an origin, so there is one for each): the secret, texts without an
   acknowledgement, the unread count and read position, and after a reset the old secret until the API revoked it. Each
   entry says whose it is: the `scope` of the settings (`readScope`, passed as `ConversationOptions.scope`), or without one
@@ -260,7 +276,8 @@ src/webchat/
   runs random orders of events: on a quiet website and on one that clears and fills the storage: `WEBCHAT_SEED=<n>` repeats
   one, `WEBCHAT_SEEDS=<count>` runs more. `media/` has the same for files, with
   `tests/webchat/media-world.ts` (microphone, storage, `blob:` addresses) and `fake-files.ts` (the API's side).
-- **Nothing is stored** in the browser before the first message. Until then a page asks for the settings only, and an open
+- **Nothing is stored** in the browser before the first message. Until then a page asks for the settings only (and see
+  "Closed" above), and an open
   chat for `app.js`, the business's picture, and GET /availability without a secret. `loading.spec.ts` guards it.
 - **Sound**: made with Web Audio, no file. `es-webchat-muted` in `localStorage` says that the Visitor switched it off; it
   can only be there after a first message, and outlives a reset.

@@ -12,6 +12,7 @@ export interface Composer {
   destroy(): void;
   /** @param limitedUntil milliseconds since 1970, if that is what to tell the Visitor now */
   update(isVerifying: boolean, limitedUntil: number | null): void;
+  clear(): void;
   /** Puts a text that was not sent back into the field, before what is there. */
   restore(text: string): void;
   /** @returns true when the composer used the key */
@@ -83,15 +84,17 @@ export const createComposer = ({ send, typing, say, onCheck, above, before }: Co
     if (over > 0 && !wasTooLong) say(APP_TEXT.tooLong(over));
   };
 
+  const clear = () => {
+    field.value = "";
+    draw();
+  };
   const submit = () => {
     field.focus();
     const text = field.value.trim();
     if (!text) return;
     const over = extra();
     if (over > 0) return say(APP_TEXT.tooLong(over));
-    if (!send(text)) return;
-    field.value = "";
-    draw();
+    if (send(text)) clear();
   };
 
   let limitedUntil: number | null = null;
@@ -141,6 +144,7 @@ export const createComposer = ({ send, typing, say, onCheck, above, before }: Co
       clearInterval(countdown);
     },
     focus: () => field.focus(),
+    clear,
     update(nextVerifying, nextLimit) {
       if (nextVerifying === isVerifying && nextLimit === limitedUntil) return;
       if (nextVerifying && !isVerifying) {

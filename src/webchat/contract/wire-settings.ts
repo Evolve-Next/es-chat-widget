@@ -12,7 +12,7 @@ export interface WireSettings {
     primary_color?: string | null;
     color_scheme?: string | null;
     position?: string | null;
-    /** Null or absent: the widget's default. Same for the next one. */
+    /** Null or absent: our default. Same for the next one. */
     visitor_bubble_color?: string | null;
     business_bubble_color?: string | null;
   } | null;

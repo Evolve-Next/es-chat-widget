@@ -2,14 +2,15 @@
  * Calls `onChange` when a direct child of the document, `<html>` or `<body>` is added or removed, also after the page
  * has swapped one of these for another. It looks no deeper, so a busy page costs nothing.
  */
-export const watchPage = (onChange: (changes: MutationRecord[]) => void, doc: Document = document) => {
+export const watchPage = (onChange: (changes: MutationRecord[]) => void) => {
   const observer = new MutationObserver((changes) => {
     observe();
     onChange(changes);
   });
   const observe = () => {
     observer.disconnect();
-    for (const node of [doc, doc.documentElement, doc.body]) if (node) observer.observe(node, { childList: true });
+    for (const node of [document, document.documentElement, document.body])
+      if (node) observer.observe(node, { childList: true });
   };
   observe();
   return () => observer.disconnect();
@@ -34,12 +35,7 @@ const SETTLED_MS = 1000;
  * @param onGiveUp - Called when the page has won
  * @returns a function that takes the element away for good
  */
-export const keepOnPage = (
-  element: HTMLElement,
-  onAttach: () => void,
-  onGiveUp: () => void,
-  doc: Document = document,
-): (() => void) => {
+export const keepOnPage = (element: HTMLElement, onAttach: () => void, onGiveUp: () => void): (() => void) => {
   let removals = 0;
   let redraws = 0;
   let settling: ReturnType<typeof setTimeout> | undefined;
@@ -50,8 +46,8 @@ export const keepOnPage = (
 
   const attach = () => {
     // A page restored from a snapshot (Turbo) brings an empty copy of the element
-    for (const copy of doc.querySelectorAll(element.localName)) copy.remove();
-    doc.body.append(element);
+    for (const copy of document.querySelectorAll(element.localName)) copy.remove();
+    document.body.append(element);
     hasPaused = false;
     turn.port2.postMessage(null);
     settling = setTimeout(() => (redraws = 0), SETTLED_MS);
@@ -59,7 +55,7 @@ export const keepOnPage = (
   };
 
   const stopWatching = watchPage((changes) => {
-    if (element.isConnected || !doc.body) return;
+    if (element.isConnected || !document.body) return;
     clearTimeout(settling);
     const removed = changes.flatMap((change) => [...change.removedNodes]);
     if (removed.every((node) => node === element)) removals++;
@@ -67,7 +63,7 @@ export const keepOnPage = (
     if (removals <= REMOVAL_LIMIT && redraws < REDRAW_LIMIT) return attach();
     stop();
     onGiveUp();
-  }, doc);
+  });
   const stop = () => {
     stopWatching();
     clearTimeout(settling);

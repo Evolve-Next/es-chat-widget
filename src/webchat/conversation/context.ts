@@ -52,17 +52,15 @@ export const currentPage = (window: Window): VisitorContext => ({
 });
 
 /**
- * How the Visitor came to the website. A site that changes pages without loading them has moved on by the time the chat
- * opens, so the address comes from the browser's own record of the page load.
+ * How the Visitor came to the website: goes along with a first message, beside `currentPage`. A site that changes pages without
+ * loading them has moved on by the time the chat opens, so the address comes from the browser's own record of the page
+ * load.
  */
 export const firstContact = (window: Window): VisitorContext => {
   const [navigation] = window.performance?.getEntriesByType?.("navigation") ?? [];
   const landing = navigation && pageUrl(navigation.name) ? navigation.name : window.location.href;
-  const page = currentPage(window);
   return {
-    ...page,
-    page_url: pageUrl(landing),
-    page_title: pageUrl(landing) === page.page_url ? page.page_title : undefined,
+    landing_page_url: pageUrl(landing),
     referrer: pageUrl(window.document.referrer),
     utm: campaign(landing),
     device_type: deviceType(window),

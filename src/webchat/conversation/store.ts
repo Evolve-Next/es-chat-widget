@@ -93,10 +93,16 @@ const NOTHING_SEEN: Seen = {
   watchedUntil: 0,
 };
 
-/** Whether this browser holds anything of Web chat with this API: a conversation, or a reset that is not finished. */
-export const hasStoredChat = (keys: string[], apiBase: string): boolean => {
+/**
+ * Whether this browser holds anything of Web chat with this API: a conversation, or a reset that is not finished.
+ *
+ * @param isOngoing only an accepted conversation, such a reset, or a text of which nobody knows if it arrived. Not what
+ *   is left of a first message that was refused
+ */
+export const hasStoredChat = (storage: Storage, apiBase: string, isOngoing = false): boolean => {
   const prefix = storagePrefix(apiBase);
-  return keys.some((key) => key.startsWith(prefix));
+  const pattern = isOngoing ? /:(id:.*"accepted":true|revoke:|out:.*"(failure":null|resumes":true))/ : /^/;
+  return Object.keys(storage).some((key) => key.startsWith(prefix) && pattern.test(key + storage.getItem(key)));
 };
 
 /**

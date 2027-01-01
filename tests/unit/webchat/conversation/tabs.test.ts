@@ -322,6 +322,19 @@ describe("a reset in one tab", () => {
     await world.advance(5000);
     expect(other.state).toMatchObject({ phase: "welcome", items: [], ended: null });
     expect([...world.storage]).toEqual([]);
+    // Each empties its message field
+    for (const { state } of [one, other]) expect(state.resetCount).toBe(1);
+  });
+
+  it("is a reset also for a tab that slept until nothing was left of it", async () => {
+    const [one, other] = await two();
+    other.suspend();
+    one.chat.reset();
+    await world.advance(5000);
+    expect([...world.storage]).toEqual([]);
+    other.resume();
+    await world.advance(1000);
+    expect(other.state).toMatchObject({ phase: "welcome", items: [], resetCount: 1 });
   });
 
   it("or an expiry that one tab finds leaves nothing behind either", async () => {
@@ -332,6 +345,8 @@ describe("a reset in one tab", () => {
     await world.advance(5000);
     expect(other.state).toMatchObject({ phase: "welcome", items: [] });
     expect([...world.storage]).toEqual([]);
+    // Nobody asked for it, so a draft stays
+    for (const { state } of [one, other]) expect(state.resetCount).toBe(0);
   });
 
   it("clears the others, with what they had not sent", async () => {

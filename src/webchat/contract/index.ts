@@ -4,6 +4,7 @@
  */
 import type { LauncherSettings, WebChatSettings } from "../settings";
 import { DEFAULT_LAUNCHER, DEFAULT_SETTINGS } from "../settings";
+import { safeLink } from "./links";
 import type { WireSettings } from "./wire-settings";
 
 export type { WireSettings };
@@ -15,8 +16,9 @@ export const TEXT_LIMIT = 4096;
 export type WireResult =
   { ok: true; payload: unknown } | { ok: false; retryable: boolean; retryAfterMs: number; reason: string };
 
-export const settingsRequest = (apiBase: string, widgetKey: string) => ({
-  url: `${apiBase.replace(/\/+$/, "")}/api/v1/webchat/settings`,
+/** The two requests that say nothing about a Visitor. */
+export const publicRequest = (apiBase: string, widgetKey: string, path: "settings" | "availability") => ({
+  url: `${apiBase.replace(/\/+$/, "")}/api/v1/webchat/${path}`,
   headers: { "X-Widget-Key": widgetKey },
 });
 
@@ -44,14 +46,13 @@ export const readResponse = (status: number, body: unknown): WireResult => {
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
 /** `value` if it is an absolute https: URL, else null: nothing else ever becomes a link or an image. */
-const httpsUrl = (value: unknown): string | null => {
-  try {
-    const url = new URL(text(value));
-    return url.protocol === "https:" ? url.href : null;
-  } catch {
-    return null;
-  }
-};
+const httpsUrl = (value: unknown) => safeLink(text(value), ["https:"]);
+
+/** Whether these settings have a "Continue on WhatsApp" link. */
+export const hasWhatsappLink = ({ whatsapp }: WireSettings) => Boolean(whatsapp?.enabled && whatsapp.url);
+
+/** Whether this answer of GET /availability, without a secret, says that no new conversation can start. */
+export const isClosed = (payload: unknown) => (payload as { can_start?: unknown }).can_start === false;
 
 /**
  * What the loader shows. It does not read the rest, which every page view would have to load the code for.

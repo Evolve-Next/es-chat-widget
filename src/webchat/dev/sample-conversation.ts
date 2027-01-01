@@ -16,6 +16,7 @@ const EMPTY: ConversationState = {
   isAvailable: true,
   capabilities: { canStart: true, canSend: true, canUpload: false, canReact: false, canSubmitCsat: false },
   ended: null,
+  resetCount: 0,
   isResetIncomplete: false,
   isMemoryOnly: false,
 };

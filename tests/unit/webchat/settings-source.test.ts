@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import availability from "../../../contract/webchat/v1/fixtures/visitor/availability.json";
 import errors from "../../../contract/webchat/v1/fixtures/visitor/errors.json";
 import oldApi from "../../../contract/webchat/v1/fixtures/visitor/old_api.json";
 import {
@@ -118,5 +119,34 @@ describe("fixtureSettingsSource", () => {
     const source = fixtureSettingsSource({ a: { enabled: true } });
     await expect(source.load("a")).resolves.toEqual({ enabled: true });
     expect((await failure(source.load("b"))).retryable).toBe(false);
+  });
+});
+
+describe("whether the business takes new chats", () => {
+  const ask = (answer: { status: number }) => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response(JSON.stringify(answer), { status: answer.status }));
+    return { fetchImpl, isClosed: httpSettingsSource("https://api.test/", fetchImpl).isClosed!("wc_1") };
+  };
+
+  it("asks without anything about the Visitor", async () => {
+    const { fetchImpl, isClosed } = ask(availability.new_visitor);
+    await expect(isClosed).resolves.toBe(false);
+    expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(
+      "https://api.test/api/v1/webchat/availability",
+      expect.objectContaining({
+        headers: { "X-Widget-Key": "wc_1" },
+        credentials: "omit",
+        referrerPolicy: "strict-origin",
+      }),
+    );
+  });
+
+  it("is closed only when the API says so", async () => {
+    const { new_visitor } = availability;
+    const closed = { ...new_visitor, payload: { ...new_visitor.payload, can_start: false } };
+    await expect(ask(closed).isClosed).resolves.toBe(true);
+    for (const answer of [oldApi.route_not_deployed, errors.CHANNEL_DISABLED, { status: 200 }]) {
+      await expect(ask(answer).isClosed).resolves.toBe(false);
+    }
   });
 });

@@ -39,7 +39,8 @@ and the time the visitor opened the chat.
 ## Web chat
 
 **Web chat**: the channel where people chat with a business on the business's own website, without WhatsApp. A separate
-script from the Widget; where both are on a page and Web chat runs, it hides the Widget's launcher and nudge.
+script from the Widget; where both are on a page and Web chat runs, it hides the Widget's launcher and nudge. Closed to new
+chats and without a WhatsApp link, it leaves the place to the Widget for a Visitor without a conversation.
 
 **Visitor**: a person on the website who has not written yet. The first message or starter makes them a **Lead**.
 

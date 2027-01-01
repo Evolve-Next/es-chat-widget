@@ -22,6 +22,11 @@ export interface WebChatFrame {
   embed?: { widgetKey: string; apiBase: string };
   /** How many messages the Visitor has not seen, for the launcher. */
   setUnread?(count: number): void;
+  /**
+   * Added later: whether the chat takes nothing from this Visitor, who has no conversation yet, and offers no other way
+   * to write. Then a WhatsApp widget of the page is better for them.
+   */
+  setClosed?(isClosed: boolean): void;
   /** Web chat is not for this page any more: takes all of it away. */
   remove?(): void;
 }

@@ -15,8 +15,8 @@ page down, and must not break one, also when our API is down.
   last build step puts `dist/` and `dist-webchat/` together in `hosting/`, which is what Firebase publishes. The path
   never matches `es.chat`, by which the WhatsApp script finds itself.
 - **Two files.** `chat.js`, the loader, is what every page pays for: it reads the settings and draws the launcher.
-  `app.js`, the chat, is imported when a Visitor opens it, or at once in a
-  browser that holds a conversation, for the unread count. Both names are fixed, because a deploy removes files that are
+  `app.js`, the chat, is imported when a Visitor opens it, or after the
+  page's `load` event in a browser that holds a conversation, for the unread count. Both names are fixed, because a deploy removes files that are
   not in it and a cached loader would then ask for a chunk that is gone. The loader asks for `app.js?v=<hash>`.
 - **One small interface between them** (`app-interface.ts`), because browsers cache each file for an hour and can pair two
   releases. `app.js` is an ES module, so handing over needs no global. The only global is `ESWebChat`, the guard against
@@ -31,7 +31,9 @@ page down, and must not break one, also when our API is down.
 - **One widget on a page.** While Web chat's button is on the page, one document stylesheet rule hides the WhatsApp
   widget's launcher and nudge (not an open chat box or an inline widget). Where Web chat does not run or `app.js` cannot
   be loaded (or takes longer than 20 seconds), the rule is absent or removed so the WhatsApp widget stays or returns
-  unchanged, also one that comes later. Web chat waits while the Visitor has a WhatsApp chat box open. The WhatsApp
+  unchanged, also one that comes later. The same when Web chat takes no new conversation, its settings have no "Continue on WhatsApp"
+  link, and this Visitor has no conversation: they would have no way to write. Never while the chat is open, but after it
+  is closed or on the next page. Web chat waits while the Visitor has a WhatsApp chat box open. The WhatsApp
   widget knows
   nothing about Web chat.
 

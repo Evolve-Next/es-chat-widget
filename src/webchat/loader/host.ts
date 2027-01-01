@@ -28,12 +28,7 @@ export interface Host {
  * Adds a stylesheet via `adoptedStyleSheets` (so a strict Content-Security-Policy allows it), falling back to a
  * `<style>` inside `fallback` where that is missing. Appends to and filters the existing list rather than replacing it.
  */
-export const addStyles = (
-  target: Document | ShadowRoot,
-  css: string,
-  fallback: ParentNode = target,
-  doc: Document = document,
-): (() => void) => {
+export const addStyles = (target: Document | ShadowRoot, css: string, fallback: ParentNode = target): (() => void) => {
   try {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(css);
@@ -42,15 +37,15 @@ export const addStyles = (
       target.adoptedStyleSheets = target.adoptedStyleSheets.filter((item) => item !== sheet);
     };
   } catch {
-    const style = doc.createElement("style");
+    const style = document.createElement("style");
     style.textContent = css;
     fallback.append(style);
     return () => style.remove();
   }
 };
 
-export const createHost = (content: HTMLElement, doc: Document = document): Host => {
-  const element = doc.createElement("es-webchat");
+export const createHost = (content: HTMLElement): Host => {
+  const element = document.createElement("es-webchat");
   for (const [name, value] of Object.entries(HOST_STYLE)) element.style.setProperty(name, value, "important");
   // Text spacing must stay adjustable for the reader (WCAG 1.4.12); `.frame` resets what the page would pass on
   for (const name of ["letter-spacing", "word-spacing", "line-height"]) element.style.removeProperty(name);
@@ -65,7 +60,7 @@ export const createHost = (content: HTMLElement, doc: Document = document): Host
   return {
     element,
     addStyles(css) {
-      addStyles(shadow, css, shadow, doc);
+      addStyles(shadow, css);
     },
   };
 };

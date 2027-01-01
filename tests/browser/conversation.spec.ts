@@ -76,13 +76,16 @@ test("two tabs that start at the same moment share one conversation, and its end
   await expect.poll(() => api.count("GET /availability")).toBe(2);
   expect(await tabs[0]!.evaluate(() => localStorage.length)).toBe(0);
 
+  // The website changes pages without loading them
+  for (const tab of tabs) await tab.evaluate(() => history.pushState(null, "", "/shop/cart?email=a@b.c"));
   await Promise.all(tabs.map((tab, index) => tab.evaluate((text) => window.chat.send(text), `from ${index}`)));
   for (const tab of tabs)
     await expect.poll(() => texts(tab), { timeout: 15_000 }).toEqual(["from 0 sent", "from 1 sent"]);
   expect(api.lead.messages).toHaveLength(2);
   const start = api.requests.find(({ path }) => path.endsWith("/conversations"))!.body as { context: object };
   expect(start.context).toMatchObject({
-    page_url: `${SITE}/shop`,
+    page_url: `${SITE}/shop/cart`,
+    landing_page_url: `${SITE}/shop`,
     page_title: "Acme Store",
     utm: { source: "ad" },
     device_type: "desktop",

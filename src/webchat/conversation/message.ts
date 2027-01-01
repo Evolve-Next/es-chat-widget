@@ -60,7 +60,7 @@ export interface Message {
   /** ISO 8601, set by the API. */
   createdAt: string;
   content: Content;
-  /** On the Visitor's own messages: the ID that this widget gave the message. */
+  /** On the Visitor's own messages: the ID that this browser gave the message. */
   clientMessageId: string | null;
   /** The prompt that this message answers. */
   replyTo: string | null;

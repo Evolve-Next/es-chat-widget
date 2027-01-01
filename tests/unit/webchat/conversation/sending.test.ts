@@ -56,7 +56,13 @@ describe("the first message", () => {
         client_message_id: key,
         type: "text",
         text: { body: "View pricing" },
-        context: { page_url: "https://example.com/pricing", page_title: "Plans and Pricing" },
+        // Where the Visitor is now, and how they came
+        context: {
+          page_url: "https://example.com/products/chair",
+          page_title: "Office Chair",
+          landing_page_url: "https://example.com/pricing",
+          device_type: "desktop",
+        },
       },
     ]);
     // The text is not kept once it is accepted

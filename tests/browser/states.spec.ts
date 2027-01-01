@@ -410,6 +410,23 @@ test("verification: fails, keeps the message, and passes on the next try with on
   expect(api.violations).toEqual([]);
 });
 
+test("a starter after a failed first message goes out, once", async ({ page }) => {
+  const { network } = await visit(page);
+  const { api } = network;
+  const parts = chat(page);
+  await STATES["failed verification"]!.reach(page, { network } as Visit, parts);
+  await expect(parts.starters).toHaveCount(4);
+  network.verification = "passes";
+  await parts.starters.first().dblclick();
+  await expect(parts.sent.filter({ hasText: "View pricing" })).toContainText("Sent");
+  await expect(parts.sent).toHaveCount(2);
+  expect(api.lead.messages.map(({ text }) => text)).toEqual([{ body: "View pricing" }]);
+  // The failed one can still be sent
+  await parts.sent.filter({ hasText: "Hello" }).getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => api.lead.messages.length).toBe(2);
+  expect(api.violations).toEqual([]);
+});
+
 test("expired: the draft is kept, and only a yes starts a new chat", async ({ page }) => {
   const visited = await visit(page);
   const { api } = visited.network;

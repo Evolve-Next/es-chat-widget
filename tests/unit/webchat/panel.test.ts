@@ -443,13 +443,15 @@ describe("the last chat has ended", () => {
     ]);
   });
 
-  it("a text that is still asked about goes into the field when the Visitor resets the next chat", async () => {
-    const { all, find, button } = await show({ phase: "active", items: talk, ended });
+  it("nothing is left in the field after a reset, also not a text that is still asked about", async () => {
+    const { all, find, button, type, conversation } = await show({ phase: "active", items: talk, ended });
+    type("and something else");
     find('[aria-label="Chat menu"]')!.click();
     button("Start new chat")!.click();
+    conversation.reset = () => conversation.set({ phase: "welcome", items: [], ended: null, resetCount: 1 });
     all(".confirm .primary")[0]!.click();
     await settle();
-    expect(find<HTMLTextAreaElement>("textarea")!.value).toBe("Is it on its way?");
+    expect(find<HTMLTextAreaElement>("textarea")!.value).toBe("");
   });
 });
 

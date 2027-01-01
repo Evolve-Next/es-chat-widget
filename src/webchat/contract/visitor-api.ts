@@ -52,53 +52,80 @@ export interface VisitorApi {
 
 const TIMEOUT_MS = 15_000;
 
-/** No call ever rejects: a request that got no readable answer resolves to `NO_ANSWER`. */
-export const visitorApi = (options: {
+export interface ApiOptions {
   apiBase: string;
   widgetKey: string;
   fetch: typeof fetch;
   clock: Clock;
-}): VisitorApi => {
-  const base = `${options.apiBase.replace(/\/+$/, "")}/api/v1/webchat`;
-  const { fetch: request, clock } = options;
+}
 
-  const call = async <T>(
+/** Reads the payload of the envelope. null: it is not what was asked for. */
+export const payloadOf =
+  <T>(read: (payload: unknown) => T | null) =>
+  async (response: Response) =>
+    read(readEnvelope(await response.json().catch(() => null)));
+
+/** One call of the Visitor API. None ever rejects: a request that got no readable answer resolves to `NO_ANSWER`. */
+export const apiCall = ({ apiBase, widgetKey, fetch: request, clock }: ApiOptions) => {
+  const base = `${apiBase.replace(/\/+$/, "")}/api/v1/webchat`;
+  return async <T>(
     method: "GET" | "POST" | "DELETE",
     path: string,
     secret: string | null,
-    read: (payload: unknown) => T | null,
-    body?: unknown,
+    read: (response: Response) => Promise<T | null>,
+    {
+      body,
+      signal,
+      timeoutMs = TIMEOUT_MS,
+      keepalive,
+    }: { body?: unknown; signal?: AbortSignal; timeoutMs?: number; keepalive?: boolean } = {},
   ): Promise<Answer<T>> => {
-    const headers: Record<string, string> = { "X-Widget-Key": options.widgetKey };
-    if (secret) headers.Authorization = `Bearer ${secret}`;
-    if (body) headers["Content-Type"] = "application/json";
     const abort = new AbortController();
-    const stop = clock.after(TIMEOUT_MS, () => abort.abort());
+    const giveUp = () => abort.abort();
+    const stop = clock.after(timeoutMs, giveUp);
+    if (signal?.aborted) giveUp();
+    signal?.addEventListener("abort", giveUp);
     try {
       const response = await request(base + path, {
         method,
-        headers,
+        headers: {
+          "X-Widget-Key": widgetKey,
+          ...(secret && { Authorization: `Bearer ${secret}` }),
+          ...(body ? { "Content-Type": "application/json" } : {}),
+        },
         body: body ? JSON.stringify(body) : undefined,
         credentials: "omit",
         cache: "no-store",
         // The address of the page can hold personal data
         referrerPolicy: "strict-origin",
+        keepalive,
         signal: abort.signal,
       });
-      const answer: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        const failure = readFailure(response.status, refusalDetails(answer));
+        const failure = readFailure(response.status, refusalDetails(await response.json().catch(() => null)));
         return { ...failure, retryAfterMs: failure.retryAfterMs || seconds(response.headers.get("Retry-After")) };
       }
-      const value = read(readEnvelope(answer));
+      const value = await read(response);
       // A success that is none, such as the login page of a hotel network: nothing is known, so ask again
       return value === null ? NO_ANSWER : { ok: true, value };
     } catch {
       return NO_ANSWER;
     } finally {
       stop();
+      signal?.removeEventListener("abort", giveUp);
     }
   };
+};
+
+export const visitorApi = (options: ApiOptions): VisitorApi => {
+  const ask = apiCall(options);
+  const call = <T>(
+    method: "GET" | "POST" | "DELETE",
+    path: string,
+    secret: string | null,
+    read: (payload: unknown) => T | null,
+    body?: unknown,
+  ) => ask(method, path, secret, payloadOf(read), { body });
 
   const query = (name: string, cursor: string) => `?${name}=${encodeURIComponent(cursor)}`;
 

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Ports } from "../../../../src/webchat/conversation";
 import { createConversation, hasStoredChat } from "../../../../src/webchat/conversation";
+import { storagePrefix } from "../../../../src/webchat/conversation/store";
 
 const REAL = "https://api.easysocial.in";
 const OTHER = "https://api.example.com";
@@ -130,10 +131,39 @@ it("a Visitor who comes back is known only to the API that they wrote to", async
   chat.send("Hello");
   await wait();
   chat.destroy();
-  const keys = [...site.storage.keys()];
+  const storage = { ...Object.fromEntries(site.storage), getItem: (key: string) => site.storage.get(key) ?? null };
+  const keys = storage as unknown as Storage;
   expect(hasStoredChat(keys, `${REAL}/`)).toBe(true);
   expect(hasStoredChat(keys, "HTTPS://API.easysocial.in:443")).toBe(true);
   for (const api of [OTHER, `${REAL}:8443`, REAL.replace("https", "http"), "nowhere"]) {
     expect(hasStoredChat(keys, api)).toBe(false);
   }
+});
+
+describe("what goes on in this browser", () => {
+  const isOngoing = (name: string, value: unknown, api = REAL) => {
+    const key = `${storagePrefix(api)}${name}`;
+    const text = JSON.stringify(value);
+    return hasStoredChat({ [key]: text, getItem: () => text } as unknown as Storage, REAL, true);
+  };
+  const send = { submission: { type: "text", text: { body: "Hello" } }, failure: null, resumes: false };
+
+  it.each([
+    ["an accepted conversation", "id:biz_1", { id: "a", accepted: true }, true],
+    ["one that the API never accepted", "id:biz_1", { id: "a", accepted: false }, false],
+    ["a reset that is not finished", "revoke:wc_1:biz_1:a", "secret", true],
+    ["a text on its way", "out:first:cmsg_1", send, true],
+    ["a text that nobody answered", "out:a:cmsg_1", { ...send, failure: "NETWORK", resumes: true }, true],
+    ["a refused text", "out:a:cmsg_1", { ...send, failure: "CHAT_UNAVAILABLE" }, false],
+    [
+      "a refused text with the words of an open one",
+      "out:a:cmsg_1",
+      { ...send, submission: { type: "text", text: { body: '"failure":null' } }, failure: "CHAT_UNAVAILABLE" },
+      false,
+    ],
+    ["the read state", "seen:a", { unread: 1 }, false],
+  ])("%s", (_, name, value, expected) => {
+    expect(isOngoing(name, value)).toBe(expected);
+    expect(isOngoing(name, value, OTHER)).toBe(false);
+  });
 });

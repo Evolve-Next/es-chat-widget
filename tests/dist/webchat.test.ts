@@ -96,9 +96,10 @@ describe.runIf(existsSync(hosting))("Web chat files", () => {
     for (const file of WEBCHAT_FILES) expect(`https://cdn.easysocial.in/${file}`).not.toMatch(/es\.chat/);
   });
 
-  it("the loader writes nothing in the browser: it only looks which names are in localStorage", () => {
+  it("the loader writes nothing in the browser: it only looks into localStorage, at one place", () => {
     expect(loader()).not.toMatch(/sessionStorage|indexedDB|document\.cookie|setItem|removeItem|\.clear\(/);
-    expect(loader().match(/.{12}localStorage./g)).toEqual(["Object.keys(localStorage)"]);
+    expect(loader().match(/localStorage/g)).toHaveLength(1);
+    expect(loader()).not.toMatch(/localStorage[.[]/);
   });
 
   // What the app writes, and that it writes nothing before the first message: tests/browser/loading.spec.ts

@@ -111,7 +111,7 @@ test("reading in one tab clears the badge in the other", async ({ context }) => 
   await expect(one.badge).toBeHidden();
 });
 
-test("a reset in a second tab clears the first one, and its draft stays", async ({ context }) => {
+test("a reset in a second tab clears the first one, and its field too", async ({ context }) => {
   const network = newNetwork();
   const { api } = network;
   const one = await tab(context, network);
@@ -127,7 +127,7 @@ test("a reset in a second tab clears the first one, and its draft stays", async 
     await expect(message).toHaveCount(0);
     await expect(starters).toHaveCount(4);
   }
-  await expect(one.field).toHaveValue("half a sen");
+  for (const { field } of [one, two]) await expect(field).toHaveValue("");
   await expect.poll(() => api.lead.over).toBe("CONVERSATION_REVOKED");
   api.leads[0]!.over = null;
   // A late word of the old chat reaches nobody
@@ -140,6 +140,38 @@ test("a reset in a second tab clears the first one, and its draft stays", async 
   await expect.poll(() => api.leads.length).toBe(2);
   await expect(two.sent).toContainText("Sent");
   expect(api.leads).toHaveLength(2);
+});
+
+test("a reset empties the field: here, in a minimised tab, and for a text that the last chat left over", async ({
+  context,
+}) => {
+  const network = newNetwork();
+  const { api } = network;
+  const [one, two] = [await tab(context, network), await tab(context, network)];
+  await startChat(one.page, network);
+  const startNew = async () => {
+    await one.menuButton.click();
+    await one.menu.getByRole("menuitem", { name: "Start new chat" }).click();
+    await one.host.getByRole("button", { name: "Start new chat" }).click();
+  };
+  await two.launcher.click();
+  await expect(two.message).toHaveCount(1);
+  await two.field.fill("in the other tab");
+  await two.close.click();
+  await one.field.fill("half a sen");
+  await startNew();
+  await expect(one.starters).toHaveCount(4);
+  await expect(one.field).toHaveValue("");
+  await two.launcher.click();
+  await expect(two.field).toHaveValue("");
+
+  // Without a reset a draft stays, also when the API ends the chat
+  await write(one.page, "Again");
+  await expect.poll(() => api.leads[1]?.sockets.size).toBe(2);
+  await one.field.fill("still here");
+  api.end(api.leads[1]!, "CONVERSATION_EXPIRED");
+  await expect(one.message).toHaveCount(0);
+  await expect(one.field).toHaveValue("still here");
 });
 
 test("a new widget key of the same business: the conversation goes on", async ({ context }) => {

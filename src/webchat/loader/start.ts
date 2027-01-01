@@ -1,7 +1,8 @@
-import { h, icon } from "../../core/dom";
+import { h } from "../../core/dom";
 import type { WebChatApp, WebChatPanel } from "../app-interface";
 import { paint } from "../colour";
-import { readLauncher } from "../contract";
+import type { WireSettings } from "../contract";
+import { hasWhatsappLink, readLauncher } from "../contract";
 import { hasStoredChat } from "../conversation/store";
 import { DEFAULT_LAUNCHER } from "../settings";
 import { LOADER_TEXT } from "../strings";
@@ -11,22 +12,23 @@ import styles from "./loader.scss?inline";
 import { keepOnPage, watchPage } from "./page";
 import type { SettingsSource } from "./settings-source";
 import { loadWithRetry } from "./settings-source";
+import { once, sleep } from "./wait";
 
 export interface StartOptions {
   widgetKey: string;
   apiBase: string;
   source: SettingsSource;
   /**
-   * Loads `app.js`. Called when the Visitor first opens the chat, or at once for a Visitor who has one already, and again
-   * if that failed.
+   * Loads `app.js`. Called when the Visitor first opens the chat, or after the page's `load` for a Visitor who has one
+   * already, and again if that failed.
    */
   loadApp: (attempt: number) => Promise<WebChatApp>;
 }
 
 /** Only looks: the loader never writes. */
-const isReturning = (apiBase: string) => {
+const isReturning = (apiBase: string, isOngoing?: boolean) => {
   try {
-    return hasStoredChat(Object.keys(localStorage), apiBase);
+    return hasStoredChat(localStorage, apiBase, isOngoing);
   } catch {
     // The browser gives no access, so nothing can be there
     return false;
@@ -35,12 +37,23 @@ const isReturning = (apiBase: string) => {
 
 const MARK_PATH =
   "M12 3.5c5 0 9 3.5 9 8s-4 8-9 8c-1 0-2-.15-2.9-.42L4.5 21l.95-3.85C3.9 15.7 3 13.7 3 11.5c0-4.5 4-8 9-8Z";
+const SVG = "http://www.w3.org/2000/svg";
+const createMark = () => {
+  const svg = document.createElementNS(SVG, "svg");
+  const path = document.createElementNS(SVG, "path");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  path.setAttribute("d", MARK_PATH);
+  svg.append(path);
+  return svg;
+};
 /** Pixels of page scrolling after which the tab shortens to the mark. */
 const SHORTEN_AT = 160;
 /** `:not(#_#_)` is true for everything and weighs more than the page's own `!important` rules for these classes. */
 const WHATSAPP = ".es-chat-container:not(.es-inline):not(#_#_)";
 const WHATSAPP_BUTTON = `${WHATSAPP} .es-chat-iconButton`;
 const HIDE_WHATSAPP = `${WHATSAPP_BUTTON},${WHATSAPP} .es-notification-bubble{display:none!important}`;
+/** The WhatsApp script finds itself by this name too. */
+const WHATSAPP_COMES = `${WHATSAPP},script[src*="es.chat"]`;
 /** `app.js` that takes longer counts as not loaded. Long enough for a slow phone connection. */
 const APP_TIMEOUT_MS = 20_000;
 /** A tap on the WhatsApp widget opens its chat box within this time. */
@@ -48,22 +61,6 @@ const WHATSAPP_OPENS_MS = 500;
 
 const log = (message: string) => console.info(`[Web chat] ${message}`);
 
-/**
- * Waits until the page is parsed, not for its deferred scripts: React refuses a page with a foreign element between its
- * own, but not after them.
- */
-const whenBodyReady = (doc: Document) =>
-  doc.readyState !== "loading"
-    ? Promise.resolve()
-    : new Promise<void>((resolve) => doc.addEventListener("readystatechange", () => resolve(), { once: true }));
-
-/** Firefox and Safari count a module that is asked for earlier as a part of the page, and its `load` waits for it. */
-const whenPageLoaded = () =>
-  document.readyState === "complete"
-    ? Promise.resolve()
-    : new Promise<unknown>((resolve) => window.addEventListener("load", resolve, { once: true }));
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The button of a WhatsApp widget that the page shows, apart from our own rule. */
 const findWhatsappButton = () =>
   [...document.querySelectorAll(WHATSAPP)]
@@ -119,7 +116,17 @@ export const startWebChat = async ({
     whatsapp.stop();
     return null;
   }
-  await whenBodyReady(document);
+  // Until the page is parsed, not for its deferred scripts: React refuses a page with a foreign element between its own,
+  // but not after them
+  if (document.readyState === "loading") await once(document, "readystatechange");
+  let asked: Promise<boolean | undefined> | undefined;
+  /** Whether Web chat has nothing for this Visitor: no conversation, no new one now, and no link to WhatsApp. */
+  const isClosed = () =>
+    (asked ??= (async () =>
+      !hasWhatsappLink(payload as WireSettings) && !isReturning(apiBase, true) && source.isClosed?.(widgetKey))());
+  // Before our button shows. The WhatsApp one may not be there yet: without it ours stays, as there is nothing else
+  if (document.querySelector(WHATSAPP_COMES) && (await isClosed()))
+    for (let i = 0; i < 6 && !findWhatsappButton(); i++) await sleep(WHATSAPP_OPENS_MS);
   await whatsapp.closed();
   whatsapp.stop();
 
@@ -129,19 +136,20 @@ export const startWebChat = async ({
   ]);
   // What it says is in the launcher's name
   const badge = h("span", { className: "badge" });
+  const name = LOADER_TEXT.launcher(settings.name);
   const launcher = h(
     "button",
     {
       className: "launcher",
       attrs: {
         type: "button",
-        "aria-label": LOADER_TEXT.launcher(settings.name),
+        "aria-label": name,
         "aria-haspopup": "dialog",
         "aria-expanded": "false",
       },
       style: { backgroundColor: colours.background, color: colours.text },
     },
-    [label, icon(MARK_PATH, "0 0 24 24", "currentColor"), h("span", { className: "spinner" }), badge],
+    [label, createMark(), h("span", { className: "spinner" }), badge],
   );
   // In the page before it has text, so that screen readers announce the text
   const notice = h("p", { className: "notice", attrs: { role: "status" } });
@@ -166,22 +174,22 @@ export const startWebChat = async ({
   let attempts = 0;
   /** The page does not want the chat. */
   let isGone = false;
-  /** The last try to open the chat or to load it failed. */
-  let hasFailed = false;
+  /** The last try to open the chat or to load it failed, or it has nothing for this Visitor. */
+  let isUseless = false;
 
   const readDirection = () => (frame.dir = getComputedStyle(document.body).direction);
 
   const hide = () => {
-    isOpen = false;
-    panel?.hide();
-    launcher.hidden = false;
+    isOpen = launcher.hidden = false;
     launcher.setAttribute("aria-expanded", "false");
+    panel?.hide();
   };
 
   const show = (app: WebChatPanel, mayTakeFocus: () => boolean) => {
     const takeFocus = mayTakeFocus();
     const from = launcher.getBoundingClientRect();
     notice.textContent = "";
+    isUseless = false;
     isOpen = true;
     launcher.hidden = true;
     launcher.setAttribute("aria-expanded", "true");
@@ -191,8 +199,7 @@ export const startWebChat = async ({
   };
 
   const setUnread = (count: number) => {
-    const label = LOADER_TEXT.launcher(settings.name);
-    launcher.setAttribute("aria-label", count ? `${label}, ${LOADER_TEXT.unread(count)}` : label);
+    launcher.setAttribute("aria-label", name + (count ? `, ${LOADER_TEXT.unread(count)}` : ""));
     badge.textContent = count ? (count > 99 ? "99+" : String(count)) : "";
     // Heard, not seen, as the badge shows it. Not what was there already when the page loaded
     if (unread !== null && count > unread && !isOpen) {
@@ -217,9 +224,11 @@ export const startWebChat = async ({
       requestClose() {
         hide();
         launcher.focus();
+        if (isUseless) handBack();
       },
       embed: { widgetKey, apiBase },
       setUnread,
+      setClosed: (isClosed) => (isUseless = isClosed),
       remove() {
         leave();
         log("Hidden: the API says that Web chat is not for this page.");
@@ -241,13 +250,19 @@ export const startWebChat = async ({
     removeHost();
     if (mayTakeFocus) findWhatsappButton()?.focus();
   };
-  /** The chat cannot run: the WhatsApp widget, if there is one, takes its place again. */
+  /** The chat is of no use: the WhatsApp widget, if there is one, takes its place again. */
   const handBack = (mayTakeFocus?: boolean) => {
-    hasFailed = true;
+    isUseless = true;
     if (isGone || !findWhatsappButton()) return isGone;
     leave(mayTakeFocus);
-    log("The chat could not be loaded.");
+    log("Hidden: WhatsApp takes its place.");
     return true;
+  };
+  /** Not while the chat is open: then after it is closed. */
+  const giveWay = async () => {
+    // Once the app is here it knows better
+    if (!panel && findWhatsappButton() && (await isClosed())) isUseless = true;
+    if (isUseless && !isOpen && !isWaiting) handBack();
   };
 
   launcher.addEventListener("click", async () => {
@@ -269,10 +284,8 @@ export const startWebChat = async ({
         }
       }
       if (!isGone) show(panel, mayTakeFocus);
-      hasFailed = false;
     } catch {
-      isOpen = launcher.hidden = false;
-      launcher.setAttribute("aria-expanded", "false");
+      hide();
       if (handBack(mayTakeFocus())) return;
       notice.classList.remove("heard");
       notice.textContent = LOADER_TEXT.loadFailed;
@@ -290,10 +303,8 @@ export const startWebChat = async ({
   const onScroll = () => launcher.classList.toggle("short", window.scrollY > SHORTEN_AT);
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
-  // It may come only after our failure
-  const stopWatching = watchPage(() => {
-    if (hasFailed && !isWaiting) handBack();
-  });
+  // It may come only after us
+  const stopWatching = watchPage(giveWay);
   const wasFocused = mayMoveFocus() && document.activeElement?.matches(WHATSAPP_BUTTON);
   const dispose = () => {
     if (isGone) return;
@@ -311,14 +322,14 @@ export const startWebChat = async ({
   });
   const stopHiding = addStyles(document, HIDE_WHATSAPP, host.element);
   if (wasFocused) launcher.focus();
+  // Nothing of ours was painted yet
+  await giveWay();
   // Unread messages show before the chat is opened. If this fails, opening the chat tries again
-  if (isReturning(apiBase)) {
-    whenPageLoaded()
+  if (!isGone && isReturning(apiBase)) {
+    // Firefox and Safari count a module that is asked for earlier as a part of the page, and its `load` waits for it
+    (document.readyState === "complete" ? sleep(0) : once(window, "load"))
       .then(load)
-      .then(
-        () => (hasFailed = false),
-        () => isWaiting || handBack(),
-      );
+      .catch(() => isWaiting || handBack());
   }
   return host.element;
 };

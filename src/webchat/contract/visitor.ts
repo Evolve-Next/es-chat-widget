@@ -58,6 +58,8 @@ export const reactTo = (messageId: string, emoji: string): Submission => ({
 export interface VisitorContext {
   page_url?: string;
   page_title?: string;
+  /** Newer than our copy of the contract. With a first message: the page of the website where the Visitor arrived. */
+  landing_page_url?: string;
   referrer?: string;
   utm?: Partial<Record<"source" | "medium" | "campaign" | "term" | "content", string>>;
   device_type?: "mobile" | "tablet" | "desktop";
@@ -344,13 +346,13 @@ export const seconds = (value: unknown): number => {
 };
 
 /**
- * What a refusal asks of the widget:
+ * What a refusal asks of Web chat:
  *
  * - `transient` — nobody answered, or not for now: try the same again
  * - `expired`, `revoked` — the conversation is over for this browser
  * - `credential` — the API does not know this secret
  * - `hidden` — Web chat is not for this page: disabled, or another website
- * - `update` — this widget is too old
+ * - `update` — this version of Web chat is too old
  * - `cursor` — reload the history
  * - `verify` — a check that the Visitor is a person comes first
  * - `unavailable` — no new messages now; never repeated without the Visitor
@@ -481,7 +483,7 @@ export const readFrame = (value: unknown): Change | Signal | null => {
   }
 };
 
-/** What the widget says on the socket. */
+/** What Web chat says on the socket. */
 export type VisitorFrame =
   | { event: "message.delivered" | "message.read"; data: { through_message_id: string } }
   | { event: "typing.changed"; data: { typing: boolean } }

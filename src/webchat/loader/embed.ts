@@ -21,10 +21,10 @@ const isLoader = (script: HTMLScriptElement) => {
  * Finds the `<script>` that loaded Web chat. `document.currentScript` covers plain, async and injected scripts; the
  * search covers pages where an optimizer runs scripts in its own way.
  */
-export const findLoaderScript = (doc: Document = document): HTMLScriptElement | null => {
-  const current = doc.currentScript;
+export const findLoaderScript = (): HTMLScriptElement | null => {
+  const current = document.currentScript;
   if (current instanceof HTMLScriptElement && isLoader(current)) return current;
-  return [...doc.querySelectorAll<HTMLScriptElement>("script[data-widget-key]")].find(isLoader) ?? null;
+  return [...document.querySelectorAll<HTMLScriptElement>("script[data-widget-key]")].find(isLoader) ?? null;
 };
 
 /** @returns null when the script has no `data-widget-key` */

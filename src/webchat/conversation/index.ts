@@ -74,6 +74,8 @@ export interface ConversationState {
   capabilities: Capabilities;
   /** The conversation ended by itself, and these texts were not sent. Send them with `confirmNewChat`. */
   ended: { reason: "expired" | "revoked"; drafts: string[] } | null;
+  /** Goes up with each "Start new chat", of any tab: nothing that was typed before it stays. */
+  resetCount: number;
   /** A reset is done here, but the API does not know it yet. */
   isResetIncomplete: boolean;
   /** The browser stores nothing: a reload or leaving the page may end the conversation. */
@@ -194,6 +196,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
   let ended: ConversationState["ended"] = null;
   let capabilities: Capabilities = ALL;
   let isResetIncomplete = false;
+  let resetCount = 0;
   /** Identities under other widget keys were tried, and none is of this business. */
   let strangersTried = false;
   /** Our word about the identity may not be the last one yet: nothing goes out under it. */
@@ -253,6 +256,8 @@ export const createConversation = (options: ConversationOptions): Conversation =
       // Its read state may be back: we wrote it after it was removed, and before we heard of the end
       store.forgetSeen(session.identity.id);
       if ((drafts.length || isNews) && !isReset) giveBack(reason ?? "revoked", drafts);
+      // A tab that slept hears of a reset when nothing is left of it. Then nothing says why the conversation is gone
+      if (isReset || !reason) resetCount++;
       if (!isReset) lookFor(missing);
       replaceSession();
       adoptOrphans();
@@ -432,6 +437,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
     }
     missing.clear();
     ended = null;
+    resetCount++;
     store.reset(session.identity?.id);
     replaceSession();
     void revoke();
@@ -677,7 +683,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       if (grew && lastMessageId) alertOnce(lastMessageId);
       changed();
     }
-    if (!answer.ok && !["transient", "refused"].includes(answer.verdict)) return over(answer);
+    if (!answer.ok && OVER.has(answer.verdict)) return over(answer);
     if (!answer.ok) unreadNotBefore = answer.retryAfterMs && clock.now() + answer.retryAfterMs;
     pollUnread();
   }
@@ -694,7 +700,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
     void opened.settle(api.availability(identity?.accepted ? identity.secret : null)).then((answer) => {
       if (version !== availabilityVersion || opened !== session.opened) return;
       if (answer.ok) return availability(answer.value);
-      if (!["transient", "refused"].includes(answer.verdict)) return over(answer);
+      if (OVER.has(answer.verdict)) return over(answer);
       if (!isAvailable()) recheckAvailability(answer.retryAfterMs);
     });
   }
@@ -788,6 +794,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
       isAvailable: isAvailable(),
       capabilities,
       ended,
+      resetCount,
       isResetIncomplete,
       isMemoryOnly: store.blocked,
     };
@@ -881,7 +888,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
     }
     session.live?.typing(false);
     const id = newId("cmsg_");
-    session.outbox.add(id, submission, session.identity?.accepted ? page.current() : firstContact);
+    session.outbox.add(id, submission, { ...page.current(), ...(!session.identity?.accepted && firstContact) });
     changed();
     return id;
   };
@@ -940,7 +947,7 @@ export const createConversation = (options: ConversationOptions): Conversation =
         if (!answer.ok) {
           stream.isLoadingOlder = false;
           if (answer.verdict === "cursor") live?.reload();
-          else if (!["transient", "refused"].includes(answer.verdict)) return over(answer);
+          else if (OVER.has(answer.verdict)) return over(answer);
           break;
         }
         // The history may have been loaded anew in the meantime.

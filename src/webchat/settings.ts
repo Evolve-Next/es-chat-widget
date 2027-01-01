@@ -28,7 +28,6 @@ export type LauncherSettings = Pick<WebChatSettings, "name" | "primaryColor" | "
 /** Used for fields the API left out (settings decision #2820, item 4). */
 export const DEFAULT_LAUNCHER = { name: "Chat", primaryColor: "#2563EB" } as const;
 export const DEFAULT_SETTINGS = {
-  ...DEFAULT_LAUNCHER,
   colorScheme: "auto",
   welcomeMessage: "Hello! How can we help you?",
   unavailableMessage: "We're currently unavailable. Please try again later.",

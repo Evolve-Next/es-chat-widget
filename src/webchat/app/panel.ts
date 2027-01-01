@@ -33,8 +33,13 @@ import { websiteIsDark } from "./website";
 const newTabLink = (className: string, label: string, href: string) =>
   h("a", { className, attrs: { href, ...NEW_TAB } }, [h("span", { text: label }), newTabNote()]);
 
+/** Not `at(-1)`: Safari before 15.4 has none. */
+const lastOf = (items: ChatItem[]) => items[items.length - 1];
+
 /** Six seconds after acceptance without a reply or typing cursor (D11). */
 const LATER_MS = 6000;
+
+const isStarting = ({ items }: ConversationState) => items.some(({ status }) => status === "sending");
 
 /** What the chat can do besides text. */
 export interface Extras {
@@ -110,8 +115,8 @@ export const mountPanel = (
   let starterUsed = false;
   const starters = settings.starters.map((label) => {
     const starter = button("starter", "", () => {
-      // A second tap while the first message is on its way would start with two
-      if (!conversation.getState().items.length && send(label, starter)) {
+      // A second tap while the first message is on its way would start with two. One that failed is not on its way
+      if (!isStarting(conversation.getState()) && send(label, starter)) {
         starterUsed = true;
         focusHome();
       }
@@ -268,9 +273,6 @@ export const mountPanel = (
     behind: () => parts,
     onConfirm() {
       if (!isAskedFor()) return focusHome();
-      // A text of the chat before this one, which is still asked about, was not meant
-      const { ended } = conversation.getState();
-      if (ended) composer.restore(ended.drafts.join("\n"));
       conversation.reset();
       focusHome();
     },
@@ -378,7 +380,7 @@ export const mountPanel = (
     laterTimer = undefined;
   };
   const updateWait = (state: ConversationState, status: Status | null) => {
-    const last = state.items.at(-1);
+    const last = lastOf(state.items);
     const isWaiting =
       isOpen &&
       (!status || status === "reconnecting") &&
@@ -397,7 +399,7 @@ export const mountPanel = (
         laterTimer = undefined;
         if (!isOpen || destroyed) return;
         laterUsed = true;
-        laterKey = currentItems.at(-1)?.key ?? null;
+        laterKey = lastOf(currentItems)?.key ?? null;
         say(APP_TEXT.waiting);
         redraw();
       }, LATER_MS);
@@ -435,8 +437,7 @@ export const mountPanel = (
         items.some(({ sender }) => sender === "visitor"),
       );
     panel.classList.toggle("fresh", !items.length);
-    const isStarting = items.some(({ status }) => status === "sending");
-    starterGroup.hidden = phase !== "welcome" || !starters.length || status === "unavailable" || isStarting;
+    starterGroup.hidden = phase !== "welcome" || !starters.length || status === "unavailable" || isStarting(state);
     loading.hidden = phase !== "loading" || items.length > 0;
     drawOlder(state);
     list.update(
@@ -480,6 +481,7 @@ export const mountPanel = (
   let destroyed = false;
   let isDrawing = false;
   let isFollowing = false;
+  let resetCount = 0;
   let lastKey: string | null = null;
   const draw = () => {
     if (destroyed) return;
@@ -493,11 +495,14 @@ export const mountPanel = (
       else closeOnly();
       return;
     }
+    if (state.resetCount !== resetCount) composer.clear();
+    resetCount = state.resetCount;
     frame.setUnread?.(state.unreadCount);
+    const status = statusOf(state);
+    frame.setClosed?.(state.phase === "welcome" && status === "unavailable" && !settings.whatsappUrl);
     if (!isOpen) return;
 
     if (confirm.isOpen && !isAskedFor()) confirm.close();
-    const status = statusOf(state);
     updateWait(state, status);
     const flying = motion.flying();
     if (flying) {
@@ -538,7 +543,7 @@ export const mountPanel = (
           : prevIndex >= 0
             ? state.items.slice(prevIndex + 1)
             : motion.hasOrigin() && state.items.length
-              ? [state.items[state.items.length - 1]!]
+              ? [lastOf(state.items)!]
               : [];
       const anchorTopAfter = anchor?.isConnected ? anchor.getBoundingClientRect().top : null;
       const shift = anchorTopBefore !== null && anchorTopAfter !== null ? anchorTopBefore - anchorTopAfter : 0;
@@ -555,7 +560,7 @@ export const mountPanel = (
     if (motion.flying()) pendingDraw = true;
     else motion.pick(null);
     if (state.phase === "welcome" || state.phase === "active") isFollowing = true;
-    lastKey = state.items.at(-1)?.key ?? null;
+    lastKey = lastOf(state.items)?.key ?? null;
 
     // Drawing can have moved focus itself, such as back from a list that closed
     const now = activeElement();

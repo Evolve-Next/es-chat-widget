@@ -35,7 +35,7 @@ export interface PagePort {
   onChange(listener: () => void): () => void;
   /** The page is going away. */
   onLeave(listener: () => void): () => void;
-  /** Where the Visitor came from and landed. */
+  /** Where the Visitor came from and landed. Nothing that `current` has. */
   firstContact(): VisitorContext;
   /** Where the Visitor is now. */
   current(): VisitorContext;

@@ -2,7 +2,8 @@ import type { Clock } from "./ports";
 
 /**
  * A stretch of time, such as "while this conversation is open". What waits inside it never comes back once it is over,
- * so code after an `await` needs no check of its own that it still matters.
+ * so code after an `await` needs no check of its own that it still matters. Not the Scope of the glossary, which says
+ * whose a conversation is.
  */
 export class Scope {
   private _cancels = new Set<() => void>();
