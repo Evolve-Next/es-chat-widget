@@ -250,6 +250,32 @@ test.describe("WhatsApp chat box already open when Web chat gets ready", () => {
     expect(errors).toEqual([]);
   });
 
+  test("a tap on the WhatsApp button just before ours comes: its box still opens, and ours waits", async ({ page }) => {
+    let releaseSettings = () => {};
+    const gate = new Promise<void>((resolve) => (releaseSettings = resolve));
+    const { errors } = await visit(page, {
+      whatsapp: "right",
+      api: async (route) => {
+        await gate;
+        await reply(answerSettings("default"))(route);
+      },
+    });
+    const theirs = page.locator(".es-chat-iconButton");
+    await expect(theirs).toBeVisible();
+    // Safari gives a button no focus at a tap; with the keyboard it has it everywhere
+    await theirs.focus();
+    await page.keyboard.press("Enter");
+    releaseSettings();
+    await expect(page.locator(".es-chat-box")).toHaveClass(/es-show/);
+    await page.waitForTimeout(1000);
+    await expect(chat(page).host).toHaveCount(0);
+    await page.locator(".es-chat-dismiss").click();
+    await expect(chat(page).launcher).toBeVisible({ timeout: 3000 });
+    // The WhatsApp button had the focus again, and went
+    await expect(chat(page).launcher).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+
   test("the page takes the open WhatsApp box away: ours comes", async ({ page }) => {
     let releaseSettings = () => {};
     const gate = new Promise<void>((resolve) => (releaseSettings = resolve));

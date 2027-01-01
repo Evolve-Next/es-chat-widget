@@ -38,7 +38,8 @@ const MARK_PATH =
 /** Pixels of page scrolling after which the tab shortens to the mark. */
 const SHORTEN_AT = 160;
 const WHATSAPP = ".es-chat-container:not(.es-inline)";
-const HIDE_WHATSAPP = `${WHATSAPP} .es-chat-iconButton,${WHATSAPP} .es-notification-bubble{display:none!important}`;
+const WHATSAPP_BUTTON = `${WHATSAPP} .es-chat-iconButton`;
+const HIDE_WHATSAPP = `${WHATSAPP_BUTTON},${WHATSAPP} .es-notification-bubble{display:none!important}`;
 
 const log = (message: string) => console.info(`[Web chat] ${message}`);
 
@@ -51,18 +52,15 @@ const whenBodyReady = (doc: Document) =>
     ? Promise.resolve()
     : new Promise<void>((resolve) => doc.addEventListener("readystatechange", () => resolve(), { once: true }));
 
-/** Waits until an already-open WhatsApp chat box has closed or left the page, so Web chat never covers it. */
-const whenWhatsappClosed = (doc: Document) => {
-  const openBox = `${WHATSAPP} .es-chat-box.es-show`;
-  if (!doc.querySelector(openBox)) return Promise.resolve();
-  return new Promise<void>((resolve) => {
-    const timer = setInterval(() => {
-      if (!doc.querySelector(openBox)) {
-        clearInterval(timer);
-        resolve();
-      }
-    }, 500);
-  });
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const findWhatsappButton = () => document.querySelector<HTMLElement>(WHATSAPP_BUTTON);
+const isWhatsappFocused = () => Boolean(document.activeElement?.matches(WHATSAPP_BUTTON));
+
+/** Waits until an open WhatsApp chat box has closed or left the page, so Web chat never covers it. */
+const whenWhatsappClosed = async () => {
+  // Perhaps it was tapped just now: its box opens a moment later
+  if (isWhatsappFocused()) await sleep(500);
+  while (document.querySelector(`${WHATSAPP} .es-chat-box.es-show`)) await sleep(500);
 };
 
 /**
@@ -89,7 +87,7 @@ export const startWebChat = async ({
     return null;
   }
   await whenBodyReady(document);
-  await whenWhatsappClosed(document);
+  await whenWhatsappClosed();
 
   const colours = paint(settings.primaryColor, DEFAULT_LAUNCHER.primaryColor);
   const label = h("span", { className: "label", attrs: { "aria-hidden": "true" } }, [
@@ -197,8 +195,9 @@ export const startWebChat = async ({
       },
     ));
 
+  /** The chat cannot run: the WhatsApp widget, if there is one, takes its place again. */
   const handBack = (focus: boolean) => {
-    const button = document.querySelector<HTMLElement>(`${WHATSAPP} .es-chat-iconButton`);
+    const button = findWhatsappButton();
     if (!button) return false;
     dispose();
     removeHost();
@@ -243,6 +242,7 @@ export const startWebChat = async ({
   const onScroll = () => launcher.classList.toggle("short", window.scrollY > SHORTEN_AT);
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
+  const wasFocused = isWhatsappFocused();
   const stopHiding = addStyles(document, HIDE_WHATSAPP, host.element);
   const dispose = () => {
     if (isGone) return;
@@ -257,6 +257,7 @@ export const startWebChat = async ({
     else panel?.hide();
     log("Hidden: the page keeps removing the chat.");
   });
+  if (wasFocused) launcher.focus();
   // Unread messages show before the chat is opened. If this fails, hand back to WhatsApp or retry on click
   if (isReturning(apiBase)) {
     load().catch(() => {
