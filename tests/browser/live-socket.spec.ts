@@ -431,6 +431,8 @@ test("built app.js connects to an API whose address is an IPv6 number", async ({
     await openAndStart(page, `${rig.pageOrigin}/`);
     await expect.poll(() => tried[0]).toContain("ws://[::1]:5999/socket.io/?");
   } finally {
+    // A request can still be on its way to the API that stops now
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     await rig.stop();
   }
 });

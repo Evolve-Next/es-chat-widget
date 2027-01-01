@@ -376,6 +376,8 @@ test("reduced motion runs zero animations anywhere in the shadow root, and react
   expect(await runningAnimations(page)).toBe(0);
   await expect(host.locator(".flight *")).toHaveCount(0);
   await expect(chat(page).sent).toContainText("Sent");
+  // Typing is told only to a chat that is connected
+  await expect.poll(() => api.lead.sockets.size).toBe(1);
 
   api.signal(api.lead, { event: "typing.changed", data: { typing: true } });
   await expect(host.locator(".wait .stroke")).toBeVisible();
@@ -528,6 +530,8 @@ test("dark palette applies to the moving layer, and a team member name rises wit
   await ctrl.pauseNew(true);
   await received.last().getByRole("button", { name: "Pro" }).click();
 
+  await expect(host.locator(".flight .fly")).toBeAttached();
+  await expect(host.locator(".flight .closing .choice-title").first()).toBeAttached();
   const colors = await host.locator(".panel").evaluate((panel) => {
     const fly = panel.querySelector<HTMLElement>(".flight .fly")!;
     const closingTitle = panel.querySelector<HTMLElement>(".flight .closing .choice-title")!;
