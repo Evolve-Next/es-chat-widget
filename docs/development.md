@@ -40,7 +40,7 @@ Dev pages (with `npm run dev` running):
   API (`?fixture=left`, `?min=0`, `?nudge=3`).
 - `/webchat.html` runs Web chat from source with any sample settings (`?settings=full`), against the API in memory of the
   tests, which answers each message; `?built=1` uses the built files, `?dark=1` a dark page, `?person=1` replies with a
-  team member's first name, `?rtl=1` a right-to-left page, `?whatsapp=1` puts the WhatsApp widget beside it.
+  team member's first name, `?rtl=1` a right-to-left page, `?whatsapp=1` loads the WhatsApp widget on the same page.
 - `/compare.html` puts the pre-Vite widget (`reference/v0`) next to the new build for the same token.
 
 ## Layout
@@ -145,7 +145,7 @@ element in JavaScript. Not tried in a real container yet:
 ```
 src/webchat/
   contract/           the ONLY place that knows the API's paths, headers, envelope and field names
-  loader/             → chat.js: embed tag, settings source and retries, host element, keeping it on the page, corner tab launcher, place beside the widget
+  loader/             → chat.js: embed tag, settings source and retries, host element, keeping it on the page, corner tab launcher, hiding the WhatsApp widget
   app/                → app.js: column/full-screen panel, messages, inline choices & calendar, motion, website theme detection, files, notices, composer, "+" menu, scrolling, sound, phone keyboard
   conversation/       the conversation engine, without a screen: identity, sending, tabs, history, live delivery
   media/              files and voice notes, without a screen: uploads, recorder, files as blob: addresses
@@ -159,8 +159,8 @@ src/webchat/
 ```
 
 - **Look ("Page")**: the launcher is a corner tab ("Ask us" + speech mark) flush with the edges that shortens to the mark
-  after 160 px of page scrolling (flush on the side with both inner corners rounded when raised above the WhatsApp
-  widget). Open, the panel is a 460 px full-height column on desktop and fills the visual viewport on a phone (also above
+  after 160 px of page scrolling (flush on the side with both inner corners rounded when raised above the bottom edge on
+  an iPhone). Open, the panel is a 460 px full-height column on desktop and fills the visual viewport on a phone (also above
   the on-screen keyboard). Top line holds only the business name (with optional picture) and close button. On the first
   screen, the welcome heading and starters stand on the message field; when the business is closed, starters hide and the
   closed block takes the place of the field. Messages are set as a page rather than bubbles: Visitor text is a heading

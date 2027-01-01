@@ -6,8 +6,7 @@
  */
 export interface WebChatFrame {
   /**
-   * Element inside the shadow root to render into. `data-side` is `left` or `right`, `dir` comes from the page, and the
-   * CSS variable `--raise` is how far to stay above the normal bottom edge to clear the WhatsApp widget.
+   * Element inside the shadow root to render into. `data-side` is `left` or `right`, and `dir` comes from the page.
    */
   container: HTMLElement;
   /** Adds a stylesheet to the shadow root. */

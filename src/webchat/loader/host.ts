@@ -2,7 +2,7 @@
  * The element Web chat lives in, at the end of `<body>` (see `page.ts`). Everything visible is in its shadow root.
  */
 
-/** One above the WhatsApp widget (2147483000), so that a full-screen chat covers it. */
+/** One above the WhatsApp widget (2147483000). */
 const Z_INDEX = "2147483001";
 
 /** Inline and `!important`, which no page stylesheet can beat. `all` leaves out `direction` and `unicode-bidi`. */
@@ -24,6 +24,31 @@ export interface Host {
   addStyles(css: string): void;
 }
 
+/**
+ * Adds a stylesheet via `adoptedStyleSheets` (so a strict Content-Security-Policy allows it), falling back to a
+ * `<style>` inside `fallback` where that is missing. Appends to and filters the existing list rather than replacing it.
+ */
+export const addStyles = (
+  target: Document | ShadowRoot,
+  css: string,
+  fallback: ParentNode = target,
+  doc: Document = document,
+): (() => void) => {
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    target.adoptedStyleSheets = [...target.adoptedStyleSheets, sheet];
+    return () => {
+      target.adoptedStyleSheets = target.adoptedStyleSheets.filter((item) => item !== sheet);
+    };
+  } catch {
+    const style = doc.createElement("style");
+    style.textContent = css;
+    fallback.append(style);
+    return () => style.remove();
+  }
+};
+
 export const createHost = (content: HTMLElement, doc: Document = document): Host => {
   const element = doc.createElement("es-webchat");
   for (const [name, value] of Object.entries(HOST_STYLE)) element.style.setProperty(name, value, "important");
@@ -40,15 +65,7 @@ export const createHost = (content: HTMLElement, doc: Document = document): Host
   return {
     element,
     addStyles(css) {
-      try {
-        const sheet = new CSSStyleSheet();
-        sheet.replaceSync(css);
-        shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, sheet];
-      } catch {
-        const style = doc.createElement("style");
-        style.textContent = css;
-        shadow.append(style);
-      }
+      addStyles(shadow, css, shadow, doc);
     },
   };
 };

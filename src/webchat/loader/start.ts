@@ -6,10 +6,9 @@ import { hasStoredChat } from "../conversation/store";
 import { DEFAULT_LAUNCHER } from "../settings";
 import { LOADER_TEXT } from "../strings";
 import { followFocus, noteFocus } from "./focus";
-import { createHost, guardKeys } from "./host";
+import { addStyles, createHost, guardKeys } from "./host";
 import styles from "./loader.scss?inline";
 import { keepOnPage } from "./page";
-import { readPlacement, watchPlacement } from "./placement";
 import type { SettingsSource } from "./settings-source";
 import { loadWithRetry } from "./settings-source";
 
@@ -38,6 +37,8 @@ const MARK_PATH =
   "M12 3.5c5 0 9 3.5 9 8s-4 8-9 8c-1 0-2-.15-2.9-.42L4.5 21l.95-3.85C3.9 15.7 3 13.7 3 11.5c0-4.5 4-8 9-8Z";
 /** Pixels of page scrolling after which the tab shortens to the mark. */
 const SHORTEN_AT = 160;
+const WHATSAPP = ".es-chat-container:not(.es-inline)";
+const HIDE_WHATSAPP = `${WHATSAPP} .es-chat-iconButton,${WHATSAPP} .es-notification-bubble{display:none!important}`;
 
 const log = (message: string) => console.info(`[Web chat] ${message}`);
 
@@ -49,6 +50,20 @@ const whenBodyReady = (doc: Document) =>
   doc.readyState !== "loading"
     ? Promise.resolve()
     : new Promise<void>((resolve) => doc.addEventListener("readystatechange", () => resolve(), { once: true }));
+
+/** Waits until an already-open WhatsApp chat box has closed or left the page, so Web chat never covers it. */
+const whenWhatsappClosed = (doc: Document) => {
+  const openBox = `${WHATSAPP} .es-chat-box.es-show`;
+  if (!doc.querySelector(openBox)) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const timer = setInterval(() => {
+      if (!doc.querySelector(openBox)) {
+        clearInterval(timer);
+        resolve();
+      }
+    }, 500);
+  });
+};
 
 /**
  * Loads the public settings and, if Web chat is enabled, draws the launcher. Otherwise the page stays as it is.
@@ -74,6 +89,7 @@ export const startWebChat = async ({
     return null;
   }
   await whenBodyReady(document);
+  await whenWhatsappClosed(document);
 
   const colours = paint(settings.primaryColor, DEFAULT_LAUNCHER.primaryColor);
   const label = h("span", { className: "label", attrs: { "aria-hidden": "true" } }, [
@@ -121,20 +137,11 @@ export const startWebChat = async ({
 
   const readDirection = () => (frame.dir = getComputedStyle(document.body).direction);
 
-  const place = () => {
-    const { raise, blocked } = readPlacement(settings.side, isOpen);
-    if (blocked && isOpen) return hide();
-    frame.style.setProperty("--raise", `${raise}px`);
-    frame.classList.toggle("raised", raise > 0);
-    frame.classList.toggle("blocked", blocked);
-  };
-
   const hide = () => {
     isOpen = false;
     panel?.hide();
     launcher.hidden = false;
     launcher.setAttribute("aria-expanded", "false");
-    place();
   };
 
   const show = (app: WebChatPanel, mayTakeFocus: () => boolean) => {
@@ -146,8 +153,7 @@ export const startWebChat = async ({
     launcher.setAttribute("aria-expanded", "true");
     // Read each time: some sites switch language, and direction, without a page load
     readDirection();
-    place();
-    if (isOpen) app.open(takeFocus, from);
+    app.open(takeFocus, from);
   };
 
   const setUnread = (count: number) => {
@@ -191,6 +197,16 @@ export const startWebChat = async ({
       },
     ));
 
+  const handBack = (focus: boolean) => {
+    const button = document.querySelector<HTMLElement>(`${WHATSAPP} .es-chat-iconButton`);
+    if (!button) return false;
+    dispose();
+    removeHost();
+    if (focus) button.focus();
+    log("The chat could not be loaded.");
+    return true;
+  };
+
   launcher.addEventListener("click", async () => {
     if (isWaiting) return;
     const mayTakeFocus = noteFocus();
@@ -204,6 +220,7 @@ export const startWebChat = async ({
         panel = await load();
         notice.textContent = "";
       } catch {
+        if (isGone || handBack(mayTakeFocus())) return;
         notice.classList.remove("heard");
         notice.textContent = LOADER_TEXT.loadFailed;
         log("The chat could not be loaded.");
@@ -213,8 +230,7 @@ export const startWebChat = async ({
         launcher.classList.remove("loading");
       }
     }
-    // The WhatsApp chat box may have opened while app.js was loading
-    if (!isGone && !frame.classList.contains("blocked")) show(panel, mayTakeFocus);
+    if (!isGone) show(panel, mayTakeFocus);
   });
 
   const stopKeys = guardKeys(container, (event) => panel?.handleKey(event));
@@ -227,11 +243,12 @@ export const startWebChat = async ({
   const onScroll = () => launcher.classList.toggle("short", window.scrollY > SHORTEN_AT);
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
-  const stopPlacement = watchPlacement(place);
+  const stopHiding = addStyles(document, HIDE_WHATSAPP, host.element);
   const dispose = () => {
+    if (isGone) return;
     isGone = true;
     window.removeEventListener("scroll", onScroll);
-    stopPlacement();
+    stopHiding();
     stopKeys();
   };
   const removeHost = keepOnPage(host.element, onAttach, () => {
@@ -240,8 +257,11 @@ export const startWebChat = async ({
     else panel?.hide();
     log("Hidden: the page keeps removing the chat.");
   });
-  place();
-  // Unread messages show before the chat is opened. If this fails, opening the chat tries again
-  if (isReturning(apiBase)) load().catch(() => {});
+  // Unread messages show before the chat is opened. If this fails, hand back to WhatsApp or retry on click
+  if (isReturning(apiBase)) {
+    load().catch(() => {
+      if (!isGone && !isWaiting) handBack(false);
+    });
+  }
   return host.element;
 };

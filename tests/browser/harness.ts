@@ -39,7 +39,8 @@ export interface PageOptions {
   cdn?: string;
   /** Put the WhatsApp widget on the page too, in this corner. */
   whatsapp?: "left" | "right";
-  whatsappNudge?: boolean;
+  /** True for 0 s delay, or a delay in seconds. */
+  whatsappNudge?: boolean | number;
   /** Which script tag comes first. */
   whatsappFirst?: boolean;
   html?: { attributes?: string; css?: string; head?: string; body?: string };
@@ -49,6 +50,10 @@ export interface PageOptions {
   embeds?: number;
   /** Status of app.js by request number, to make it fail. */
   appStatus?: (call: number) => number;
+  /** Custom handler for app.js requests. */
+  app?: (route: Route, call: number) => Promise<unknown>;
+  /** Custom handler for WhatsApp widget config requests. */
+  whatsappApi?: (route: Route) => Promise<unknown>;
 }
 
 export interface Visit {
@@ -79,8 +84,12 @@ export const visit = async (page: Page, options: PageOptions = {}): Promise<Visi
   page.on("pageerror", (error) => visited.errors.push(String(error)));
   page.on("console", (message) => visited.console.push(message.text()));
 
+  const nudgeAttr =
+    options.whatsappNudge !== undefined && options.whatsappNudge !== false
+      ? ` data-nudge="${options.whatsappNudge === true ? 0 : options.whatsappNudge}" data-nudge-text="Hey there! Need assistance?"`
+      : "";
   const whatsappTag = options.whatsapp
-    ? `<script src="${cdn}/es.chat.min.js?t=${options.whatsapp === "left" ? "left" : "default"}"${options.whatsappNudge ? ' data-nudge="0" data-nudge-text="Hey there! Need assistance?"' : ""}></script>`
+    ? `<script src="${cdn}/es.chat.min.js?t=${options.whatsapp === "left" ? "left" : "default"}"${nudgeAttr}></script>`
     : "";
   const tags = [whatsappTag, embedCode(cdn, options.widgetKey).repeat(embeds)];
   if (options.whatsappFirst === false) tags.reverse();
@@ -110,6 +119,7 @@ export const visit = async (page: Page, options: PageOptions = {}): Promise<Visi
 
     if (Object.values(CDN).includes(url.origin)) {
       const isApp = url.pathname.endsWith("/app.js");
+      if (isApp && options.app) return options.app(route, ++appCalls);
       const status = isApp ? (options.appStatus?.(++appCalls) ?? 200) : 200;
       if (status !== 200) return route.fulfill({ status, headers: cors, body: "" });
       const type = url.pathname.endsWith(".css") ? "text/css" : "text/javascript";
@@ -126,6 +136,7 @@ export const visit = async (page: Page, options: PageOptions = {}): Promise<Visi
       return route.fulfill({ status: answer.status, headers: cors, json: answer });
     }
     if (url.origin === API && url.pathname === "/api/v1/whatsapp-widget/data") {
+      if (options.whatsappApi) return options.whatsappApi(route);
       const payload = { ...whatsappFixtures[options.whatsapp === "left" ? "left" : "default"], businessLogo: null };
       return route.fulfill({ headers: cors, json: { status: 200, success: true, message: "success", payload } });
     }

@@ -47,9 +47,10 @@ describe("findLoaderScript", () => {
   });
 });
 
-it("the page gets its keyboard and resize listeners back when Web chat is switched off", async () => {
+it("the page gets its keyboard and scroll listeners and stylesheets back when Web chat is switched off", async () => {
   const added = vi.spyOn(window, "addEventListener");
   const removed = vi.spyOn(window, "removeEventListener");
+  const sheetsBefore = document.adoptedStyleSheets.length + document.styleSheets.length;
   let remove: (() => void) | undefined;
   try {
     const host = await startWebChat({
@@ -63,11 +64,13 @@ it("the page gets its keyboard and resize listeners back when Web chat is switch
         },
       }),
     });
+    expect(document.adoptedStyleSheets.length + document.styleSheets.length).toBe(sheetsBefore + 1);
     host!.shadowRoot!.querySelector<HTMLButtonElement>(".launcher")!.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     remove!();
     expect(host!.isConnected).toBe(false);
-    for (const type of ["resize", "scroll", "keydown", "keypress", "keyup"]) {
+    expect(document.adoptedStyleSheets.length + document.styleSheets.length).toBe(sheetsBefore);
+    for (const type of ["scroll", "keydown", "keypress", "keyup"]) {
       const [name, fn, options] = added.mock.calls.find(([event]) => event === type)!;
       if (typeof options === "boolean") expect(removed).toHaveBeenCalledWith(name, fn, options);
       else expect(removed).toHaveBeenCalledWith(name, fn);

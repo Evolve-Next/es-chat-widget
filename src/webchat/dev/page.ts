@@ -59,6 +59,6 @@ links(
     dark: "dark page",
     person: "person's name",
     rtl: "right to left",
-    whatsapp: "WhatsApp widget beside it",
+    whatsapp: "WhatsApp widget",
   }).map(([name, label]) => [label, toggle(name, has(name) ? null : "1"), has(name)]),
 );

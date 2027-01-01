@@ -70,7 +70,8 @@ test("the chat changes nothing about the page", async ({ page }) => {
   });
   await chat(page).launcher.click();
   await expect(chat(page).dialog).toBeVisible();
-  expect(await state()).toEqual({ ...before, globals: ["ESWebChat"] });
+  // One stylesheet rule hides the WhatsApp widget's launcher and nudge while Web chat is on the page
+  expect(await state()).toEqual({ ...before, sheets: before.sheets + 1, globals: ["ESWebChat"] });
 });
 
 test("typing in the chat does not set off the page's shortcuts", async ({ page }) => {
@@ -148,8 +149,9 @@ test("is not printed on the customer's page, closed or open", async ({ page }) =
   await expect(dialog).toBeVisible();
   await page.emulateMedia({ media: "print" });
   await expect(dialog).toBeHidden({ timeout: 1000 });
-  // The live widget prints as it always has
-  await expect(page.locator(".es-chat-iconButton")).toBeVisible();
+  // While Web chat runs on the page, the WhatsApp button stays hidden in print too; the page itself still prints
+  await expect(page.locator(".es-chat-iconButton")).toBeHidden();
+  await expect(page.locator("main")).toBeVisible();
 });
 
 test("a large page font size or odd page CSS does not change the button", async ({ page, browser }) => {

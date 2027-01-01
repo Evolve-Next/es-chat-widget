@@ -28,8 +28,10 @@ page down, and must not break one, also when our API is down.
   browser, or 1000 times with one). Not beside `<body>`: React 18 that renders the
   whole document (Next.js, Remix) allows foreign elements after its own in the body and nowhere else, and would throw the
   page and the chat away. Key events from inside the chat are stopped before the page's own shortcuts see them.
-- **Web chat makes room.** It reads the WhatsApp widget's public classes and moves above its launcher, or steps aside while
-  its chat box is open. The WhatsApp widget knows nothing about Web chat.
+- **One widget on a page.** While Web chat's button is on the page, one document stylesheet rule hides the WhatsApp
+  widget's launcher and nudge (not an open chat box or an inline widget). Where Web chat does not run or `app.js` cannot
+  be loaded, the rule is absent or removed so the WhatsApp widget stays or returns unchanged. The WhatsApp widget knows
+  nothing about Web chat.
 
 ## Consequences
 
