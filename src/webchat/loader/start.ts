@@ -228,7 +228,8 @@ export const startWebChat = async ({
       },
       embed: { widgetKey, apiBase },
       setUnread,
-      setClosed: (isClosed) => (isUseless = isClosed),
+      // A start without an answer may be a conversation by now
+      setClosed: (isClosed) => (isUseless = isClosed && !isReturning(apiBase, true)),
       remove() {
         leave();
         log("Hidden: the API says that Web chat is not for this page.");
@@ -260,8 +261,8 @@ export const startWebChat = async ({
   };
   /** Not while the chat is open: then after it is closed. */
   const giveWay = async () => {
-    // Once the app is here it knows better
-    if (!panel && findWhatsappButton() && (await isClosed())) isUseless = true;
+    // Once the app is here it knows better, also when it came while we asked
+    if (!panel && findWhatsappButton() && (await isClosed()) && !panel) isUseless = true;
     if (isUseless && !isOpen && !isWaiting) handBack();
   };
 

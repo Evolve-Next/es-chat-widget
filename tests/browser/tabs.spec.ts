@@ -174,6 +174,36 @@ test("a reset empties the field: here, in a minimised tab, and for a text that t
   await expect(one.field).toHaveValue("still here");
 });
 
+test("a reset in one tab starts the other one anew too, also while it asks about an earlier chat", async ({
+  context,
+}) => {
+  const network = newNetwork();
+  const { api } = network;
+  const [one, two] = [await tab(context, network), await tab(context, network)];
+  await startChat(one.page, network);
+  await two.launcher.click();
+  await expect(two.message).toHaveCount(1);
+  network.lose("request", "POST /messages", 50);
+  await write(two.page, "not sent");
+  await expect(two.sent).toHaveCount(2);
+  await two.page.waitForTimeout(300);
+  api.end(api.lead, "CONVERSATION_EXPIRED");
+  const draft = two.host.locator(".draft");
+  await expect(draft).toHaveText("not sent");
+  await one.host.locator(".ended").getByRole("button", { name: "Start new chat" }).click();
+  await write(one.page, "A new start");
+  await expect.poll(() => api.leads.length).toBe(2);
+  await expect(one.sent).toContainText("Sent");
+  await expect(two.message).toHaveCount(1);
+  await expect(draft).toHaveText("not sent");
+  await one.menuButton.click();
+  await one.menu.getByRole("menuitem", { name: "Start new chat" }).click();
+  await one.host.getByRole("button", { name: "Start new chat" }).click();
+  await expect(two.message).toHaveCount(0);
+  await expect(draft).toHaveCount(0);
+  await expect(two.field).toHaveValue("");
+});
+
 test("a new widget key of the same business: the conversation goes on", async ({ context }) => {
   const network = newNetwork();
   const { api } = network;

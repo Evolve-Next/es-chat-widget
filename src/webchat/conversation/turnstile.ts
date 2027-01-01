@@ -36,16 +36,19 @@ const loadScript = (document: Document, view: Window): Promise<Turnstile> =>
   new Promise((resolve, reject) => {
     const script = document.createElement("script");
     let isTheirs = false;
-    // Each script's `load` comes right behind it
-    const note = ({ target }: Event) => {
-      if (target !== script && view.turnstile) isTheirs = true;
+    // Each script's `load` comes right behind it. Not every one reaches the document, so we look by the clock too: ours
+    // is never there then, as it goes in the task in which it came
+    const note = (event?: Event) => {
+      if (event?.target !== script && view.turnstile) isTheirs = true;
     };
+    const timer = setInterval(note, 20);
     script.src = SCRIPT_URL;
     script.async = true;
     script.onload = script.onerror = () => {
       const { turnstile } = view;
       if (!isTheirs) delete view.turnstile;
       document.removeEventListener("load", note, true);
+      clearInterval(timer);
       script.remove();
       if (turnstile) resolve(turnstile);
       else reject(new Error("Turnstile could not be loaded"));

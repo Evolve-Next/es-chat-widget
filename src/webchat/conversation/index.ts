@@ -255,9 +255,12 @@ export const createConversation = (options: ConversationOptions): Conversation =
       const { drafts, missing } = session.outbox.takeDrafts();
       // Its read state may be back: we wrote it after it was removed, and before we heard of the end
       store.forgetSeen(session.identity.id);
-      if ((drafts.length || isNews) && !isReset) giveBack(reason ?? "revoked", drafts);
       // A tab that slept hears of a reset when nothing is left of it. Then nothing says why the conversation is gone
-      if (isReset || !reason) resetCount++;
+      if (isReset || !reason) {
+        ended = null;
+        resetCount++;
+      }
+      if ((drafts.length || isNews) && !isReset) giveBack(reason ?? "revoked", drafts);
       if (!isReset) lookFor(missing);
       replaceSession();
       adoptOrphans();

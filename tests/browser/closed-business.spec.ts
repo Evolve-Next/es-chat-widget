@@ -169,6 +169,85 @@ test("a start whose answer got lost may be a conversation: Web chat stays", asyn
   await expect(sent).toContainText("Hello");
 });
 
+test("a start whose answer got lost, then closed: Web chat stays after the Visitor closes the chat", async ({
+  page,
+}) => {
+  const { network } = await visit(page, { settings: NO_LINK, whatsapp: "right" });
+  const { launcher, field, close, unavailable } = chat(page);
+  await launcher.click();
+  network.lose("response", "POST /conversations", 50);
+  await field.fill("Hello");
+  await field.press("Enter");
+  await expect.poll(() => network.api.leads.length).toBe(1);
+  network.api.business.isAvailable = false;
+  await close.click();
+  await launcher.click();
+  await expect(unavailable).toBeVisible();
+  await close.click();
+  await page.waitForTimeout(500);
+  await expect(launcher).toBeVisible();
+  await expect(theirs(page)).toBeHidden();
+});
+
+test("a start that is slow, then closed: Web chat stays, and the conversation goes on", async ({ page }) => {
+  const { network } = await visit(page, { settings: NO_LINK, whatsapp: "right" });
+  const { launcher, field, close, unavailable, sent } = chat(page);
+  let release = () => {};
+  const wait = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/webchat/conversations", async (route) => {
+    if (route.request().method() === "POST") await wait;
+    await route.fallback();
+  });
+  await launcher.click();
+  await field.fill("Hello");
+  await field.press("Enter");
+  await expect(field).toHaveValue("");
+  await close.click();
+  network.api.business.isAvailable = false;
+  await launcher.click();
+  await expect(unavailable).toBeVisible();
+  await close.click();
+  await page.waitForTimeout(300);
+  await expect(launcher).toBeVisible();
+  network.api.business.isAvailable = true;
+  release();
+  await expect.poll(() => network.api.leads.length).toBe(1);
+  await launcher.click();
+  await expect(sent).toContainText("Hello");
+});
+
+test('a conversation starts while the question is on its way: a late "closed" changes nothing', async ({ page }) => {
+  const network = newNetwork();
+  await visit(page, { network, settings: NO_LINK });
+  const { launcher, close } = chat(page);
+  await expect(launcher).toBeVisible();
+  let release = () => {};
+  const wait = new Promise<void>((resolve) => (release = resolve));
+  let asked = 0;
+  // The first question is the one of the loader: its answer comes last, and says closed
+  await page.route("**/webchat/availability", async (route) => {
+    if (asked++) return route.fallback();
+    await wait;
+    network.api.business.isAvailable = false;
+    await route.fallback();
+  });
+  await page.evaluate((src) => {
+    const script = document.createElement("script");
+    script.src = src;
+    document.body.append(script);
+  }, `${CDN.easysocial}/es.chat.min.js?t=default`);
+  await expect.poll(() => asked).toBe(1);
+  await startChat(page, network);
+  const answer = page.waitForResponse("**/webchat/availability");
+  release();
+  await answer;
+  await page.waitForTimeout(300);
+  await close.click();
+  await page.waitForTimeout(300);
+  await expect(launcher).toBeVisible();
+  await expect(theirs(page)).toBeHidden();
+});
+
 for (const [name, options, asks] of [
   ["with the link", { settings: wireFixtures.default, whatsapp: "right" }, 0],
   ["without a WhatsApp widget", { settings: NO_LINK }, 0],

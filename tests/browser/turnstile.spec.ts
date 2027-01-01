@@ -92,6 +92,34 @@ test("the page's own one comes while ours is on its way: it stays, and the check
   expect(await nameOf(page)).toBe("theirs");
 });
 
+for (const way of ["its tag is removed at once", "its tag is in a shadow root", "it is fetched and run"]) {
+  test(`the page's own one comes while ours is on its way, ${way}: it stays`, async ({ page }) => {
+    let release = () => {};
+    const visited = await visit(page);
+    await serve(page, visited, new Promise<void>((resolve) => (release = resolve)));
+    const { sent } = await write(page);
+    await expect(page.locator(`script[src^="${ADDRESS}"]`)).toHaveCount(1);
+    await page.evaluate(
+      ({ src, way, code }) => {
+        if (way.includes("fetched")) return (0, eval)(code);
+        const script = document.createElement("script");
+        script.src = src;
+        const box = document.createElement("div");
+        document.body.append(box);
+        (way.includes("shadow") ? box.attachShadow({ mode: "open" }) : document.head).append(script);
+        if (way.includes("removed")) script.remove();
+      },
+      { src: ADDRESS, way, code: script("theirs", true) },
+    );
+    await expect.poll(() => nameOf(page)).toBe("theirs");
+    // Nothing tells us of this one, so we look for it every few moments
+    await page.waitForTimeout(100);
+    release();
+    await expect(sent).toContainText("Sent");
+    expect(await nameOf(page)).toBe("theirs");
+  });
+}
+
 test("the page has one already: ours is not asked for, and theirs stays", async ({ page }) => {
   const network = newNetwork();
   const visited = await visit(page, { network });
