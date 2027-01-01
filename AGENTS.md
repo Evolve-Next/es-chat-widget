@@ -27,3 +27,17 @@ with no internals, commands or API details.
 Web chat: `npm run build`, `npm run test:browser`, then `/webchat.html` and the "Web chat" stories. Widget:
 `npm run check`, then with `npm run dev` running: `/` (playground), `/embed.html` (built bundle) and `/compare.html`
 (against v0) in the integrated browser, plus the affected stories in `npm run storybook`.
+
+## Agent skills
+
+### Issue tracker
+
+Track issues and specs in GitHub Issues for `Evolve-Next/es-chat-widget`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the five default triage labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+This single-context repo uses `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
