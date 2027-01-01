@@ -528,7 +528,11 @@ test("dark palette applies to the moving layer, and a team member name rises wit
   await expect(received.last().locator(".choice")).toHaveCount(3);
   await ctrl.clearLog();
   await ctrl.pauseNew(true);
-  await received.last().getByRole("button", { name: "Pro" }).click();
+  // Not with `click`: while the choices still rise, Playwright scrolls them first, and a scroll ends every movement
+  await received
+    .last()
+    .getByRole("button", { name: "Pro" })
+    .evaluate((button: HTMLElement) => button.click());
 
   await expect(host.locator(".flight .fly")).toBeAttached();
   await expect(host.locator(".flight .closing .choice-title").first()).toBeAttached();
